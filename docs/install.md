@@ -31,10 +31,11 @@ FAMILIAR_BIN="$PWD/bin/familiar"
 RELAY_BIN="$PWD/node_modules/.bin/relay"
 ```
 
-`npm install` installs the pinned relay 0.5.0 dependency too. The second path is its
+`npm install` installs the relay release `package.json` pins too. The second path is its
 CLI. Keep this checkout and its dependencies available to installed commands.
-Put `familiar` on the harnesses' PATH, for example with the npm link above.
-Relay 0.5.0 resolves subscriber commands by basename outside the event repository.
+Install `familiar` in a directory of its own, for example with the npm link above. Relay
+finds subscriber commands only in the directories the subscriber file's `searchPath`
+lists, not on the harnesses' PATH.
 
 `theme add` accepts a public HTTPS repository or a local directory. It copies only
 `theme.yaml`, licence files and each member's sprite directory, validates that copy
@@ -133,7 +134,7 @@ editing its configuration. Choose a new durable private backup directory:
 ```sh
 INSTALL_BACKUP=/absolute/path/to/private-install-backup
 mkdir -m 700 "$INSTALL_BACKUP"
-SUBSCRIBERS="${XDG_CONFIG_HOME:-$HOME/.config}/relay/subscribers-v2.json"
+SUBSCRIBERS="${XDG_CONFIG_HOME:-$HOME/.config}/relay/subscribers-v3.json"
 ```
 
 Before every edit, retain exact bytes, permissions and whether the target existed;
@@ -142,24 +143,30 @@ created file. Stop on drift rather than overwrite subsequent changes. Include
 subscribers and any launcher/service changes. Keep artifacts for the rollback window.
 The examples below use plain JSON; JSONC manual edits need the same exact snapshots.
 
-Use the relay CLI installed above and follow its [hook installation and rollback guide](https://github.com/khughitt/relay/blob/v0.5.0/docs/runbooks/hook-install-rollback.md),
-including the platform evidence gates. Generate Familiar's observer document:
+Use the relay CLI installed above and follow the hook installation and rollback guide of
+that same release (`docs/runbooks/hook-install-rollback.md` at its tag in
+https://github.com/khughitt/relay), including the platform evidence gates. Generate Familiar's observer document:
 
 ```sh
 "$FAMILIAR_BIN" setup relay
 ```
 
-Review stdout and save the schema-2 document at `$SUBSCRIBERS`. Merge any other
-subscribers after migrating their entries to schema 2. Keep the parent directory
+Review stdout and save the schema-3 document at `$SUBSCRIBERS`. Its `searchPath` is a
+proposal: the first directory on your PATH that `familiar` is installed in (or this
+checkout's `bin/` when there is none), the directory of the node that ran the command, and
+the system directories. Relay runs whatever those directories hold, from every working
+directory, so list only directories you trust and keep them in that order. Merge any other
+subscribers after migrating their entries to schema 3, and add the directories of their
+commands, interpreters and helpers to the list. Keep the parent directory
 privately owned with mode 0700 and the file mode 0600. Each Claude and Codex
 installer invocation names that file explicitly. Retain the prior relay and its
-schema-1 subscriber file for rollback. Familiar accepts both envelope versions.
+subscriber file for rollback. Familiar accepts both envelope versions.
 The generated snapshot observers include Claude Stop background facts and
 Codex worker events.
 
 `relay reap` reads the default `relay/subscribers.json` under its config home.
-To use it with schema 2 while retaining a schema-1 default, give the reaper a
-separate `XDG_CONFIG_HOME` with the schema-2 document at that default relative
+To use it with schema 3 while retaining a default of an earlier schema, give the reaper a
+separate `XDG_CONFIG_HOME` with the schema-3 document at that default relative
 path. Keep the relay state location the same. The scheduled
 `familiar reap` jobs below read the registry directly.
 
@@ -221,8 +228,8 @@ Plan and apply relay's Codex hooks instead of generating Familiar hooks:
   --apply --artifact "$INSTALL_BACKUP/codex-install.json"
 ```
 
-The relay 0.5.0 installer gives Codex SessionEnd 3 seconds. That fits relay's
-registry publication only. Familiar reconciles the ended session on the next
+Relay's installer gives Codex SessionEnd 3 seconds. That fits relay's registry
+publication and none of Familiar's observers. Familiar reconciles the ended session on the next
 observation or scheduled `familiar reap`.
 
 The hook targets must already contain valid configuration. For a fresh target,

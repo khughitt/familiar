@@ -14,7 +14,7 @@ import { loadConfig, loadTone, writeTone, themeDirFor, themeFor, themeIdsOf } fr
 import { listThemes, replacementBackups, stagingStatus } from '../src/theme/catalog.js';
 import { addTheme, removeTheme } from '../src/theme/add.js';
 import { planCodexProjectSync, applyCodexProjectSync } from '../src/install/codex.js';
-import { setupDocument } from '../src/install/setup.js';
+import { installedDirectory, setupDocument } from '../src/install/setup.js';
 import { readReceipt, receiptPath } from '../src/theme/receipt.js';
 import { slotSpec } from '../src/protocol/slot-hues.js';
 import { identityColors } from '../src/theme/ramp.js';
@@ -339,7 +339,8 @@ export async function main({ command, args: rest, color, mode }) {
     // agent invokes, and the launcher is the one that checks dependencies first.
     const binPath = realpathSync(fileURLToPath(new URL('familiar', import.meta.url)));
     const agent = command.slice('setup '.length);
-    process.stdout.write(`${JSON.stringify(setupDocument(agent, binPath), null, 2)}\n`);
+    const installedDir = installedDirectory(binPath, process.env.PATH);
+    process.stdout.write(`${JSON.stringify(setupDocument(agent, binPath, { installedDir }), null, 2)}\n`);
   } else if (command === 'whoami') {
     const { positionals } = parseLeaf(rest, leafOptions);
     const cwd = positionals[0] ?? process.cwd();

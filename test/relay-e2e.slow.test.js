@@ -33,9 +33,10 @@ test('real relay hooks project lifecycle states and reset the controlling termin
   const fifo = join(dir, 'payloads');
   const log = join(dir, 'terminal.log');
   const sessionId = 'relay-e2e-session';
-  const env = { ...process.env, RELAY_STATE_DIR: relayState, FAMILIAR_STATE_DIR: state,
-    FAMILIAR_CONFIG_DIR: config, FAMILIAR_THEMES_DIR: themes, TERM: 'xterm-kitty' };
-  delete env.TMUX;
+  // No familiar is on this PATH: relay finds it, and its node, through the printed list alone.
+  const env = { PATH: '/usr/bin:/bin', HOME: dir, USER: 'test-user', XDG_CONFIG_HOME: join(dir, 'xdg'),
+    RELAY_STATE_DIR: relayState, FAMILIAR_STATE_DIR: state, FAMILIAR_CONFIG_DIR: config, FAMILIAR_THEMES_DIR: themes, TERM: 'xterm-kitty' };
+  for (const found of env.PATH.split(':')) assert.equal(existsSync(join(found, 'familiar')), false, `setup: ${found} holds a familiar`);
   let client, closed, fd, harnessPid;
   let cleaning;
   const cleanup = () => cleaning ??= (async () => {
