@@ -33,9 +33,10 @@ RELAY_BIN="$PWD/node_modules/.bin/relay"
 
 `npm install` installs the relay release `package.json` pins too. The second path is its
 CLI. Keep this checkout and its dependencies available to installed commands.
-Install `familiar` in a directory of its own, for example with the npm link above. Relay
-finds subscriber commands only in the directories the subscriber file's `searchPath`
-lists, not on the harnesses' PATH.
+Keep `familiar` installed in a directory on your PATH, for example with the npm link
+above. Relay finds subscriber commands only in the directories the subscriber file's
+`searchPath` lists, not on the harnesses' PATH, and listing a directory trusts every
+command in it.
 
 `theme add` accepts a public HTTPS repository or a local directory. It copies only
 `theme.yaml`, licence files and each member's sprite directory, validates that copy
