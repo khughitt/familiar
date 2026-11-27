@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { join, isAbsolute, sep } from 'node:path';
+import { join, isAbsolute, resolve, sep } from 'node:path';
 import { writeJsonAtomic } from '../bus/store.js';
 
 export function receiptPath(paths, id) {
@@ -14,7 +14,8 @@ export async function writeReceipt(paths, receipt) {
 // a versioned config directory does not carry one machine's home path. Sources
 // outside home stay absolute.
 export function homeRelative(path, home) {
-  return path.startsWith(home + sep) ? `~/${path.slice(home.length + 1)}` : path;
+  const root = resolve(home); // HOME=/home/u/ gives a trailing slash; resolve drops it.
+  return path.startsWith(root + sep) ? `~/${path.slice(root.length + 1)}` : path;
 }
 
 const HOME_RELATIVE = /^~\/./;

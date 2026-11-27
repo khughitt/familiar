@@ -158,6 +158,21 @@ test('theme list sanitizes receipt provenance into one inert terminal line', () 
   assert.doesNotMatch(r.stdout, /injected-row/);
 });
 
+test('theme list shows a home-relative receipt source verbatim', () => {
+  const env = scratchEnv();
+  mkdirSync(join(env.FAMILIAR_CONFIG_DIR, 'themes'), { recursive: true });
+  cpSync(writePack(), join(env.FAMILIAR_CONFIG_DIR, 'themes', 'gate-fixture'), { recursive: true });
+  mkdirSync(join(env.FAMILIAR_CONFIG_DIR, 'theme-receipts'), { recursive: true });
+  writeFileSync(join(env.FAMILIAR_CONFIG_DIR, 'theme-receipts', 'gate-fixture.json'), JSON.stringify({
+    id: 'gate-fixture',
+    source: { kind: 'local', path: '~/packs/houseplants' },
+    installedAt: '2026-08-18T12:00:00Z',
+  }));
+  const r = run(env, 'theme', 'list');
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /validated 2026-08-18 from ~\/packs\/houseplants$/m);
+});
+
 test('theme list surfaces occupied staging neutrally, and empty staging not at all', () => {
   const env = scratchEnv();
   const staging = join(env.FAMILIAR_CONFIG_DIR, 'themes', '.staging');

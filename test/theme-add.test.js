@@ -221,6 +221,19 @@ test('a source under the home directory is receipted home-relative, even through
   assert.deepEqual(read.receipt.source, { kind: 'local', path: '~/packs' });
 });
 
+test('a home directory given with a trailing slash still relativizes', async (t) => {
+  const p = scratch();
+  const src = writePack();
+  const home = mkdtempSync(join(tmpdir(), 'home-'));
+  symlinkSync(src, join(home, 'packs'));
+  t.after(() => {
+    rmSync(src, { recursive: true, force: true });
+    rmSync(home, { recursive: true, force: true });
+  });
+  const { provenance } = await addTheme({ paths: p, source: join(home, 'packs'), homedir: `${home}/` });
+  assert.equal(provenance.path, '~/packs');
+});
+
 test('a recorded home-relative source installs again as given', async (t) => {
   const p = scratch();
   const src = writePack();
