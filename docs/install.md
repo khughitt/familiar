@@ -41,6 +41,13 @@ Relay 0.5.0 resolves subscriber commands by basename outside the event repositor
 and atomically installs it under `~/.config/familiar/themes/<id>`. Checkout docs,
 workspaces and build output are excluded. A second add refuses unless replacing.
 
+Each install writes a receipt under `~/.config/familiar/theme-receipts/<id>.json`
+recording its source: the URL and commit for HTTPS, the directory path for a local
+source. A local directory under the home directory is recorded as `~/<rest>`, the path
+as given rather than where a link under it points, so a receipt in a versioned config
+directory names no one machine's home. A directory outside home is recorded absolute.
+`theme add` accepts a `~/` path itself, so the recorded form works quoted or not.
+
 ## Themes
 
 ```sh

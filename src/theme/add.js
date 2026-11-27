@@ -2,11 +2,12 @@ import {
   existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmdirSync, rmSync,
   unlinkSync,
 } from 'node:fs';
+import { homedir as osHomedir } from 'node:os';
 import { join } from 'node:path';
 import { assertId, validateThemePack } from 'familiar-theme';
 import { withLock } from '../bus/lock.js';
 import { acquireSource, classifySource } from './acquire.js';
-import { receiptPath, writeReceipt } from './receipt.js';
+import { homeRelative, receiptPath, writeReceipt } from './receipt.js';
 
 export const STAGING_DIR_NAME = '.staging';
 // Where `theme add --replace` keeps the theme it is replacing until the new one is in
@@ -180,8 +181,9 @@ export async function addTheme({
   rename = renameSync,
   rm = rmSync,
   now = () => new Date(),
+  homedir = osHomedir(),
 }) {
-  const classified = classifySource(source);
+  const classified = classifySource(source, { homedir });
   return underInstallLock(paths, 'theme add', lockOpts, async () => {
     const stagingRoot = join(paths.userThemesDir, STAGING_DIR_NAME);
     const stagingStat = lstatOrNull(stagingRoot);
@@ -196,11 +198,14 @@ export async function addTheme({
 
     const runDir = mkdtempSync(join(stagingRoot, 'run-'));
     try {
-      const { provenance, packDir } = await acquireSource(classified, runDir, {
+      const { provenance: acquired, packDir } = await acquireSource(classified, runDir, {
         caFile,
         timeoutMs,
         growthLimitBytes,
       });
+      const provenance = acquired.kind === 'local'
+        ? { kind: 'local', path: homeRelative(acquired.path, homedir) }
+        : acquired;
       const pack = await validate(packDir);
       const target = join(paths.userThemesDir, pack.id);
       const receiptFile = receiptPath(paths, pack.id);

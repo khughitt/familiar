@@ -105,6 +105,7 @@ for (const [label, source] of [
   ['absent', null],
   ['HTTPS', { kind: 'https', url: 'https://example.org/cats.git', commit: 'a'.repeat(40) }],
   ['local', { kind: 'local', path: '/packs/my cats' }],
+  ['home-relative', { kind: 'local', path: '~/packs/my cats' }],
   ['invalid', { kind: 'local', path: 'relative' }],
 ]) {
   test(`missing theme resolution reports recovery: ${label} receipt`, async () => {
@@ -123,7 +124,7 @@ for (const [label, source] of [
       if (source) {
         assert.ok(error.message.includes(receipt));
         assert.match(error.message, /remove.*receipt|remove.*cats\.json/);
-        if (label === 'invalid') assert.match(error.message, /invalid receipt.*absolute path/);
+        if (label === 'invalid') assert.match(error.message, /invalid receipt.*absolute or ~\/ path/);
         else {
           assert.ok(error.message.includes(source.url ?? source.path));
           if (source.commit) assert.ok(error.message.includes(source.commit));

@@ -35,6 +35,23 @@ test('a local-source receipt round-trips without a commit field', async () => {
   assert.deepEqual(readReceipt(p, 'gate-fixture'), { verdict: 'validated', receipt });
 });
 
+test('a home-relative local path validates', async () => {
+  const p = scratch();
+  const receipt = { ...VALID, source: { kind: 'local', path: '~/packs/houseplants' } };
+  await writeReceipt(p, receipt);
+  assert.deepEqual(readReceipt(p, 'gate-fixture'), { verdict: 'validated', receipt });
+});
+
+for (const path of ['packs/houseplants', '~', '~/', '~user/packs', './packs']) {
+  test(`a local path that is neither absolute nor home-relative is invalid: ${path}`, async () => {
+    const p = scratch();
+    await writeReceipt(p, { ...VALID, source: { kind: 'local', path } });
+    const read = readReceipt(p, 'gate-fixture');
+    assert.equal(read.verdict, 'invalid');
+    assert.match(read.reason, /source\.path is not an absolute or ~\/ path/);
+  });
+}
+
 test('a missing receipt is absent', () => {
   assert.deepEqual(readReceipt(scratch(), 'gate-fixture'), { verdict: 'absent' });
 });

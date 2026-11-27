@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   mkdtempSync, mkdirSync, writeFileSync, readdirSync, readFileSync, existsSync, symlinkSync, rmSync,
-  realpathSync, renameSync, lstatSync,
+  renameSync, lstatSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -18,6 +18,9 @@ const scratch = () => {
   const cfg = mkdtempSync(join(tmpdir(), 'add-'));
   return paths({ FAMILIAR_CONFIG_DIR: cfg, HOME: cfg });
 };
+// The suite points HOME at its temp dir, where packs are written too: a test that
+// asserts an absolute receipt path names a home the packs are not under.
+const NO_HOME = '/nonexistent-home';
 const stagingEntries = (p) => {
   const dir = join(p.userThemesDir, STAGING_DIR_NAME);
   return existsSync(dir) ? readdirSync(dir) : [];
@@ -194,9 +197,56 @@ test('a source reached through a symlink installs from its real path', async (t)
     rmSync(src, { recursive: true, force: true });
     rmSync(linkDir, { recursive: true, force: true });
   });
-  const { dir, provenance } = await addTheme({ paths: p, source: link });
+  const { dir, provenance } = await addTheme({ paths: p, source: link, homedir: NO_HOME });
   assert.equal(existsSync(join(dir, 'theme.yaml')), true);
-  assert.equal(provenance.path, realpathSync(src));
+  assert.equal(provenance.path, link);
+  assert.equal(readReceipt(p, 'gate-fixture').receipt.source.path, link);
+});
+
+test('a source under the home directory is receipted home-relative, even through a home symlink', async (t) => {
+  const p = scratch();
+  const src = writePack();
+  const home = mkdtempSync(join(tmpdir(), 'home-'));
+  const link = join(home, 'packs');
+  symlinkSync(src, link);
+  t.after(() => {
+    rmSync(src, { recursive: true, force: true });
+    rmSync(home, { recursive: true, force: true });
+  });
+  const { dir, provenance } = await addTheme({ paths: p, source: link, homedir: home });
+  assert.equal(existsSync(join(dir, 'theme.yaml')), true);
+  assert.equal(provenance.path, '~/packs');
+  const read = readReceipt(p, 'gate-fixture');
+  assert.equal(read.verdict, 'validated');
+  assert.deepEqual(read.receipt.source, { kind: 'local', path: '~/packs' });
+});
+
+test('a recorded home-relative source installs again as given', async (t) => {
+  const p = scratch();
+  const src = writePack();
+  const home = mkdtempSync(join(tmpdir(), 'home-'));
+  symlinkSync(src, join(home, 'packs'));
+  t.after(() => {
+    rmSync(src, { recursive: true, force: true });
+    rmSync(home, { recursive: true, force: true });
+  });
+  const { dir, provenance } = await addTheme({ paths: p, source: '~/packs', homedir: home });
+  assert.equal(existsSync(join(dir, 'theme.yaml')), true);
+  assert.equal(provenance.path, '~/packs');
+});
+
+test('a source outside the home directory keeps its absolute path', async (t) => {
+  const p = scratch();
+  const src = writePack();
+  const home = mkdtempSync(join(tmpdir(), 'home-'));
+  t.after(() => {
+    rmSync(src, { recursive: true, force: true });
+    rmSync(home, { recursive: true, force: true });
+  });
+  // A sibling whose name extends the home path is still outside it.
+  const { provenance } = await addTheme({ paths: p, source: src, homedir: `${src.slice(0, -1)}` });
+  assert.equal(provenance.path, src);
+  assert.equal(readReceipt(p, 'gate-fixture').receipt.source.path, src);
 });
 
 test('a source without theme.yaml is refused by name and leaves no staging', async () => {
@@ -348,12 +398,12 @@ test('replace over an installed pack keeps the new one with a fresh receipt, and
   const p = scratch();
   await installOld(p);
   const src = writePack();
-  const result = await addTheme({ paths: p, source: src, replace: true, now: fixedNow });
+  const result = await addTheme({ paths: p, source: src, replace: true, now: fixedNow, homedir: NO_HOME });
   assert.equal(result.id, 'gate-fixture');
   assert.equal(readFileSync(join(result.dir, 'theme.yaml'), 'utf8'), DESCRIPTOR);
   const read = readReceipt(p, 'gate-fixture');
   assert.equal(read.verdict, 'validated');
-  assert.equal(read.receipt.source.path, realpathSync(src));
+  assert.equal(read.receipt.source.path, src);
   assert.equal(read.receipt.installedAt, INSTANT);
   assert.deepEqual(backupEntries(p), []);
   assert.deepEqual(stagingEntries(p), []);
@@ -363,9 +413,9 @@ test('replace over an orphan receipt installs and receipts the new pack', async 
   const p = scratch();
   await installOld(p, { pack: false });
   const src = writePack();
-  await addTheme({ paths: p, source: src, replace: true });
+  await addTheme({ paths: p, source: src, replace: true, homedir: NO_HOME });
   assert.equal(readFileSync(join(p.userThemesDir, 'gate-fixture', 'theme.yaml'), 'utf8'), DESCRIPTOR);
-  assert.equal(receiptSource(p).path, realpathSync(src));
+  assert.equal(receiptSource(p).path, src);
   assert.deepEqual(backupEntries(p), []);
 });
 
@@ -531,12 +581,12 @@ test('a replace whose backup cannot be deleted says the new theme is installed a
     rmSync(path, options);
   };
   await assert.rejects(
-    addTheme({ paths: p, source: src, replace: true, now: fixedNow, rm }),
+    addTheme({ paths: p, source: src, replace: true, now: fixedNow, rm, homedir: NO_HOME }),
     (error) => error.message === `theme 'gate-fixture' installed; could not remove the replacement backup at ${backup}: EACCES: permission denied`
       && error.cause?.message === 'EACCES: permission denied',
   );
   assert.equal(readFileSync(join(p.userThemesDir, 'gate-fixture', 'theme.yaml'), 'utf8'), DESCRIPTOR);
-  assert.equal(receiptSource(p).path, realpathSync(src));
+  assert.equal(receiptSource(p).path, src);
   assert.deepEqual(readdirSync(backup).sort(), ['pack', 'receipt.json']);
 });
 

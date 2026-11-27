@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { join, isAbsolute } from 'node:path';
+import { join, isAbsolute, sep } from 'node:path';
 import { writeJsonAtomic } from '../bus/store.js';
 
 export function receiptPath(paths, id) {
@@ -9,6 +9,15 @@ export function receiptPath(paths, id) {
 export async function writeReceipt(paths, receipt) {
   await writeJsonAtomic(receiptPath(paths, receipt.id), receipt);
 }
+
+// A local source under the home directory is recorded as `~/<rest>`, so a receipt in
+// a versioned config directory does not carry one machine's home path. Sources
+// outside home stay absolute.
+export function homeRelative(path, home) {
+  return path.startsWith(home + sep) ? `~/${path.slice(home.length + 1)}` : path;
+}
+
+const HOME_RELATIVE = /^~\/./;
 
 const HEX40 = /^[0-9a-f]{40}$/;
 const ISO8601 = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
@@ -33,7 +42,9 @@ function invalidReason(data, id) {
     if (url.username !== '' || url.password !== '') return 'source.url contains credentials';
     if (typeof source.commit !== 'string' || !HEX40.test(source.commit)) return 'source.commit is not a 40-hex sha';
   } else if (source.kind === 'local') {
-    if (typeof source.path !== 'string' || !isAbsolute(source.path)) return 'source.path is not an absolute path';
+    if (typeof source.path !== 'string' || !(isAbsolute(source.path) || HOME_RELATIVE.test(source.path))) {
+      return 'source.path is not an absolute or ~/ path';
+    }
   } else {
     return `unknown source.kind ${JSON.stringify(source.kind)}`;
   }

@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { constants, statSync } from 'node:fs';
 import { lstat, mkdir, open, readdir, readFile, realpath } from 'node:fs/promises';
-import { devNull } from 'node:os';
+import { devNull, homedir as osHomedir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
 import { LIMITS, packEntryRole, parseThemePack } from 'familiar-theme';
@@ -20,7 +20,9 @@ export const CLONE_DIR_NAME = 'clone';
 // Credentialed URLs are refused because the given URL is persisted in the
 // receipt and printed by `theme list` — accepting one stores and displays a
 // secret. Private repos use a local clone plus `theme add ./dir`.
-export function classifySource(raw, { stat = statSync } = {}) {
+// A leading `~/` names the home directory, so a home-relative receipt path is itself a
+// valid source even when quoting stops the shell from expanding it.
+export function classifySource(raw, { stat = statSync, homedir = osHomedir() } = {}) {
   if (raw.startsWith('https://')) {
     let url;
     try {
@@ -43,7 +45,7 @@ export function classifySource(raw, { stat = statSync } = {}) {
       `theme add: sources are HTTPS URLs or local directories — got ${JSON.stringify(raw)}`
     );
   }
-  const path = resolve(raw);
+  const path = raw.startsWith('~/') ? resolve(homedir, raw.slice(2)) : resolve(raw);
   let st;
   try {
     st = stat(path);
@@ -367,10 +369,12 @@ export async function acquireSource(source, dest, {
       await copySource(cloneDir, packDir, { signal: controller.signal, platform });
       provenance = { kind: 'https', url: source.url, commit };
     } else {
-      const path = await realpath(source.path);
+      // Copy from the realpath; record the path as named, so a pack reached through
+      // a link keeps the form the user gave rather than the link's target.
+      const real = await realpath(source.path);
       await mkdir(packDir);
-      await copySource(path, packDir, { signal: controller.signal, platform });
-      provenance = { kind: 'local', path };
+      await copySource(real, packDir, { signal: controller.signal, platform });
+      provenance = { kind: 'local', path: source.path };
     }
     await checkGrowth();
     if (performance.now() >= deadline) controller.abort(timeoutReason);

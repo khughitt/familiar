@@ -131,6 +131,13 @@ test('an existing directory classifies as a local source, absolute', () => {
   assert.deepEqual(classifySource(dir), { kind: 'local', path: resolve(dir) });
 });
 
+test('a ~/ source expands against the home directory', () => {
+  const home = mkdtempSync(join(tmpdir(), 'home-'));
+  mkdirSync(join(home, 'packs'));
+  assert.deepEqual(classifySource('~/packs', { homedir: home }),
+    { kind: 'local', path: join(home, 'packs') });
+});
+
 test('a missing local path is a named error', () => {
   assert.throws(() => classifySource('/no/such/dir/exists'), /no directory at/);
 });
@@ -435,7 +442,8 @@ test('a completed local acquisition returns local provenance and its pack direct
   const src = writePack();
   const dest = destDir();
   const { provenance, packDir } = await acquireSource({ kind: 'local', path: src }, dest);
-  assert.deepEqual(provenance, { kind: 'local', path: realpathSync(src) });
+  // The path as named, not its realpath: the receipt keeps the user's own form.
+  assert.deepEqual(provenance, { kind: 'local', path: src });
   assert.equal(packDir, join(dest, 'pack'));
   assert.equal(existsSync(join(packDir, 'theme.yaml')), true);
 });
