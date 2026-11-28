@@ -636,6 +636,11 @@ export function reportCommandError(error, resolved, {
     write(`${JSON.stringify({ error: { kind: 'familiar', detail: error.message } })}\n`);
     return 1;
   }
+  if (cosmetic && error.help === undefined) {
+    // Every statusline fault carries the command, as its in-line warnings do.
+    write(`familiar: ${resolved.command}: ${error.message.replace(/[\r\n]+/g, ' ')}\n`);
+    return 0;
+  }
   reportCosmeticError(error, { write });
   if (error.help !== undefined) {
     const target = error.help === 'root' ? 'familiar --help' : `familiar ${error.help} --help`;

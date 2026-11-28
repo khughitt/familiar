@@ -71,6 +71,8 @@ never edit them.
   open session, checks its per-session render cache (`src/render/term/render-cache.js`) in
   the front door and loads `renderStatusline` from `bin/familiar-commands.js` only on a
   miss. Anything new the HUD shows must come through `readFields`, which the key covers.
+  The one exception is the agent count: the miss path reads it from the session's record,
+  which the key holds raw.
 - The theme contract lives in the `familiar-theme` package (git dependency);
   do not deep-import beyond its package export.
 - Design specs and implementation plans live in the records root (`tasks where` names it);
