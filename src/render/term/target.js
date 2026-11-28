@@ -9,6 +9,16 @@ function envOf(pid, read) {
   }));
 }
 
+/**
+ * @param {number} pid
+ * @param {object} [options]
+ * @param {NodeJS.Platform} [options.platform]
+ * @param {string} [options.harness]
+ * @param {{tty?: boolean | string}} [options.record]
+ * @param {NodeJS.ProcessEnv} [options.hookEnv]
+ * @param {(path: string, encoding: 'utf8') => string} [options.readEnviron]
+ * @param {typeof tmuxFacts} [options.probe]
+ */
 export function terminalTarget(pid, {
   platform = process.platform,
   harness,

@@ -10,6 +10,7 @@ import { preflightKittyPrograms } from '../render/term/kitty-animation.js';
 // the only place that knows where files live. No pack is loaded here: several themes
 // are live at once (one per project family), and each pass loads only the themes its
 // records name, through `themes.load`.
+/** @param {{paths?: ReturnType<typeof resolvePaths>, config?: Awaited<ReturnType<typeof loadConfig>>}} [options] */
 export async function loadContext({ paths = resolvePaths(), config } = {}) {
   const [loaded, tone] = await Promise.all([
     config ?? loadConfig({ paths }),

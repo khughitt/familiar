@@ -55,7 +55,8 @@ export async function emit({
   readSprite = (p) => readFileSync(p), transmitSprite = true, provisional = false,
   terminal,
   ledger, lock, ownerAlive,
-  loadAnimation, plan, encode,          // transition.js supplies the theme's when these are omitted
+  // transition.js supplies its defaults when these are omitted.
+  loadAnimation = undefined, plan = undefined, encode = undefined,
   readFrame = readSprite,
   open = openSync, write = writeSync, close = closeSync, checkTty = isatty,
 }) {
@@ -205,7 +206,8 @@ export async function emit({
 export async function settle({
   owner, intent, terminal,
   ledger, lock, ownerAlive,
-  loadAnimation, plan, encode,          // transition.js supplies the theme's when these are omitted
+  // transition.js supplies its defaults when these are omitted.
+  loadAnimation = undefined, plan = undefined, encode = undefined,
   readFrame = (p) => readFileSync(p),
   open = openSync, write = writeSync, close = closeSync, checkTty = isatty,
 }) {

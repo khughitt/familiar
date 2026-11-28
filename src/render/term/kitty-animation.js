@@ -157,6 +157,16 @@ function decodedStatic(bytes) {
   return BigInt(size.w) * BigInt(size.h) * 4n;
 }
 
+/**
+ * @typedef {{kind: 'virtual' | 'normal', cols: number, rows: number}} KittyPlacement
+ * @typedef {'create' | 'update'} KittyLifecycle
+ * @typedef {(path: string) => Uint8Array} ReadFrame
+ */
+
+/**
+ * @param {ReturnType<typeof planAnimation>} program
+ * @param {{id?: number, placement?: KittyPlacement, lifecycle?: KittyLifecycle, readFrame?: ReadFrame, frame?: (command: Buffer) => Buffer}} [options]
+ */
 export function encodeKittyProgram(program, { id, placement, lifecycle, readFrame, frame = identity } = {}) {
   assertLifecycle(lifecycle);
   assertUint32(id, 'image id');
@@ -282,6 +292,10 @@ function mergeWorst(worst, metrics) {
   };
 }
 
+/**
+ * @param {Parameters<typeof planAnimation>[0]['set']} set
+ * @param {{memberId?: string, roots?: Record<string, string>, readFrame?: ReadFrame}} [options]
+ */
 export function preflightKittyPrograms(set, { memberId, roots, readFrame } = {}) {
   if (typeof memberId !== 'string' || memberId === '') {
     throw new Error('kitty animation preflight: memberId must be a non-empty string');
@@ -309,7 +323,7 @@ export function preflightKittyPrograms(set, { memberId, roots, readFrame } = {})
       capability: 'kitty-animation',
     });
     programs.set(state, program);
-    for (const lifecycle of ['create', 'update']) {
+    for (const lifecycle of /** @type {const} */ (['create', 'update'])) {
       const encoded = encodeKittyProgram(program, {
         id: UINT32_MAX,
         placement: PREFLIGHT_PLACEMENT,

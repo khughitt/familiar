@@ -32,17 +32,20 @@ set is four JavaScript test modules plus the Noctalia cadence integration module
 the real-tmux pty cases need tmux and util-linux `script`. `just test-full` deliberately
 forces the full suite and records only its inner target.
 
-`just check` is the mandatory pre-commit gate: `tools/ops-check`, `tools/ops-docs check`
-and `tasks check`. Both push routes run that hygiene first, then request full or
-fast tests through tt. `.tt.toml` disables automatic `test`/`test-fast` execution;
-run fresh focused tests for changed behavior and always run hygiene. `just gate`
-is hygiene plus the full route's policy decision. Covered origin branches/tags
+`just check` runs mandatory hygiene and requests the TypeScript check.
+`just check-hygiene` runs `tools/ops-check`, `tools/ops-docs check` and `tasks check`.
+Pre-commit and both push routes run that hygiene. Push routes then request full or
+fast tests through tt. `.tt.toml` disables automatic `test`, `test-fast` and
+`check-code` execution. Run fresh focused tests for changed behavior and always run
+hygiene. `TT_FORCE=1 just check-code` deliberately checks types. `just gate` calls
+`just check` and requests the full test route. Covered origin branches/tags
 select the fast push route; uncovered pushes warn and select full, whose broad
 child also skips. Hosted jobs set TT_FORCE=1 explicitly: Linux Node 22/26 run full,
 Mac Node 22 runs fast plus linked smoke, and Linux Node 26 checks clean installation.
-Jobs skip internal PR events, retain fork PRs and cancel older runs on the same
-workflow/ref; cancelled runs are unverified. See [testing](docs/testing.md) for
-focused selection, policy/force behavior, coverage limits, timing and rollback.
+Both suite jobs also run `just check-code`. Jobs skip internal PR events, retain
+fork PRs and cancel older runs on the same workflow/ref. Cancelled runs are
+unverified. See [testing](docs/testing.md) for focused selection, policy and force
+behavior, coverage limits, timing and rollback.
 `just docs` regenerates guide regions from identity.toml and tools/family.toml;
 never edit them.
 

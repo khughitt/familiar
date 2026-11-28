@@ -25,5 +25,9 @@
     "smol-toml": "1.9.1",
     "solid-js": "1.9.12",
     "yaml": "^2.4.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.5",
+    "typescript": "5.9.3"
   }
 }

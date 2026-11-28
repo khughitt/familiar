@@ -1,0 +1,36 @@
+{
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    // Core adoption starts below full strict. Enable strictNullChecks next (fam-acf571).
+    "strict": false,
+    "module": "nodenext",
+    "target": "es2023",
+    "lib": ["es2024"],
+    "types": ["node"]
+  },
+  "include": [
+    "src/**/*.js",
+    "scripts/fetch-luau.mjs",
+    "scripts/gate-verify.mjs",
+    "scripts/quiet-reporter.mjs"
+  ],
+  "exclude": [
+    // CLI parsed-argument records and option shapes need annotations (fam-acf571).
+    "bin/familiar*.js",
+    // Desktop and shell adapters need host callback and fixture types (fam-acf571).
+    "integrations/niri-desktop/**/*.mjs",
+    "integrations/niri/**/*.js",
+    "integrations/noctalia-plugin/**/*.mjs",
+    "integrations/noctalia/**/*.js",
+    // QML's .pragma library directive is outside TypeScript grammar (fam-acf571).
+    "integrations/niri-desktop/logic.js",
+    // Host-owned pi and OpenCode peer types and test doubles need separate setup (fam-acf571).
+    "integrations/opencode/**/*",
+    "integrations/pi/**/*",
+    // Subprocess signal/stdio and test double shapes need annotations (fam-acf571).
+    "scripts/test-runner.mjs",
+    "tests/**/*"
+  ]
+}

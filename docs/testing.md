@@ -13,6 +13,7 @@ just test-fast
 just test
 just test-full
 just check
+TT_FORCE=1 just check-code
 ```
 
 `test-one` accepts one or more explicit discovered module paths, including absolute
@@ -47,13 +48,20 @@ and run a test's many independent short subprocesses through
 
 ## Gates and policy
 
-`check` and pre-commit always run ops-check, ops-docs and tasks check. Both push
-recipes run the same hygiene first; failure prevents their broad child. The full
-route then calls `just test`; the fast route calls `just test-fast`.
+`just check` runs hygiene first through `check-hygiene` (ops-check, ops-docs and
+tasks check), then requests `check-code`. Pre-commit and both push recipes run
+the same mandatory hygiene. The full push route then calls `just test`, and the
+fast push route calls `just test-fast`.
 
-The checkout's .tt.toml sets automatic_broad=false for test and test-fast. Policy
-comes only from that file at the invoking code checkout's Git top level, validated
-by its tt wrapper; detached records and sibling checkouts never supply it. Use
+`check-code` runs the lockfile-installed TypeScript compiler with `checkJs` and
+`noEmit`, using Node 22 types. The starting scope is the core under `src/` and the
+maintenance entry points listed in `tsconfig.json`. The config lists deferred
+first-party surfaces and the next strictness step. Run `TT_FORCE=1 just check-code`
+after changing checked code.
+
+The checkout's `.tt.toml` sets `automatic_broad = false` for `test`, `test-fast` and
+`check-code`. Policy comes only from that file at the invoking code checkout's Git
+top level, validated by its tt wrapper; detached records and sibling checkouts never supply it. Use
 fresh focused tests for changed behavior and always-run hygiene. A broad policy
 skip launches no child and records null outcomes, not a passing suite. Invalid
 policy is an error. `TT_FORCE=1 just test` or `just test-full` deliberately runs
@@ -92,9 +100,10 @@ Node can make an inherited pipe nonblocking; merging it with the Python timing
 collector's stdout can lose output under backpressure. Separate stderr preserves
 the complete log and the original failure status; stderr appears after stdout.
 
-Suite jobs run portable hygiene only after npm ci and the pinned Luau fetch.
-They do not run tasks check or consult a developer task registry. The independent
-install smoke deliberately lacks Luau hydration and does not run that hygiene.
+Suite jobs run portable hygiene and `just check-code` after npm ci and the
+pinned Luau fetch. The workflow-level `TT_FORCE=1` makes the compiler run and a
+nonzero result fails the job. The independent install smoke exercises the
+unlocked dependency install and CLI entry point.
 
 Timing series combine hosted and local requests: separate execution reason and host
 context before comparing them. Renaming a target or combining partitions is not a
@@ -118,4 +127,5 @@ checks, the remote workflow, both push recipes and declared coverage refs. Cover
 pushes then run hygiene plus the fast partition; uncovered pushes run hygiene plus
 the full suite. Use test-full for deliberate full verification. Record the rollback's
 integrated revision/time on the adoption task to restart latency eligibility;
-re-enabling policy is not proof of a performance remedy.
+re-enabling policy is not proof of a performance remedy. This also enables
+`check-code` when `just check` requests it.

@@ -42,6 +42,10 @@ const run = (cwd, args, env) => execFileSync(
 // is another, and a git that hung past its timeout is a third. All three are answered with
 // what is true (a branch, a sha, or nothing) rather than with an error the status line has no
 // way to show.
+/**
+ * @param {string} cwd
+ * @param {{env?: NodeJS.ProcessEnv}} [options]
+ */
 export function gitBranch(cwd, { env } = {}) {
   try {
     return run(cwd, ['symbolic-ref', '--short', 'HEAD'], env) || null;
@@ -69,6 +73,10 @@ export const CLAIMS_TIMEOUT_MS = 250;
 // NO `tasks` ON PATH IS A FACT ABOUT THE HOST, answered with no segment, like no claim. Anything
 // else that leaves the segment off -- a timeout, a non-zero exit, JSON that does not parse or
 // is not the shape below -- is a FAULT, and is said once through `warn` rather than painted.
+/**
+ * @param {string | null} sessionId
+ * @param {{env?: NodeJS.ProcessEnv, warn?: (message: string) => void}} [options]
+ */
 export function claimedTask(sessionId, { env, warn = statuslineWarn } = {}) {
   if (!sessionId) return null;
   let stdout;
@@ -136,6 +144,17 @@ export function claimSession(data) {
   return harness === undefined ? data.session_id : `${harness}:${data.session_id}`;
 }
 
+/**
+ * @typedef {ReturnType<typeof claimedTask>} TaskClaim
+ * @typedef {object} StatusPayload
+ * @property {string} [session_id]
+ * @property {string} [product]
+ * @property {string} [cwd]
+ * @property {{current_dir?: string}} [workspace]
+ * @property {{used_percentage?: unknown}} [context_window]
+ * @property {{display_name?: string}} [model]
+ */
+
 // THE TASK AND ITS STAGE ARE INJECTED. `taskOf` turns the live claim into the line's task (the
 // status line passes stagesession.js's taskForSession, which keeps a released task); `stageOf`
 // answers that task's stage, and is asked only when there is a task. The status line's stageOf
@@ -143,6 +162,15 @@ export function claimSession(data) {
 // stagecache.js before the render key is computed. `agents` is the count on the session's bus
 // record. The defaults are the line without any of them: the live claim, no stage, no agent
 // token.
+/**
+ * @param {StatusPayload | null | undefined} payload
+ * @param {object} [options]
+ * @param {(cwd: string) => string | null} [options.git]
+ * @param {(sessionId: string | null) => TaskClaim} [options.claim]
+ * @param {(live: TaskClaim) => TaskClaim} [options.taskOf]
+ * @param {(task: NonNullable<TaskClaim>) => string | null} [options.stageOf]
+ * @param {number | null} [options.agents]
+ */
 export function readFields(payload, {
   git = gitBranch, claim = claimedTask, taskOf = (live) => live, stageOf = () => null, agents = null,
 } = {}) {

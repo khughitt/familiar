@@ -28,7 +28,8 @@ function fixture(t, { enabled = true, refs = '', policy = true } = {}) {
   let justfile = readFileSync(join(REPO, 'justfile'), 'utf8');
   for (const [name, value] of Object.entries({
     fast_cmd: 'node marker.mjs fast', test_cmd: 'node marker.mjs full',
-    one_cmd: 'node marker.mjs one', check_cmd: 'node marker.mjs hygiene', ci_suite_refs: refs,
+    one_cmd: 'node marker.mjs one', check_cmd: 'node marker.mjs hygiene',
+    check_code_cmd: 'node marker.mjs typecheck', ci_suite_refs: refs,
   })) justfile = justfile.replace(new RegExp(`^${name} := ".*"$`, 'm'), `${name} := "${value}"`);
   writeFileSync(join(root, 'justfile'), justfile);
   if (policy) writeFileSync(join(root, '.tt.toml'),
@@ -96,6 +97,24 @@ test('installed checkout policy skips broad routes while force preserves child f
   }
   assert.notEqual(f.just(['test'], { TT_FORCE: '1', CHILD_EXIT: '7' }).status, 0);
   assert.deepEqual(f.markers().map(m => m.kind), ['full']);
+  assert.equal(f.rows().at(-1).execution_reason, 'forced');
+  assert.equal(f.rows().at(-1).exit, 7);
+});
+
+test('just check keeps hygiene local and propagates a forced type-check failure', (t) => {
+  const f = fixture(t, { policy: false });
+  copyFileSync(join(REPO, '.tt.toml'), join(f.root, '.tt.toml'));
+
+  succeeds(f.just(['check']));
+  assert.deepEqual(f.markers().map(m => m.kind), ['hygiene']);
+  assert.deepEqual(f.rows().map(({ target, execution }) => [target, execution]), [
+    ['check-hygiene', 'ran'], ['check-code', 'skipped'],
+  ]);
+
+  const result = f.just(['check'], { TT_FORCE: '1', CHILD_EXIT: '7' });
+  assert.notEqual(result.status, 0);
+  assert.deepEqual(f.markers().map(m => m.kind), ['hygiene', 'hygiene', 'typecheck']);
+  assert.equal(f.rows().at(-1).target, 'check-code');
   assert.equal(f.rows().at(-1).execution_reason, 'forced');
   assert.equal(f.rows().at(-1).exit, 7);
 });
