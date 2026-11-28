@@ -87,11 +87,16 @@ compares that prediction to the installed binary. This is not a portable suite r
 Each poll, cached or otherwise, starts a stale stage-cache refresher when needed.
 
 agy uses Claude-shaped stdin with product antigravity and its conversation id;
-relay uses that id prefixed agy:. Until an id exists there are no image cells,
-only the uncoloured HUD. Its custom line's ESC colour-reset rewriting leaves the
+relay uses that id prefixed agy:. agy creates the conversation, and so the id,
+only when the first prompt is sent: until then there are no image cells, only the
+uncoloured HUD, and the pet first appears once agy starts answering. Observed in
+kitty and Ghostty with agy 1.5.19. Its custom line's ESC colour-reset rewriting leaves the
 placeholder cells intact. On Linux the observer and statusline settle open agy's
 stdin as a terminal device for writing, since agy redirects stdout and stderr to
-its log. agy under tmux, overlays and resize is not yet observed.
+its log. agy detects alternate-screen support in kitty and Ghostty and runs its
+TUI there (the earlier scrollback returns on quit), so the provisional SessionStart
+settle applies to agy too. Pose changes within an agy session, and agy under tmux,
+overlays and resize, are not yet observed.
 
 ## Statusline diagnostics
 
