@@ -1,6 +1,6 @@
 // THE HUD: four fixed slots beside the familiar, as a PURE function.
 //
-// Pure is not an aesthetic choice here. It is what lets test/hud.test.js sweep every state,
+// Pure is not an aesthetic choice here. It is what lets tests/hud.test.js sweep every state,
 // every tone and every theme height with no filesystem and no git -- and that sweep is the
 // only thing standing between this file and the failure modes below.
 //

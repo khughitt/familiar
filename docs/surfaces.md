@@ -82,7 +82,7 @@ The task stage is a recorded flow gate, task status or park, not a verification 
 the current tree. Agent counts are relay's reported work refreshed on Stop, not
 proof of a wait. Done/parked tasks stay visible until another claim or session reap.
 The stage reader predicts tasks' private park-store path. After a tasks upgrade,
-the separate installed-tool maintenance check `node test/host/tasks-park-store.mjs`
+the separate installed-tool maintenance check `node tests/host/tasks-park-store.mjs`
 compares that prediction to the installed binary. This is not a portable suite run.
 Each poll, cached or otherwise, starts a stale stage-cache refresher when needed.
 

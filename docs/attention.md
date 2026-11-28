@@ -209,7 +209,7 @@ own output:
   updates) for an unseen request; otherwise static at 2 s updates. Reduced or off
   policy, DND, or an untrusted coordinator mean static distinctions only.
 
-The plugin's Luau contract tests need the pinned Luau runtime: `node tools/fetch-luau.mjs`.
+The plugin's Luau contract tests need the pinned Luau runtime: `node scripts/fetch-luau.mjs`.
 
 ## Limits
 

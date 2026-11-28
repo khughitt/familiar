@@ -3,8 +3,8 @@
 // runs every one of those updates through the production widget under the pinned Luau.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRegistry, nativeEvent, traceAttention } from '../../test/helpers/attention.js';
-import { runLuau } from '../../test/helpers/luau.mjs';
+import { createRegistry, nativeEvent, traceAttention } from '../../tests/helpers/attention.js';
+import { runLuau } from '../../tests/helpers/luau.mjs';
 import { reduceTopology } from '../niri/topology.js';
 
 const HOME = '/home/tester';

@@ -1,5 +1,5 @@
 // The Noctalia plugin's contract, executed: every production Luau entry and module runs
-// under the pinned Luau 0.743 runtime inside test/fixtures/noctalia-host.luau, a mock of
+// under the pinned Luau 0.743 runtime inside tests/fixtures/noctalia-host.luau, a mock of
 // Noctalia 5.3.0's host. Fixtures are real: attention states from the production reducer
 // and store writer, `familiar attention status` output from the real CLI, and workspace
 // feeds from the coordinator's own reducer and latest-value writer. Mocked host
@@ -16,8 +16,8 @@ import { crashCount as nodeCrashCount, healthStatus as nodeHealthStatus, normali
 import { writeJsonAtomic } from '../../src/bus/store.js';
 import { attentionByWorkspace } from '../niri/attention.js';
 import { createLatestWriter, reduceTopology } from '../niri/topology.js';
-import { createRegistry, nativeEvent, traceAttention } from '../../test/helpers/attention.js';
-import { LUAU, requireLuau, runLuau } from '../../test/helpers/luau.mjs';
+import { createRegistry, nativeEvent, traceAttention } from '../../tests/helpers/attention.js';
+import { LUAU, requireLuau, runLuau } from '../../tests/helpers/luau.mjs';
 
 const BIN = fileURLToPath(new URL('../../bin/familiar', import.meta.url));
 const MANIFEST = fileURLToPath(new URL('./plugin.toml', import.meta.url));

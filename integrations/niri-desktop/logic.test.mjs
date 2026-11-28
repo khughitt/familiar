@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { STATES as PROTOCOL_STATES } from 'familiar-theme';
 import { healthStatus as nodeHealthStatus } from '../../src/attention/store.js';
-import { createRegistry, nativeEvent, traceAttention } from '../../test/helpers/attention.js';
+import { createRegistry, nativeEvent, traceAttention } from '../../tests/helpers/attention.js';
 
 function loadLogic() {
   const path = fileURLToPath(new URL('./logic.js', import.meta.url));

@@ -8,7 +8,7 @@
 // which never loads this file.
 //
 // It runs with no dependency preflight, so it imports node builtins and familiar's relative
-// modules only (test/stagerefresh.test.js walks the graph).
+// modules only (tests/stagerefresh.test.js walks the graph).
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, realpathSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
@@ -25,7 +25,7 @@ const PREFIX = /^[a-z][a-z0-9-]*$/;
 
 // tasks' ClaimStore::path_with (tasks src/claims.rs): XDG_STATE_HOME when set, even empty
 // (an empty base is PathBuf::from(""), a relative path), else $HOME/.local/state. This is
-// tasks' private layout; the runtime guard below and test/host/tasks-park-store.mjs keep the
+// tasks' private layout; the runtime guard below and tests/host/tasks-park-store.mjs keep the
 // prediction honest.
 export function parkStorePath(prefix, env) {
   let base;

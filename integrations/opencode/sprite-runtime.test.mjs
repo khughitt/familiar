@@ -10,7 +10,7 @@ import { planAnimation } from '../../src/animation/program.js';
 import { encodeKittyProgram } from '../../src/render/term/kitty-animation.js';
 
 const validPng = readFileSync(fileURLToPath(
-  new URL('../../test/fixtures/theme-pack/sprites/pip/idle.png', import.meta.url),
+  new URL('../../tests/fixtures/theme-pack/sprites/pip/idle.png', import.meta.url),
 ));
 
 const intent = (path, state = 'working', {

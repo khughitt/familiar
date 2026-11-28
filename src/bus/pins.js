@@ -48,7 +48,7 @@ export function parseIdentities(text) {
       // with `theme "cats" has no member "maine-coon"`. An error message is
       // documentation with a captive audience; it does not get to be aspirational.
       // It said `cheshire` next, which was true until `cats` was replaced by the
-      // roster that retired cheshire -- so test/pins.test.js resolves whatever name
+      // roster that retired cheshire -- so tests/pins.test.js resolves whatever name
       // appears here against the live theme rather than trusting this comment.
       throw new Error(
         'identity pin uses `member:`; member pins are theme-scoped — write `members: { cats: tuxedo }`'
