@@ -23,7 +23,7 @@ Notification, permission and lifecycle hooks and unrelated notifications. Confir
 native attribution/concurrency evidence for the harness versions being accepted;
 workers may withhold root completion. Record that limitation rather than infer a
 completion from silence. Follow [testing](../testing.md) for focused checks and policy;
-`test/attention-e2e.slow.test.js` covers fixture behavior, not native layout or gestures.
+`tests/attention-e2e.slow.test.js` covers fixture behavior, not native layout or gestures.
 Complete the isolated check below before the approved native pilot.
 
 ## Preimages
@@ -63,7 +63,7 @@ point a shared launcher at a worktree.
 ## Isolated check
 
 First run the relevant focused checks through the checkout's documented test front door, following its execution policy. In particular,
-`test/attention-e2e.slow.test.js` exercises real relay publication, observer capture,
+`tests/attention-e2e.slow.test.js` exercises real relay publication, observer capture,
 coordinator attribution, popup protocol and plugin presentation without a compositor.
 It does not prove native layout or gestures.
 
@@ -85,7 +85,7 @@ export FAMILIAR_THEMES_DIR="$demo/themes" RELAY_STATE_DIR="$demo/relay"
 export DEMO_PID=$$                      # this nested terminal's long-lived shell
 mkdir -p "$HOME" "$XDG_CONFIG_HOME" "$XDG_DATA_HOME/noctalia/plugins" \
   "$XDG_STATE_HOME" "$XDG_CACHE_HOME" "$FAMILIAR_CONFIG_DIR" "$FAMILIAR_THEMES_DIR" "$demo/bin"
-cp -R "$repo/test/fixtures/theme-pack" "$FAMILIAR_THEMES_DIR/fixture"
+cp -R "$repo/tests/fixtures/theme-pack" "$FAMILIAR_THEMES_DIR/fixture"
 printf 'theme: fixture\nmotion: full\n' > "$FAMILIAR_CONFIG_DIR/config.yaml"
 printf '{"mode":"dark","satScale":1}\n' > "$FAMILIAR_CONFIG_DIR/scheme.json"
 ln -s "$repo/integrations/noctalia-plugin" "$XDG_DATA_HOME/noctalia/plugins/familiar"

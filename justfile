@@ -8,7 +8,7 @@ set positional-arguments
 tt := "python3 tools/tt"
 fast_cmd := "npm test"
 test_cmd := "npm test && npm run test:slow"
-one_cmd := "node tools/test-runner.mjs one"
+one_cmd := "node scripts/test-runner.mjs one"
 check_cmd := "python3 tools/ops-check && python3 tools/ops-docs check && tasks check"
 
 # Hosted full-suite coverage includes every origin branch and tag.

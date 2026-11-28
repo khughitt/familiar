@@ -7,8 +7,8 @@ for prerequisites and evidence boundaries.
 Use the just front door so each invocation is timed by `tools/tt`:
 
 ```sh
-just test-one test/test-runner.test.js
-just test-one test/attention-signals.slow.test.js integrations/niri-desktop/logic.test.mjs
+just test-one tests/test-runner.test.js
+just test-one tests/attention-signals.slow.test.js integrations/niri-desktop/logic.test.mjs
 just test-fast
 just test
 just test-full
@@ -28,22 +28,22 @@ test—attention signals, attention episodes, relay integration and real-tmux pt
 one Noctalia cadence integration module. Both .js and .mjs slow suffixes are excluded
 from fast runs. The pty cases require tmux and util-linux script; focused runs of a
 slow module need its usual prerequisites too. Fresh worktrees run `npm ci` and
-`node tools/fetch-luau.mjs` to hydrate the pinned Luau runtime.
+`node scripts/fetch-luau.mjs` to hydrate the pinned Luau runtime.
 
 The runner keeps its suite lease, isolated temporary HOME, explicit worker environment,
 Git isolation and cleanup for focused runs. Concurrent suite workers are refused.
 On macOS use `TMPDIR=/tmp`; an overlong temporary root is refused before fixtures
 are created because Unix-socket paths are short on that platform.
 
-Every run reports through `tools/quiet-reporter.mjs`, node's spec reporter without
+Every run reports through `scripts/quiet-reporter.mjs`, node's spec reporter without
 passing tests: a green run prints its skips, what tests print and the closing totals
 tt counts; a failure prints in full, with its file and line in the closing recap.
 Under tt the worker also writes JUnit to the `TT_JUNIT_DIR` tt offers, so each run
 records its slowest tests (`slowest` in the shared log). Node runs test files in
 parallel but a file's tests in turn, so split a module whose tests each spawn the CLI
-by surface (`test/bin-familiar*.test.js`, sharing `test/helpers/familiar-cli.js`),
+by surface (`tests/bin-familiar*.test.js`, sharing `tests/helpers/familiar-cli.js`),
 and run a test's many independent short subprocesses through
-`test/helpers/spawn-all.js`.
+`tests/helpers/spawn-all.js`.
 
 ## Gates and policy
 
@@ -112,7 +112,7 @@ Historically hook-pre-push timed hygiene and the suite together. Its new series
 rows. Do not compare those hook medians as if their workloads were identical.
 
 To restore automatic local broad tests, change automatic_broad to true in .tt.toml,
-update the installed-policy behavior assertion in test/test-routes.test.js to expect
+update the installed-policy behavior assertion in tests/test-routes.test.js to expect
 an executed child, and restore enabled test cadence in this guide and AGENTS.md. Preserve forced failure
 checks, the remote workflow, both push recipes and declared coverage refs. Covered
 pushes then run hygiene plus the fast partition; uncovered pushes run hygiene plus

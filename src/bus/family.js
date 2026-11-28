@@ -2,7 +2,7 @@
 // root (docs/configuration.md#family-role-and-world). This runs on the hook path, once per session and checkout, so the
 // read is bounded, never follows a symlink out of the root, and loads the TOML parser
 // only once a family file is found: a checkout without one never pays for it, and a
-// SessionEnd teardown never reaches this module (test/bin-familiar.test.js traces it).
+// SessionEnd teardown never reaches this module (tests/bin-familiar.test.js traces it).
 import { constants } from 'node:fs';
 import { lstat as fsLstat, open as fsOpen, realpath as fsRealpath } from 'node:fs/promises';
 import { isAbsolute, join, relative, sep } from 'node:path';

@@ -18,7 +18,7 @@ import { mutateAttention } from '../attention/store.js';
 // A SessionEnd drops presentation state under relay's tightest observer budget, and it never
 // enriches, resolves visuals or converges a codex project. The modules for those (and the
 // theme contract and YAML behind them) load only on the paths that use them, so a teardown
-// pays for none of them: test/bin-familiar.test.js traces what it loads.
+// pays for none of them: tests/bin-familiar.test.js traces what it loads.
 const loadContext = async (args) => (await import('./context.js')).loadContext(args);
 
 const line = (message) => `familiar: observe: ${message}`;

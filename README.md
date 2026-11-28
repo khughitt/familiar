@@ -72,7 +72,7 @@ names the default theme and maps families to themes. See [configuration](docs/co
 - `bin/`: the `familiar` CLI and the Niri, Noctalia and OpenCode entry points.
 - `src/`: the engine: observation, theme loading, animation and rendering.
 - `integrations/`: Niri, Noctalia and OpenCode plugins.
-- `test/`: the suite; `tools/test-runner.mjs` runs it.
+- `tests/`: the suite; `scripts/test-runner.mjs` runs it.
 - `tools/`: test and gate helpers, plus tooling vendored from
   [ops](https://github.com/khughitt/ops) (see [tools/README.md](tools/README.md)).
 
@@ -94,7 +94,7 @@ MIT, with the exceptions in [LICENSING.md](LICENSING.md); see [LICENSE](LICENSE)
 ## Development
 
 The test suite requires [just](https://just.systems).
-Use `just test-one test/test-runner.test.js` while working on explicit modules.
+Use `just test-one tests/test-runner.test.js` while working on explicit modules.
 `just test-fast` selects the fast partition; `just test` selects fast and slow.
 Both broad recipes skip automatically under `.tt.toml`; `just test-full` deliberately
 forces the full suite. `just check` always runs mandatory hygiene. The npm scripts

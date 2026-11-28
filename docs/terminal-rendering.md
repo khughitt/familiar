@@ -29,7 +29,7 @@ A teardown can write its tombstone and reset without loading theme/image modules
 `writeAllSync` retries EINTR and handles short writes. Non-integer/zero progress,
 negative counts and overruns fail; two processes must not interleave image chunks.
 See [emit.js](../src/render/term/emit.js), [ledger.js](../src/render/term/ledger.js),
-[io.js](../src/render/term/io.js) and [the section tests](../test/emit-section.test.js).
+[io.js](../src/render/term/io.js) and [the section tests](../tests/emit-section.test.js).
 
 ## Transport
 
@@ -121,7 +121,7 @@ See [compiler source](../src/render/codex/pets.js) and [installation](install.md
 
 ## Trace records
 
-The offline [gate verifier](../tools/gate-verify.mjs) reads newline-delimited JSON,
+The offline [gate verifier](../scripts/gate-verify.mjs) reads newline-delimited JSON,
 one object per terminal write. There is no schema-version field. Blank lines are
 ignored; malformed JSON lines each become a violation while other records are
 checked. Whitespace-only lines are not blank under this parser.
@@ -190,7 +190,7 @@ For a previously captured trace, run the verifier with independently recorded
 terminal device and expected capability:
 
 ```sh
-node tools/gate-verify.mjs trace.jsonl --expect-rdev DEVICE_NUMBER --expect-capability static-graphics
+node scripts/gate-verify.mjs trace.jsonl --expect-rdev DEVICE_NUMBER --expect-capability static-graphics
 ```
 
 Exit 0 means no parsed-line or verifier violations; 1 means violations; missing
@@ -216,7 +216,7 @@ Native acceptance needs the host owner's authorization; this guide does not run 
 
 ## Failure and evidence gaps
 
-The retained tools/gate helpers are unsupported historical capture helpers. Several
+The retained scripts/gate helpers are unsupported historical capture helpers. Several
 still read the retired agents.json state path, and current io.js has no opt-in
 capture tee. Setting their trace variable alone does not instrument this checkout.
 Do not use those scripts to promote a new physical support claim until the capture

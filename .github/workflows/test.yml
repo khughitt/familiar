@@ -28,7 +28,7 @@ jobs:
           just-version: '1.58.0'
       - run: npm ci
       # The Noctalia plugin's contract tests run under the pinned Luau 0.743 runtime.
-      - run: node tools/fetch-luau.mjs
+      - run: node scripts/fetch-luau.mjs
       - run: python3 tools/ops-check && python3 tools/ops-docs check
       - run: sudo apt-get update && sudo apt-get install -y tmux zsh kitty-terminfo
       - run: just test
@@ -61,7 +61,7 @@ jobs:
         with:
           just-version: '1.58.0'
       - run: npm ci
-      - run: node tools/fetch-luau.mjs
+      - run: node scripts/fetch-luau.mjs
       - run: python3 tools/ops-check && python3 tools/ops-docs check
       - name: fast suite with Darwin tests enforced
         # The per-user TMPDIR under /private/var/folders is too long for the suite's

@@ -14,7 +14,7 @@ Member of the guild family (https://github.com/khughitt/ops#readme); this reposi
 ## Setup
 
 There is no setup recipe yet. A fresh checkout or worktree runs `npm ci`, then
-`node tools/fetch-luau.mjs`, which provisions the pinned Luau 0.743 development runtime
+`node scripts/fetch-luau.mjs`, which provisions the pinned Luau 0.743 development runtime
 the Noctalia plugin's contract tests (`integrations/noctalia-plugin/`) run under. It
 verifies the release archive's SHA-256 and writes
 `node_modules/.cache/familiar-luau/0.743/luau`; `--archive <zip>` uses a local copy. CI
@@ -24,7 +24,7 @@ Install the hooks in a fresh clone with `git config core.hooksPath .githooks`.
 ## Gates
 
 Every executing target records its wall time through `tools/tt`. Work on explicit
-modules with `just test-one test/test-runner.test.js` (one or more discovered file
+modules with `just test-one tests/test-runner.test.js` (one or more discovered file
 paths, including slow/integration modules; no name filters). `just test-fast` selects
 the fixed fast partition (`npm test`); `just test` selects fast and then slow. Both
 broad recipes skip under the local policy unless explicitly forced. The slow
@@ -50,9 +50,9 @@ never edit them.
 
 - `bin/`: launchers and CLI implementations; `src/`: the engine.
 - `integrations/`: Niri, Noctalia, OpenCode and pi plugins.
-- `test/`: the suite; `tools/test-runner.mjs` runs it in isolated workers.
-- `tools/`: test and gate helpers, plus ops tooling vendored as exact copies
-  (tools/README.md); never edit a vendored copy.
+- `tests/`: the suite; `scripts/test-runner.mjs` runs it in isolated workers.
+- `scripts/`: test, setup and gate scripts.
+- `tools/`: exact copies of shared ops tooling (tools/README.md).
 
 ## Rules
 
@@ -67,7 +67,7 @@ never edit them.
   by loading `src/observe/run.js` alone, and loads `bin/familiar-commands.js` for every
   other command. Add command code there, not to the front door, and keep the theme
   contract, YAML and the visual modules off a SessionEnd's path:
-  `test/bin-familiar.test.js` traces what a teardown loads. `statusline`, polled for every
+  `tests/bin-familiar.test.js` traces what a teardown loads. `statusline`, polled for every
   open session, checks its per-session render cache (`src/render/term/render-cache.js`) in
   the front door and loads `renderStatusline` from `bin/familiar-commands.js` only on a
   miss. Anything new the HUD shows must come through `readFields`, which the key covers.
