@@ -3,7 +3,7 @@
 # transition the moment it reaches agents.json, including transitions that produce
 # NO terminal write (a no-op prev===next never appears in the trace).
 #
-# usage: gate-scripts/gate-watch.sh    (Ctrl-C to stop)
+# usage: scripts/gate/gate-watch.sh    (Ctrl-C to stop)
 BUS="${FAMILIAR_STATE_DIR:-$HOME/.local/state/familiar}/agents.json"
 printf 'watching %s  (Ctrl-C to stop)\n\n' "$BUS"
 exec node -e '

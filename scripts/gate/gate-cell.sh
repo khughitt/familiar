@@ -1,4 +1,4 @@
-# SOURCE this, do not execute:   source gate-scripts/gate-cell.sh <agent>
+# SOURCE this, do not execute:   source scripts/gate/gate-cell.sh <agent>
 # Opens a §5 cell: exports the two per-cell variables, runs the runbook's
 # fresh-trace stop-check, and prints the driving checklist for that agent.
 # Never calls exit — sourcing a script that exits would close your shell.
@@ -6,7 +6,7 @@
 _gc_agent="$1"
 case "$_gc_agent" in
   claude-code|codex|opencode) ;;
-  *) printf 'usage: source gate-scripts/gate-cell.sh <claude-code|codex|opencode>\n' >&2; return 2 2>/dev/null || exit 2 ;;
+  *) printf 'usage: source scripts/gate/gate-cell.sh <claude-code|codex|opencode>\n' >&2; return 2 2>/dev/null || exit 2 ;;
 esac
 if [ -z "$FAMILIAR_GATE_DIR" ] || [ -z "$FAMILIAR_TERMINAL" ]; then
   printf 'STOP: run §2 first (FAMILIAR_GATE_DIR / FAMILIAR_TERMINAL unset)\n' >&2
@@ -105,7 +105,7 @@ Exit normally.
 TXT
     ;;
 esac
-printf '\nWhen the session has exited:  gate-scripts/gate-verify-cell.sh\n'
+printf '\nWhen the session has exited:  "$FAMILIAR_GATE_ROOT"/scripts/gate/gate-verify-cell.sh\n'
 printf 'Then relaunch the agent, drive it to any state, leave it running, and:\n'
-printf '                              gate-scripts/gate-reap.sh\n\n'
+printf '                              "$FAMILIAR_GATE_ROOT"/scripts/gate/gate-reap.sh\n\n'
 unset _gc_agent _gc_tty _gc_rdev

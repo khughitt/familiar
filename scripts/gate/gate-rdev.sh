@@ -1,4 +1,4 @@
-# SOURCE this IN THE GATE TERMINAL WINDOW:  source gate-scripts/gate-rdev.sh
+# SOURCE this IN THE GATE TERMINAL WINDOW:  source scripts/gate/gate-rdev.sh
 #
 # Replaces §2's terminal-rdev capture, which is wrong by construction:
 #

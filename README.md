@@ -73,8 +73,9 @@ names the default theme and maps families to themes. See [configuration](docs/co
 - `src/`: the engine: observation, theme loading, animation and rendering.
 - `integrations/`: Niri, Noctalia and OpenCode plugins.
 - `tests/`: the suite; `scripts/test-runner.mjs` runs it.
-- `tools/`: test and gate helpers, plus tooling vendored from
-  [ops](https://github.com/khughitt/ops) (see [tools/README.md](tools/README.md)).
+- `scripts/`: test, setup and gate scripts.
+- `tools/`: shared tooling vendored from [ops](https://github.com/khughitt/ops)
+  (see [tools/README.md](tools/README.md)).
 
 ## Documentation
 

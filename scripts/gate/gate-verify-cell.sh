@@ -1,6 +1,6 @@
 #!/bin/bash
 # Runs §5's verifier for the current cell, deriving the capability from the terminal.
-# usage: gate-scripts/gate-verify-cell.sh [extra gate-verify flags...]
+# usage: scripts/gate/gate-verify-cell.sh [extra gate-verify flags...]
 for v in FAMILIAR_GATE_TRACE FAMILIAR_GATE_RDEV FAMILIAR_TERMINAL FAMILIAR_GATE_ROOT; do
   if [ -z "${!v}" ]; then printf 'STOP: %s is not set\n' "$v" >&2; exit 2; fi
 done

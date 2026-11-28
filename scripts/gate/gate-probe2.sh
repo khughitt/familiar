@@ -8,7 +8,7 @@
 # `launchctl kickstart -w`'s blocking behaviour as unverified. This wraps both with
 # explicit checks and a poll fallback.
 #
-# usage: gate-scripts/gate-probe2.sh     (run in the gate window, Node 22 active)
+# usage: scripts/gate/gate-probe2.sh     (run in the gate window, Node 22 active)
 
 LABEL=dev.familiar.gate-probe
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"

@@ -3,7 +3,7 @@
 # Every check the runbook makes is preserved verbatim, including the strict
 # "exactly one live session on the bus" guard. This saves keystrokes, not rigour.
 #
-# usage:  gate-scripts/gate-reap.sh
+# usage:  scripts/gate/gate-reap.sh
 # needs:  FAMILIAR_TERMINAL FAMILIAR_GATE_AGENT FAMILIAR_GATE_DIR FAMILIAR_GATE_BIN FAMILIAR_GATE_ROOT
 # expects: the cell's agent is running and has reached the bus.
 
@@ -40,7 +40,7 @@ if (ids.length !== 1) {
   const hint = ids.length === 0
     ? "\n  FOUND ZERO. The agent has not reached the bus yet. Codex in particular does\n" +
       "  not register at window open -- its SessionStart fires at the FIRST TURN. Submit\n" +
-      "  a prompt, confirm with gate-scripts/gate-status.sh, then re-run this."
+      "  a prompt, confirm with scripts/gate/gate-status.sh, then re-run this."
     : "\n  Every other Familiar-visible agent must be closed, OR launched with\n" +
       "  FAMILIAR_STATE_DIR pointed at a scratch directory.\n" +
       "  On the bus: " + ids.map((i) => `pid ${bus[i].pid} (${bus[i].project})`).join(", ");

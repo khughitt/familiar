@@ -2,7 +2,7 @@
 # §6's capability-`none` negative controls. Different from gate-verify-cell.sh:
 #   - asserts capability `none` from OUTSIDE (the whole point of the control)
 #   - does NOT apply a state-coverage checklist: §6 asks for ONE ringing state, not a full drive
-# usage: gate-scripts/gate-verify-control.sh <trace-basename> [--no-require-restore]
+# usage: scripts/gate/gate-verify-control.sh <trace-basename> [--no-require-restore]
 NAME="$1"; shift
 if [ -z "$NAME" ]; then printf 'usage: gate-verify-control.sh <trace-basename> [--no-require-restore]\n' >&2; exit 2; fi
 for v in FAMILIAR_GATE_DIR FAMILIAR_GATE_RDEV FAMILIAR_GATE_ROOT; do

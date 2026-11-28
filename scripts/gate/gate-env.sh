@@ -1,5 +1,5 @@
 # SOURCE this in a SECOND tab so you can run gate-reap.sh while the agent is running:
-#     source gate-scripts/gate-env.sh <claude-code|codex|opencode> [kitty|ghostty]
+#     source scripts/gate/gate-env.sh <claude-code|codex|opencode> [kitty|ghostty]
 #
 # Sets only the variables gate-reap.sh needs. It deliberately does NOT set
 # FAMILIAR_GATE_RDEV or FAMILIAR_GATE_TRACE: those belong to the window that captured
@@ -8,7 +8,7 @@
 _ge_agent="$1"; _ge_term="${2:-kitty}"
 case "$_ge_agent" in
   claude-code|codex|opencode) ;;
-  *) printf 'usage: source gate-scripts/gate-env.sh <claude-code|codex|opencode> [kitty|ghostty]\n' >&2
+  *) printf 'usage: source scripts/gate/gate-env.sh <claude-code|codex|opencode> [kitty|ghostty]\n' >&2
      return 2 2>/dev/null || exit 2 ;;
 esac
 
@@ -35,5 +35,5 @@ export FAMILIAR_GATE_AGENT="$_ge_agent"
 printf 'ready for reap: cell %s-%s\n' "$FAMILIAR_TERMINAL" "$FAMILIAR_GATE_AGENT"
 printf '  bus: %s session(s) live\n' \
   "$(node -e 'try{console.log(Object.keys(JSON.parse(require("node:fs").readFileSync(process.env.HOME+"/.local/state/familiar/agents.json","utf8"))).length)}catch{console.log(0)}')"
-printf '  run: gate-scripts/gate-reap.sh\n'
+printf '  run: "$FAMILIAR_GATE_ROOT"/scripts/gate/gate-reap.sh\n'
 unset _ge_agent _ge_term

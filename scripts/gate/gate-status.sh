@@ -31,7 +31,7 @@ for t in kitty ghostty; do
   if [ -s "$f" ]; then
     r=$(sed -n 's/^terminal-rdev=//p' "$f")
     if [ "$r" = "0" ] || [ -z "$r" ]; then
-      printf '  [!] versions-%s.txt terminal-rdev=%s  <-- BOGUS. source gate-scripts/gate-rdev.sh in that window\n' "$t" "${r:-<missing>}"
+      printf '  [!] versions-%s.txt terminal-rdev=%s  <-- BOGUS. source "$FAMILIAR_GATE_ROOT"/scripts/gate/gate-rdev.sh in that window\n' "$t" "${r:-<missing>}"
     else
       printf '  [x] versions-%s.txt terminal-rdev=%s\n' "$t" "$r"
     fi
