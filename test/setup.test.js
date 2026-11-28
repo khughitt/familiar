@@ -36,12 +36,9 @@ test('schema-2 setup observers fit the released relay installer budgets', () => 
   assert.deepEqual(checkBudget(config, budgetFor({ outerMs: 30000 }), { kind: 'reconcile' }).map(({ name }) => name), ['familiar']);
   assert.deepEqual(config.subscribers[0].privateFields, [{ nativeEvent: 'Stop', fields: ['backgroundTasks'] }]);
 });
-test('relay setup adds an agy observer only when asked, and it fits every agy event budget', () => {
-  const plain = setupDocument('relay', bin);
-  assert.ok(plain.subscribers.every(({ harnesses }) => !harnesses.includes('agy')));
-  assert.deepEqual(setupDocument('relay', bin, { agy: false }), plain);
-  const document = setupDocument('relay', bin, { agy: true });
-  assert.deepEqual(document.subscribers.slice(0, -1), plain.subscribers);
+test('relay setup includes the agy observer, and it fits every agy event budget', () => {
+  const document = setupDocument('relay', bin);
+  assert.deepEqual(document.subscribers.filter(({ harnesses }) => harnesses.includes('agy')).map(({ name }) => name), ['familiar-agy']);
   assert.deepEqual(document.subscribers.at(-1), {
     name: 'familiar-agy', role: 'observer', registry: 'snapshot', harnesses: ['agy'],
     kinds: ['session-start', 'before-tool', 'turn-end'], argv: ['familiar', 'observe'], timeoutMs: 2000,

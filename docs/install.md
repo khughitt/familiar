@@ -157,7 +157,13 @@ including the platform evidence gates. Generate Familiar's observer document:
 "$FAMILIAR_BIN" setup relay
 ```
 
-Review stdout and save the schema-2 document at `$SUBSCRIBERS`. Merge any other
+Review stdout and save the schema-2 document at `$SUBSCRIBERS`. The document
+includes an agy observer, so every relay that reads it must be 0.3.0 or later:
+an older relay refuses a subscribers file naming agy, which fails every guarded
+event for every harness. agy's hooks give relay a 30-second default; installing
+agy's PreToolUse hook with `--outer-ms 7000` or less, or adding a before-tool guard
+slower than 9 seconds beside Familiar's observer, overruns the subscriber budget
+and refuses every agy tool call. Merge any other
 subscribers after migrating their entries to schema 2. Keep the parent directory
 privately owned with mode 0700 and the file mode 0600. Each Claude and Codex
 installer invocation names that file explicitly. Retain the prior relay and its
