@@ -116,7 +116,7 @@ test('statusline --with reports a failing wrapped command, not its undrained std
   assert.equal(out.stdout, '', 'it printed a status line built from a failed command');
   const lines = out.stderr.split('\n').filter((line) => line !== '');
   assert.equal(lines.length, 1, `expected exactly one stderr line, got:\n${out.stderr}`);
-  assert.equal(lines[0], `familiar: --with command exited 3: ${JSON.stringify(failing)}`);
+  assert.equal(lines[0], `familiar: statusline: --with command exited 3: ${JSON.stringify(failing)}`);
   assert.doesNotMatch(out.stderr, /EPIPE/, 'the stdin handoff was reported instead of the real failure');
 });
 
@@ -619,10 +619,10 @@ test('an unwritable state dir still paints the claim and warns', async (t) => {
   assert.match(stdout, new RegExp(`\\(${STAGE_ID}\\)`));
   assert.equal(stateRow, '▎ — · —');
   assert.match(stderr, /^familiar: statusline: session file .*EACCES/m);
-  // The one other line is the render cache's own write, after the line was printed, which the
-  // CLI boundary reports as a cosmetic fault.
-  const others = stderr.trimEnd().split('\n').filter((line) => !line.startsWith('familiar: statusline: '));
-  assert.deepEqual(others.map((line) => /^familiar: EACCES: .*statusline-render/.test(line)), [true], stderr);
+  // The render cache's own write fails after the line was printed; the CLI boundary reports it
+  // as a cosmetic fault under the same prefix as every other statusline fault.
+  assert.match(stderr, /^familiar: statusline: EACCES: .*statusline-render/m);
+  assert.deepEqual(stderr.trimEnd().split('\n').filter((line) => !line.startsWith('familiar: statusline: ')), [], stderr);
 });
 
 test('a claim whose id is not a task id still paints, with a warning and no refresher', async (t) => {

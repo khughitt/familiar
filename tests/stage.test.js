@@ -48,6 +48,11 @@ test('other flow outcomes show gate? with a fault', () => {
     [{ code: 0, stdout: 'not json' }, 'flow-state: unparseable output'],
     [out(3, null), 'flow-state: exit 3 without a gate state'],
     [out(0, 'bogus'), 'flow-state: unknown state bogus'],
+    [out(0, undefined), 'flow-state: exit 0 without a gate state'],
+    [out(0, null), 'flow-state: exit 0 without a gate state'],
+    [{ code: null, signal: 'SIGTERM', stdout: '' }, 'flow-state: killed by SIGTERM'],
+    [{ code: null, signal: null, stdout: '' }, 'flow-state: exited without an exit code'],
+    [{ fault: 'run directory /gone does not exist' }, 'flow-state: run directory /gone does not exist'],
   ];
   for (const [flow, fault] of cases) {
     assert.deepEqual(stageToken({ tasks: doing, park: null, flow }), { stage: 'gate?', fault });

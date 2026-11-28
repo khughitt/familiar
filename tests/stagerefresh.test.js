@@ -240,6 +240,33 @@ test('a gone worktree falls back to cwd', async (t) => {
   assert.equal(cache.worktree, f.worktree, 'the cache keeps the key, not the run directory');
 });
 
+test('a gone worktree and a gone cwd name the run directory, not a missing tasks', async (t) => {
+  const f = fixture(t);
+  rmSync(f.worktree, { recursive: true });
+  rmSync(f.cwd, { recursive: true });
+  const cache = await f.refresh();
+  assertNoSources(cache);
+  assert.deepEqual({ stage: cache.stage, fault: cache.fault },
+    { stage: '—', fault: `tasks where: run directory ${f.cwd} does not exist` });
+});
+
+test('a tasks missing from PATH is reported as not installed', async (t) => {
+  const f = fixture(t);
+  rmSync(join(f.bin, 'tasks'));
+  const cache = await f.refresh();
+  assert.deepEqual({ stage: cache.stage, fault: cache.fault }, { stage: '—', fault: 'tasks where: tasks is not installed' });
+});
+
+test('a signal-killed tasks or flow-state names the signal', async (t) => {
+  const f = fixture(t);
+  f.respond('flow', { hook: 'kill -TERM $$' });
+  let cache = await f.refresh();
+  assert.deepEqual({ stage: cache.stage, fault: cache.fault }, { stage: 'gate?', fault: 'flow-state: killed by SIGTERM' });
+  f.respond('show', { hook: 'kill -TERM $$' });
+  cache = await f.refresh();
+  assert.deepEqual({ stage: cache.stage, fault: cache.fault }, { stage: '—', fault: 'tasks show: killed by SIGTERM' });
+});
+
 test('a failed where writes a cache without source paths', async (t) => {
   const f = fixture(t);
   f.respond('where', { code: 1 });

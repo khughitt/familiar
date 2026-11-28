@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { paths } from '../../bus/paths.js';
 import { writeJsonAtomic } from '../../bus/store.js';
 import { ABSENT } from './absent.js';
-import { stageToken } from './stage.js';
+import { exitText, stageToken } from './stage.js';
 import { cachePaths, lockHeld, mtimeStamp } from './stagecache.js';
 
 export const REFRESH_TIMEOUT_MS = 5000;
@@ -57,22 +57,30 @@ function takeLock(lockPath, now) {
   return false;
 }
 
-// The production runner. Exit status, a timeout and a missing program are outcomes; any
-// other spawn failure (a signal, EACCES) is an exit without a code.
+// The production runner. Exit status, a timeout, a missing program and a missing run directory
+// are outcomes; spawn reports the last two alike (ENOENT), so a run directory that is not a
+// directory names it. Any other spawn failure is an exit without a code, with the signal when
+// one killed it.
 function defaultRun(cmd, args, { cwd, env, timeoutMs }) {
   try {
     const stdout = execFileSync(cmd, args, {
       cwd, env, timeout: timeoutMs, killSignal: 'SIGKILL', encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 16 * 1024 * 1024,
     });
-    return { code: 0, stdout, error: null };
+    return { code: 0, signal: null, stdout, error: null };
   } catch (error) {
     const stdout = typeof error.stdout === 'string' ? error.stdout : '';
-    if (error.code === 'ENOENT') return { code: null, stdout: '', error: 'ENOENT' };
-    if (error.code === 'ETIMEDOUT') return { code: null, stdout, error: 'ETIMEDOUT' };
-    return { code: typeof error.status === 'number' ? error.status : null, stdout, error: null };
+    if (error.code === 'ENOENT') return { code: null, signal: null, stdout: '', error: isDir(cwd) ? 'ENOENT' : 'ENOCWD' };
+    if (error.code === 'ETIMEDOUT') return { code: null, signal: null, stdout, error: 'ETIMEDOUT' };
+    return {
+      code: typeof error.status === 'number' ? error.status : null,
+      signal: typeof error.signal === 'string' ? error.signal : null,
+      stdout, error: null,
+    };
   }
 }
+
+const noCwdText = (cwd) => `run directory ${cwd} does not exist`;
 
 const isObject = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
 
@@ -82,8 +90,9 @@ class TasksFault extends Error {}
 function tasksJson(run, label, args, opts, shape) {
   const r = run('tasks', args, opts);
   if (r.error === 'ENOENT') throw new TasksFault(`tasks ${label}: tasks is not installed`);
+  if (r.error === 'ENOCWD') throw new TasksFault(`tasks ${label}: ${noCwdText(opts.cwd)}`);
   if (r.error === 'ETIMEDOUT') throw new TasksFault(`tasks ${label}: timed out after ${opts.timeoutMs} ms`);
-  if (r.code !== 0) throw new TasksFault(`tasks ${label}: exited ${r.code ?? 'without an exit code'}`);
+  if (r.code !== 0) throw new TasksFault(`tasks ${label}: ${exitText(r)}`);
   let json;
   try {
     json = JSON.parse(r.stdout);
@@ -122,8 +131,9 @@ function flowResult(run, flowStatePath, taskId, opts) {
   if (flowStatePath === null) return { missing: true };
   const r = run(flowStatePath, [taskId, '--json', '--no-git'], { ...opts, env: { ...opts.env, TASKS_FORMAT: 'json' } });
   if (r.error === 'ENOENT') return { missing: true };
+  if (r.error === 'ENOCWD') return { fault: noCwdText(opts.cwd) };
   if (r.error === 'ETIMEDOUT') return { timedOut: true };
-  return { code: r.code, stdout: r.stdout };
+  return { code: r.code, signal: r.signal, stdout: r.stdout };
 }
 
 // A worktree that is gone, or whose path now runs through a file (ENOTDIR, which
