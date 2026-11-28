@@ -95,8 +95,8 @@ placeholder cells intact. On Linux the observer and statusline settle open agy's
 stdin as a terminal device for writing, since agy redirects stdout and stderr to
 its log. agy detects alternate-screen support in kitty and Ghostty and runs its
 TUI there (the earlier scrollback returns on quit), so the provisional SessionStart
-settle applies to agy too. Pose changes within an agy session, and agy under tmux,
-overlays and resize, are not yet observed.
+settle applies to agy too. The pose changes with the session's state in both
+terminals. agy under tmux, overlays and resize is not yet observed.
 
 ## Statusline diagnostics
 
