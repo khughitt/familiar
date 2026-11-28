@@ -46,4 +46,3 @@ export async function emitTransition({
       : { identity: { project: prev.project }, pid: prev.pid, sessionId: prev.sessionId },
   }));
 }
-

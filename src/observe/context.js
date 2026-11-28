@@ -213,18 +213,19 @@ export function visualResolver(ctx) {
   const prepare = makePrepareSprites(ctx);
   return async (sessions) => {
     const { identities, spriteFor, animationFor, worldFor, faults } = await prepare(sessions);
-    const intent = {};
+    const intentEntries = [];
     for (const [sid, record] of Object.entries(sessions)) {
       if (faults.has(sid)) continue;
       try {
-        Object.assign(intent, resolveAll({
+        const resolved = resolveAll({
           agents: { [sid]: record }, identities, spriteFor, animationFor, worldFor,
           tone: ctx.tone, motionPolicy: ctx.motionPolicy,
-        }));
+        });
+        intentEntries.push([sid, resolved[sid]]);
       } catch (error) {
         faults.set(sid, error.message);
       }
     }
-    return { intent, faults };
+    return { intent: Object.fromEntries(intentEntries), faults };
   };
 }

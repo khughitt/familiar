@@ -143,13 +143,29 @@ test('visual faults withdraw incoming visuals and return one error', async (t) =
   assert.ok((await readSessions(f.paths.sessionsPath)).sessions.s);
 });
 
+test('observer writes and emits intent for a session ID named __proto__', async (t) => {
+  const f = await fixture(t);
+  const sid = '__proto__';
+  const start = event('session-start', sid);
+  await f.publish(start);
+  assert.deepEqual(await f.run(start), { exitCode: 0, lines: [] });
+  const intent = await readJson(f.paths.intentPath);
+  assert.ok(Object.hasOwn(intent, sid));
+  assert.equal(intent[sid].current.sessionId, sid);
+  assert.deepEqual(f.emitted.at(-1).intent, intent[sid].current);
+});
+
 test('other events heal admitted sessions but do not admit a missed first observer', async (t) => {
   const f = await fixture(t); await f.publish(event()); await f.run(); await f.publish(event('prompt'));
   await f.publish(event('session-start', 'missed'));
-  assert.deepEqual((await reconcile({ deps: f.deps })).awaiting, ['missed']);
-  await f.publish(event('session-start', 'other')); await f.run(event('session-start', 'other'));
+  assert.equal((await readSessions(f.paths.sessionsPath)).sessions.s.state, 'idle');
+  const other = event('session-start', 'other');
+  await f.publish(other);
+  assert.deepEqual(await f.run(other), { exitCode: 0, lines: [] });
   let sessions = (await readSessions(f.paths.sessionsPath)).sessions;
   assert.equal(sessions.s.state, 'working'); assert.equal(sessions.missed, undefined);
+  assert.equal((await readJson(f.paths.intentPath)).s.current.state, 'working');
+  assert.deepEqual((await reconcile({ deps: f.deps })).awaiting, ['missed']);
   await f.run(event('prompt', 'missed')); sessions = (await readSessions(f.paths.sessionsPath)).sessions;
   assert.ok(sessions.missed);
 });
