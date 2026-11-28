@@ -22,3 +22,6 @@ subsystems = []
 [documents]
 standard = 1
 references = ["docs/runbooks/desktop-attention.md"]
+
+[code]
+standard = 1
