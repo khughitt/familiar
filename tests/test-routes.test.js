@@ -101,21 +101,20 @@ test('installed checkout policy skips broad routes while force preserves child f
   assert.equal(f.rows().at(-1).exit, 7);
 });
 
-test('just check keeps hygiene local and propagates a forced type-check failure', (t) => {
+test('just check runs hygiene then the type check by default and propagates its failure', (t) => {
   const f = fixture(t, { policy: false });
   copyFileSync(join(REPO, '.tt.toml'), join(f.root, '.tt.toml'));
 
   succeeds(f.just(['check']));
-  assert.deepEqual(f.markers().map(m => m.kind), ['hygiene']);
+  assert.deepEqual(f.markers().map(m => m.kind), ['hygiene', 'typecheck']);
   assert.deepEqual(f.rows().map(({ target, execution }) => [target, execution]), [
-    ['check-hygiene', 'ran'], ['check-code', 'skipped'],
+    ['check-hygiene', 'ran'], ['check-code', 'ran'],
   ]);
 
-  const result = f.just(['check'], { TT_FORCE: '1', CHILD_EXIT: '7' });
+  const result = f.just(['check'], { CHILD_EXIT: '7' });
   assert.notEqual(result.status, 0);
-  assert.deepEqual(f.markers().map(m => m.kind), ['hygiene', 'hygiene', 'typecheck']);
+  assert.deepEqual(f.markers().map(m => m.kind), ['hygiene', 'typecheck', 'hygiene', 'typecheck']);
   assert.equal(f.rows().at(-1).target, 'check-code');
-  assert.equal(f.rows().at(-1).execution_reason, 'forced');
   assert.equal(f.rows().at(-1).exit, 7);
 });
 
