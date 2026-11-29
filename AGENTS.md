@@ -35,9 +35,9 @@ forces the full suite and records only its inner target.
 `just check` runs mandatory hygiene and requests the TypeScript check.
 `just check-hygiene` runs `tools/ops-check`, `tools/ops-docs check` and `tasks check`.
 Pre-commit and both push routes run that hygiene. Push routes then request full or
-fast tests through tt. `.tt.toml` disables automatic `test`, `test-fast` and
-`check-code` execution. Run fresh focused tests for changed behavior and always run
-hygiene. `TT_FORCE=1 just check-code` deliberately checks types. `just gate` calls
+fast tests through tt. `.tt.toml` disables automatic `test` and `test-fast`
+execution; `check-code` is not a broad target and runs by default. Run fresh focused
+tests for changed behavior and always run hygiene. `just check-code` checks types. `just gate` calls
 `just check` and requests the full test route. Covered origin branches/tags
 select the fast push route; uncovered pushes warn and select full, whose broad
 child also skips. Hosted jobs set TT_FORCE=1 explicitly: Linux Node 22/26 run full,
