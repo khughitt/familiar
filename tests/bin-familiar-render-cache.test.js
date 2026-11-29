@@ -70,7 +70,7 @@ test('a render-cache hit with a task loads the stage reader, not the refresher o
 //
 // bin/familiar took `.current`, which discards expiresAt. That was survivable while the status
 // line ran about once a turn. POLLING MAKES IT PERMANENT: done carries an 8s TTL and error a
-// 30s one, so a polled HUD reading .current shows the transient state every two seconds,
+// 30s one, so a polled HUD reading .current shows the transient state on every poll,
 // forever.
 
 for (const state of ['done', 'error']) {
@@ -294,7 +294,7 @@ test('reap prunes the cached line of a session no longer on the bus', async () =
 
 // WHAT THIS GUARDS, and why it stopped being a stopwatch:
 //
-// The status line is polled on a 2s refreshInterval, and an update arriving mid-run CANCELS
+// The status line is polled periodically, and an update arriving mid-run CANCELS
 // the in-flight script. The regression that would actually break that is the status line
 // growing an expensive git call -- `git status` on a large tree, a `log` walk, a fetch.
 //

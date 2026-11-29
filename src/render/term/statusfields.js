@@ -19,7 +19,7 @@ import { basename } from 'node:path';
 // 2000ms, for the HOOK path -- and two same-named constants with different values in two
 // files is the mirror-with-nothing-enforcing-it defect this codebase keeps deleting. The
 // names differ because the DEADLINES differ: identity.js is bounded by claude-code's 60s hook
-// timeout, while this is bounded by a 2s refresh interval that CANCELS an in-flight script.
+// timeout, while this is bounded by the refresh interval that CANCELS an in-flight script.
 // Two of these (symbolic-ref, then rev-parse) must still leave most of that interval unspent.
 export const BRANCH_TIMEOUT_MS = 250;
 
@@ -60,7 +60,7 @@ export function gitBranch(cwd, { env } = {}) {
 
 // The claim lookup's own deadline, beside BRANCH_TIMEOUT_MS rather than borrowing it: the two
 // commands differ, and so may their deadlines. `tasks claims` measured 4-6ms on a warm host, so
-// this is a hang guard, not a budget. Worst case with both git attempts: 750ms of a 2s interval.
+// this is a hang guard, not a budget. Worst case with both git attempts: 750ms total.
 export const CLAIMS_TIMEOUT_MS = 250;
 
 // THE TASK THIS SESSION HAS CLAIMED, as { id, others, worktree } or null. `sessionId` is the claim's

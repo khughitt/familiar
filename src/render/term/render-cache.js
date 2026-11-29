@@ -1,4 +1,4 @@
-// THE STATUS LINE'S RENDER CACHE. Claude Code polls `familiar statusline` every two seconds
+// THE STATUS LINE'S RENDER CACHE. Claude Code polls `familiar statusline` every five seconds
 // for every open session, idle or not. A full render loads the theme contract, YAML and the
 // render modules, which is most of its cost; an idle session's line does not change between
 // polls. So the front door keys each render on everything it reads, and prints the line it

@@ -100,7 +100,7 @@ jobs:
               if (JSON.stringify(Object.keys(value)) !== JSON.stringify(["statusLine"])
                   || value.statusLine.type !== "command"
                   || !/^\x27\/.+\/bin\/familiar\x27 statusline$/.test(value.statusLine.command)
-                  || value.statusLine.refreshInterval !== 2) {
+                  || value.statusLine.refreshInterval !== 5) {
                 console.error("setup claude-code check failed:", text.trim());
                 process.exit(1);
               }
