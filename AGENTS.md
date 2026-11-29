@@ -32,7 +32,7 @@ set is four JavaScript test modules plus the Noctalia cadence integration module
 the real-tmux pty cases need tmux and util-linux `script`. `just test-full` deliberately
 forces the full suite and records only its inner target.
 
-`just check` runs mandatory hygiene and requests the TypeScript check.
+`just check` runs mandatory hygiene and then the TypeScript check.
 `just check-hygiene` runs `tools/ops-check`, `tools/ops-docs check` and `tasks check`.
 Pre-commit and both push routes run that hygiene. Push routes then request full or
 fast tests through tt. `.tt.toml` disables automatic `test` and `test-fast`

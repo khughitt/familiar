@@ -50,8 +50,8 @@ and run a test's many independent short subprocesses through
 
 `just check` runs hygiene first through `check-hygiene` (ops-check, ops-docs and
 tasks check), then runs `check-code`, which is not a broad target and runs by
-default. Pre-commit and both push recipes run the same mandatory hygiene. The full push route then calls `just test`, and the
-fast push route calls `just test-fast`.
+default. Pre-commit and both push recipes run the same mandatory hygiene. The full
+push route then calls `just test`, and the fast push route calls `just test-fast`.
 
 `check-code` runs the lockfile-installed TypeScript compiler with `checkJs` and
 `noEmit`, using Node 22 types. The starting scope is the core under `src/` and the
@@ -60,8 +60,9 @@ first-party surfaces and the next strictness step. Run `just check-code` after
 changing checked code.
 
 The checkout's `.tt.toml` sets `automatic_broad = false` for `test` and `test-fast`;
-`check-code` is not listed in `broad_targets`, so policy never skips it. Policy comes only from that file at the invoking code checkout's Git
-top level, validated by its tt wrapper; detached records and sibling checkouts never supply it. Use
+`check-code` is not listed in `broad_targets`, so policy never skips it. Policy
+comes only from that file at the invoking code checkout's Git top level, validated
+by its tt wrapper; detached records and sibling checkouts never supply it. Use
 fresh focused tests for changed behavior and always-run hygiene. A broad policy
 skip launches no child and records null outcomes, not a passing suite. Invalid
 policy is an error. `TT_FORCE=1 just test` or `just test-full` deliberately runs
