@@ -247,7 +247,29 @@ test('a partial-alpha block keeps its hue instead of inventing one', () => {
   for (const [index, alpha] of alphas.entries()) buf.set([255, 140, 0, alpha], index * 4);
 
   const cell = fitFrame({ w, h, buf }, { width: 1, height: 1 });
-  assert.deepEqual([...cell], [255, 140, 0, 255]);
+  assert.deepEqual([...cell], [255, 140, 0, 192]);
+});
+
+// A see-through body (spectral-cat's 40% core) is interior: every sample has some
+// coverage, so the block keeps its mean alpha rather than being cut to a hole.
+test('an interior see-through block keeps its partial alpha', () => {
+  const w = 2, h = 2;
+  const buf = new Uint8Array(w * h * 4);
+  for (let index = 0; index < 4; index++) buf.set([180, 240, 220, 102], index * 4);
+
+  const cell = fitFrame({ w, h, buf }, { width: 1, height: 1 });
+  assert.deepEqual([...cell], [180, 240, 220, 102]);
+});
+
+test('a silhouette block keeps the binary coverage cut', () => {
+  const w = 2, h = 2;
+  const kept = new Uint8Array(w * h * 4);
+  for (const index of [0, 1, 2]) kept.set([10, 20, 30, 200], index * 4);
+  assert.deepEqual([...fitFrame({ w, h, buf: kept }, { width: 1, height: 1 })], [10, 20, 30, 255]);
+
+  const dropped = new Uint8Array(w * h * 4);
+  for (const index of [0, 1, 2]) dropped.set([10, 20, 30, 102], index * 4);
+  assert.deepEqual([...fitFrame({ w, h, buf: dropped }, { width: 1, height: 1 })], [0, 0, 0, 0]);
 });
 
 test('an alpha-weighted mix leans toward the more opaque colour', () => {
@@ -257,7 +279,7 @@ test('an alpha-weighted mix leans toward the more opaque colour', () => {
   buf.set([0, 0, 200, 51], 4);            // one fifth as much coverage
 
   const cell = fitFrame({ w, h, buf }, { width: 1, height: 1 });
-  assert.deepEqual([...cell], [167, 0, 33, 255]);
+  assert.deepEqual([...cell], [167, 0, 33, 153]);
 });
 
 test('a missing required root is refused, not rendered as a hole', () => {
