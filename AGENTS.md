@@ -13,7 +13,7 @@ Member of the guild family (https://github.com/khughitt/ops#readme); this reposi
 
 ## Setup
 
-There is no setup recipe yet. A fresh checkout or worktree runs `npm ci`, then
+Run `just setup` in a fresh checkout or worktree. It runs `npm ci`, then
 `node scripts/fetch-luau.mjs`, which provisions the pinned Luau 0.743 development runtime
 the Noctalia plugin's contract tests (`integrations/noctalia-plugin/`) run under. It
 verifies the release archive's SHA-256 and writes

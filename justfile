@@ -19,6 +19,10 @@ ci_suite_refs := "refs/heads/* refs/tags/*"
 test-fast:
     {{tt}} test-fast -- sh -c '{{fast_cmd}}'
 
+setup:
+    npm ci
+    node scripts/fetch-luau.mjs
+
 # Pass each argument intact, outside the command string.
 test-one +args:
     {{tt}} test-one -- sh -c '{{one_cmd}} "$@" 2>&1' test-one "$@"

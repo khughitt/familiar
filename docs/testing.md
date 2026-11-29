@@ -28,8 +28,8 @@ local policy unless forced. The slow inventory has four modules under
 test—attention signals, attention episodes, relay integration and real-tmux pty—and
 one Noctalia cadence integration module. Both .js and .mjs slow suffixes are excluded
 from fast runs. The pty cases require tmux and util-linux script; focused runs of a
-slow module need its usual prerequisites too. Fresh worktrees run `npm ci` and
-`node scripts/fetch-luau.mjs` to hydrate the pinned Luau runtime.
+slow module need its usual prerequisites too. Run `just setup` in a fresh worktree
+to install the locked npm dependencies and provision the pinned Luau runtime.
 
 The runner keeps its suite lease, isolated temporary HOME, explicit worker environment,
 Git isolation and cleanup for focused runs. Concurrent suite workers are refused.
