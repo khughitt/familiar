@@ -36,9 +36,11 @@ Git isolation and cleanup for focused runs. Concurrent suite workers are refused
 On macOS use `TMPDIR=/tmp`; an overlong temporary root is refused before fixtures
 are created because Unix-socket paths are short on that platform.
 
-Every run reports through `scripts/quiet-reporter.mjs`, node's spec reporter without
+By default runs use `scripts/quiet-reporter.mjs`, Node's spec reporter without
 passing tests: a green run prints its skips, what tests print and the closing totals
 tt counts; a failure prints in full, with its file and line in the closing recap.
+The macOS hosted gate sets `FAMILIAR_TEST_SHOW_PASSES=1` to print passing names
+through Node's standard spec reporter and verify required Darwin coverage.
 Under tt the worker also writes JUnit to the `TT_JUNIT_DIR` tt offers, so each run
 records its slowest tests (`slowest` in the shared log). Node runs test files in
 parallel but a file's tests in turn, so split a module whose tests each spawn the CLI

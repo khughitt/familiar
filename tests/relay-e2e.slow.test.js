@@ -14,17 +14,17 @@ import { ledgerPaths } from '../src/render/term/ledger.js';
 import { oscReset } from '../src/render/term/osc.js';
 import { writeTheme } from './helpers/themes.js';
 
-const has = (binary) => spawnSync('sh', ['-c', `command -v ${binary}`], { stdio: 'ignore' }).status === 0;
-const missing = ['script', 'mkfifo'].filter((binary) => !has(binary));
-const skip = process.platform !== 'linux' ? 'requires Linux /proc and util-linux script'
-  : missing.length ? `missing ${missing.join(', ')}` : false;
+const has = (binary, env) => spawnSync('/bin/sh', ['-c', 'command -v "$1"', 'sh', binary], { env, stdio: 'ignore' }).status === 0;
+const skip = process.platform !== 'linux' ? 'requires Linux /proc and util-linux script' : false;
 const bin = fileURLToPath(new URL('../bin/familiar', import.meta.url));
 const fixture = fileURLToPath(new URL('fixtures/fake-harness.mjs', import.meta.url));
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-test('real relay hooks project lifecycle states and reset the controlling terminal on exit', { skip, timeout: 30_000 }, async () => {
+test('real relay hooks project lifecycle states and reset the controlling terminal on exit', { skip, timeout: 30_000 }, async (t) => {
   assert.ok(existsSync(fixture), 'fake Claude harness fixture exists');
   const dir = mkdtempSync(join(tmpdir(), 'relay-e2e-'));
+  const home = join(dir, 'home');
+  const commands = join(dir, 'bin');
   const state = join(dir, 'familiar');
   const relayState = join(dir, 'relay');
   const config = join(dir, 'config');
@@ -33,9 +33,11 @@ test('real relay hooks project lifecycle states and reset the controlling termin
   const fifo = join(dir, 'payloads');
   const log = join(dir, 'terminal.log');
   const sessionId = 'relay-e2e-session';
-  const env = { ...process.env, RELAY_STATE_DIR: relayState, FAMILIAR_STATE_DIR: state,
-    FAMILIAR_CONFIG_DIR: config, FAMILIAR_THEMES_DIR: themes, TERM: 'xterm-kitty' };
-  delete env.TMUX;
+  const env = {
+    PATH: `${commands}:${process.env.PATH ?? ''}`, HOME: home, SHELL: '/bin/sh', TERM: 'xterm-kitty',
+    RELAY_STATE_DIR: relayState, FAMILIAR_STATE_DIR: state, FAMILIAR_CONFIG_DIR: config, FAMILIAR_THEMES_DIR: themes,
+    GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1',
+  };
   let client, closed, fd, harnessPid;
   let cleaning;
   const cleanup = () => cleaning ??= (async () => {
@@ -50,6 +52,12 @@ test('real relay hooks project lifecycle states and reset the controlling termin
     () => { void cleanup().finally(() => process.exit(1)); }]));
   for (const [signal, handler] of signals) process.once(signal, handler);
   try {
+    mkdirSync(home);
+    const missing = ['script', 'mkfifo'].filter((binary) => !has(binary, env));
+    if (missing.length) return t.skip(`missing ${missing.join(', ')}`);
+    mkdirSync(commands);
+    // Relay locates the observer by name outside the checkout under test.
+    writeFileSync(join(commands, 'familiar'), `#!/bin/sh\nexec ${shellQuote(process.execPath)} ${shellQuote(bin)} "$@"\n`, { mode: 0o755 });
     mkdirSync(relayState, { mode: 0o700 });
     mkdirSync(config);
     writeTheme(themes, 'cats');
@@ -60,7 +68,7 @@ test('real relay hooks project lifecycle states and reset the controlling termin
     assert.equal(statSync(subscribers).mode & 0o777, 0o600);
     const scheme = spawnSync(process.execPath, [bin, 'scheme', 'set', 'dark'], { env, encoding: 'utf8' });
     assert.equal(scheme.status, 0, scheme.stderr);
-    assert.equal(spawnSync('mkfifo', [fifo]).status, 0);
+    assert.equal(spawnSync('mkfifo', [fifo], { env }).status, 0);
     const command = [process.execPath, fixture, fifo, subscribers].map(shellQuote).join(' ');
     client = spawn('script', ['-qfc', command, log], { env, stdio: ['pipe', 'ignore', 'pipe'] });
     closed = once(client, 'close');
@@ -91,12 +99,13 @@ test('real relay hooks project lifecycle states and reset the controlling termin
       writeSync(fd, `${JSON.stringify({ event, payload: { session_id: sessionId, cwd: dir,
         hook_event_name: event.split(':')[0], ...(event.startsWith('Notification:') ? { notification_type: 'permission_prompt' } : {}) } })}\n`);
       await waitFor(() => terminal().includes(`complete ${event} `), `${event} completed`);
-      assert.ok(terminal().includes(`complete ${event} 0`), terminal());
+      const output = terminal();
+      assert.ok(output.includes(`complete ${event} 0`), output);
+      assert.doesNotMatch(output, /SUBSCRIBER_(?:FAILED|SKIPPED)|CONTAINMENT_FAILED/, output);
       assert.equal(intent()[sessionId]?.current.state, expected, event);
     }
     assert.equal(JSON.parse(readFileSync(ledgerPaths(join(state, 'transmit'), sessionId).entryPath, 'utf8')).ended, true);
     const captured = terminal();
-    assert.doesNotMatch(captured, /SUBSCRIBER_(?:FAILED|SKIPPED)|CONTAINMENT_FAILED/, captured);
     assert.ok(captured.includes(oscReset()), 'terminal received the reset');
     assert.ok(captured.lastIndexOf(oscReset()) > captured.indexOf('complete Stop 0'), 'final reset follows Stop');
   } finally {

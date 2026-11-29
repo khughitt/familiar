@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { parse } from 'yaml';
+import { reporterArgs } from '../scripts/test-runner.mjs';
 import { fixtureGitEnv, seedRepo } from './fixtures/git-worktree.mjs';
 
 const REPO = fileURLToPath(new URL('..', import.meta.url));
@@ -79,6 +80,7 @@ test('jobs do not borrow a tasks registry and smoke does not run unhydrated hygi
 test('macOS suite step enforces each Darwin capability, refuses skips and preserves pipeline failure', (t) => {
   const step = workflow.jobs.macos.steps.find(s => s.name === 'fast suite with Darwin tests enforced');
   assert.equal(step.env.TMPDIR, '/tmp');
+  assert.deepEqual(reporterArgs(step.env), ['--test-reporter=spec', '--test-reporter-destination=stdout']);
   const home = mkdtempSync(join(tmpdir(), 'workflow-'));
   t.after(() => rmSync(home, { recursive: true, force: true }));
   const bin = join(home, 'bin'); mkdirSync(bin);

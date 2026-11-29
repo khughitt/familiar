@@ -25,13 +25,14 @@ const SOCKET_PATH_MAX = { linux: 107, darwin: 103 };
 // familiar-cli-XXXXXX/scratch-XXXXXX/niri.sock (45 bytes), with room to spare.
 const SOCKET_FIXTURE_ROOM = 56;
 
-// Every partition and focused run reports through scripts/quiet-reporter.mjs: failures, skips
-// and totals, never a line per passing test. Under tools/tt, which offers an empty
+// The quiet reporter omits passing tests by default. The macOS gate needs their names.
+// Under tools/tt, which offers an empty
 // TT_JUNIT_DIR, the worker also writes JUnit there so tt records the run's slowest tests.
 // The file is named for this runner: `just test` runs two partitions under one tt run, and
 // node's junit reporter truncates its destination. tt reads the runner from the `node-` stem.
 export function reporterArgs(env = process.env, runner = process.pid) {
-  const args = [`--test-reporter=${QUIET_REPORTER}`, '--test-reporter-destination=stdout'];
+  const reporter = env.FAMILIAR_TEST_SHOW_PASSES === '1' ? 'spec' : QUIET_REPORTER;
+  const args = [`--test-reporter=${reporter}`, '--test-reporter-destination=stdout'];
   if (env.TT_JUNIT_DIR) {
     args.push('--test-reporter=junit',
       `--test-reporter-destination=${join(env.TT_JUNIT_DIR, `node-familiar-${runner}.xml`)}`);

@@ -70,6 +70,7 @@ jobs:
         # Unix-socket fixtures (macOS holds 103 bytes); the runner refuses it.
         env:
           TMPDIR: /tmp
+          FAMILIAR_TEST_SHOW_PASSES: '1'
         run: |
           set -o pipefail
           # Keep Node's inherited stderr off tt's synchronous stdout pipe.
