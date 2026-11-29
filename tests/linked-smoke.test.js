@@ -62,7 +62,7 @@ test('the macOS linked-command smoke rejects stale or malformed setup outputs an
   });
   const makeRelay = (overrides = {}, subscriberPatch = {}) => JSON.stringify({
     schema: 2,
-    subscribers: ['familiar', 'familiar-codex-workers', 'familiar-teardown'].map((name) => ({
+    subscribers: ['familiar', 'familiar-codex-workers', 'familiar-teardown', 'familiar-agy'].map((name) => ({
       name, role: 'observer', registry: 'snapshot', argv: ['familiar', 'observe'], ...subscriberPatch,
     })),
     ...overrides,
@@ -90,11 +90,11 @@ test('the macOS linked-command smoke rejects stale or malformed setup outputs an
       claude: validClaude, relay: makeRelay({ extra: true }), codex: '2', stderr: /setup relay check failed/,
     },
     {
-      name: 'wrong subscriber names',
+      name: 'missing agy observer',
       claude: validClaude,
       relay: JSON.stringify({
         schema: 2,
-        subscribers: ['familiar', 'familiar-teardown'].map((name) => ({
+        subscribers: ['familiar', 'familiar-codex-workers', 'familiar-teardown'].map((name) => ({
           name, role: 'observer', registry: 'snapshot', argv: ['familiar', 'observe'],
         })),
       }),
