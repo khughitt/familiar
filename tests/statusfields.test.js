@@ -126,7 +126,7 @@ test('a git call that hangs is abandoned, not waited on', () => {
   });
 });
 
-test('the timeout is small enough to matter against a 2s refresh interval', () => {
+test('the timeout is small enough to matter against the refresh interval', () => {
   // Two attempts must fit inside the interval with room to spare.
   assert.ok(BRANCH_TIMEOUT_MS > 0 && BRANCH_TIMEOUT_MS * 2 < 1000, `BRANCH_TIMEOUT_MS is ${BRANCH_TIMEOUT_MS}`);
 });
@@ -297,7 +297,7 @@ test('a `tasks` that hangs is abandoned, not waited on', () => {
   assert.ok(elapsed < CLAIMS_TIMEOUT_MS * 4, `waited ${elapsed}ms on a hung tasks`);
 });
 
-test('the claim and branch lookups together fit well inside a 2s refresh interval', () => {
+test('the claim and branch lookups together fit well inside the refresh interval', () => {
   assert.ok(CLAIMS_TIMEOUT_MS > 0 && BRANCH_TIMEOUT_MS * 2 + CLAIMS_TIMEOUT_MS < 1000,
     `worst case ${BRANCH_TIMEOUT_MS * 2 + CLAIMS_TIMEOUT_MS}ms`);
 });

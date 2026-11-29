@@ -4,7 +4,7 @@ export const shellQuote = (value) => `'${String(value).replaceAll("'", "'\\''")}
 // the whole file, failing every guarded event for every harness.
 export function setupDocument(target, binPath) {
   if (target === 'claude-code') return { statusLine: {
-    type: 'command', command: `${shellQuote(binPath)} statusline`, refreshInterval: 2,
+    type: 'command', command: `${shellQuote(binPath)} statusline`, refreshInterval: 5,
   } };
   if (target === 'relay') {
     const subscribers = [

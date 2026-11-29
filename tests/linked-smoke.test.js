@@ -58,7 +58,7 @@ test('the macOS linked-command smoke rejects stale or malformed setup outputs an
   chmodSync(join(bin, 'familiar'), 0o755);
 
   const validClaude = JSON.stringify({
-    statusLine: { type: 'command', command: "'/opt/familiar/bin/familiar' statusline", refreshInterval: 2 },
+    statusLine: { type: 'command', command: "'/opt/familiar/bin/familiar' statusline", refreshInterval: 5 },
   });
   const makeRelay = (overrides = {}, subscriberPatch = {}) => JSON.stringify({
     schema: 2,
@@ -71,7 +71,7 @@ test('the macOS linked-command smoke rejects stale or malformed setup outputs an
     { name: 'valid', claude: validClaude, relay: makeRelay(), codex: '2', ok: true },
     {
       name: 'unlinked claude command',
-      claude: JSON.stringify({ statusLine: { type: 'command', command: 'familiar statusline', refreshInterval: 2 } }),
+      claude: JSON.stringify({ statusLine: { type: 'command', command: 'familiar statusline', refreshInterval: 5 } }),
       relay: makeRelay(), codex: '2', stderr: /setup claude-code check failed/,
     },
     {

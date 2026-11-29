@@ -10,7 +10,7 @@ test('shellQuote preserves spaces and single quotes', () => {
 });
 test('Claude setup contains only the status line', () => {
   assert.deepEqual(setupDocument('claude-code', bin), { statusLine: {
-    type: 'command', command: `${shellQuote(bin)} statusline`, refreshInterval: 2,
+    type: 'command', command: `${shellQuote(bin)} statusline`, refreshInterval: 5,
   } });
 });
 test('schema-2 setup observers fit the released relay installer budgets', () => {

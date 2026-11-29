@@ -66,7 +66,7 @@ the probe selected. [Transport and failures](terminal-rendering.md) gives the ru
 
 ### Render cache
 
-Each session's line is cached under `$FAMILIAR_STATE_DIR/statusline-render/`.
+Claude Code's configured refresh interval is 5 seconds. Each session's line is cached under `$FAMILIAR_STATE_DIR/statusline-render/`.
 The key covers payload HUD fields, git, the claimed/retained task and stage, the
 session bus row (including agent count/family/role), config, scheme, identities,
 every installed user/shipped theme.yaml and the transmit ledger. A changed theme
