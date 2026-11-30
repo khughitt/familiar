@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import {
-  existsSync, mkdtempSync, mkdirSync, cpSync, writeFileSync,
+  existsSync, mkdtempSync, mkdirSync, cpSync, readFileSync, symlinkSync, writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -232,6 +232,170 @@ test('theme add --replace installs over an installed theme', () => {
   const list = run(env, 'theme', 'list');
   assert.match(list.stdout, /Gate Fixture Two/);
   assert.equal(list.stdout.includes(`from ${second}`), true);
+});
+
+function existingPet(home, id = 'familiar-gate-fixture--solo') {
+  const dir = join(home, 'pets', id);
+  mkdirSync(join(dir, 'assets'), { recursive: true });
+  writeFileSync(join(dir, 'assets', 'sheet.png'), 'existing art');
+  return join(dir, 'assets', 'sheet.png');
+}
+
+function runWithFsFault(env, method, matches, ...args) {
+  const preload = join(env.HOME, 'fs-fault.mjs');
+  writeFileSync(preload, [
+    "import fs from 'node:fs';",
+    "import { syncBuiltinESMExports } from 'node:module';",
+    'const method = ' + JSON.stringify(method) + ';',
+    'const original = fs[method];',
+    'const matches = ' + matches.toString() + ';',
+    'const config = ' + JSON.stringify(env.FAMILIAR_CONFIG_DIR) + ';',
+    'fs[method] = (path, ...args) => {',
+    '  if (matches(String(path), config, args[0])) throw new Error("fixture filesystem fault");',
+    '  return original(path, ...args);',
+    '};',
+    'syncBuiltinESMExports();',
+  ].join('\n'));
+  return spawnSync(process.execPath, ['--import', preload, BIN, ...args], { encoding: 'utf8', env });
+}
+
+test('theme add reports the personal, work and explicit homes with copies of the installed theme', () => {
+  const env = scratchEnv();
+  const personal = join(env.HOME, '.codex');
+  const work = join(env.HOME, '.codex-work');
+  const custom = join(env.HOME, 'other-home');
+  env.CODEX_HOME = custom;
+  const sheets = [existingPet(personal), existingPet(work, 'familiar-gate-fixture--retired'), existingPet(custom)];
+  const config = join(work, 'config.toml');
+  writeFileSync(config, '[tui]\npet = "custom:familiar-gate-fixture--retired"\n');
+
+  const r = run(env, '--json', 'theme', 'add', writePack());
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(JSON.parse(r.stdout).codexHomesToRefresh, [personal, work, custom]);
+  for (const sheet of sheets) assert.equal(readFileSync(sheet, 'utf8'), 'existing art');
+  assert.equal(readFileSync(config, 'utf8'), '[tui]\npet = "custom:familiar-gate-fixture--retired"\n');
+});
+
+test('theme re-add reports a shared pets directory once after removal', () => {
+  const env = scratchEnv();
+  const personal = join(env.HOME, '.codex');
+  const work = join(env.HOME, '.codex-work');
+  existingPet(personal);
+  mkdirSync(work);
+  symlinkSync(join(personal, 'pets'), join(work, 'pets'), 'dir');
+  env.CODEX_HOME = personal;
+  assert.equal(run(env, 'theme', 'add', writePack()).status, 0);
+  assert.equal(run(env, 'theme', 'remove', 'gate-fixture').status, 0);
+
+  const r = run(env, '--json', 'theme', 'add', writePack());
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(JSON.parse(r.stdout).codexHomesToRefresh, [personal]);
+});
+
+test('theme add ignores unrelated pets and directories missing from known homes', () => {
+  const env = scratchEnv();
+  const work = join(env.HOME, '.codex-work');
+  existingPet(work, 'familiar-other--solo');
+  writeFileSync(join(work, 'pets', 'familiar-gate-fixture--solo'), 'not a directory');
+  const r = run(env, '--json', 'theme', 'add', writePack());
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stderr, '');
+  assert.deepEqual(JSON.parse(r.stdout).codexHomesToRefresh, []);
+});
+
+test('theme add warns about an unreadable pets path and reports the readable home', () => {
+  const env = scratchEnv();
+  const personal = join(env.HOME, '.codex');
+  const work = join(env.HOME, '.codex-work');
+  mkdirSync(personal);
+  writeFileSync(join(personal, 'pets'), 'obstruction');
+  existingPet(work);
+
+  const r = run(env, '--json', 'theme', 'add', writePack());
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(JSON.parse(r.stdout).codexHomesToRefresh, [work]);
+  const { warning } = JSON.parse(r.stderr);
+  assert.equal(warning.kind, 'codex-home-inspection');
+  assert.equal(warning.home, personal);
+  assert.match(warning.detail, /ENOTDIR/);
+});
+
+test('theme add prints rebuild instructions and keeps unusual home paths on one terminal line', () => {
+  const env = scratchEnv();
+  const custom = join(env.HOME, 'custom\n\x1b[31mhome');
+  env.CODEX_HOME = custom;
+  existingPet(custom);
+  const r = run(env, 'theme', 'add', writePack());
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /CODEX_HOME.*custom.*home/);
+  assert.match(r.stdout, /familiar install pets/);
+  assert.match(r.stdout, /configured themes/);
+  assert.doesNotMatch(r.stdout, /\x1b|\nhome/);
+
+  const json = run(env, '--json', 'theme', 'add', '--replace', writePack());
+  assert.equal(json.status, 0, json.stderr);
+  assert.deepEqual(JSON.parse(json.stdout).codexHomesToRefresh, [custom]);
+});
+
+for (const json of [false, true]) {
+  test('theme replace reports the installed result when backup deletion fails in ' + (json ? 'JSON' : 'pretty') + ' mode', () => {
+    const env = scratchEnv();
+    const home = join(env.HOME, '.codex-work');
+    const old = run(env, 'theme', 'add', writePack());
+    assert.equal(old.status, 0, old.stderr);
+    existingPet(home);
+    const descriptor = DESCRIPTOR.replace('label: Gate Fixture', 'label: New Art');
+    const r = runWithFsFault(env, 'rmSync', (path, config) =>
+      path.startsWith(config + '/themes/.replace-backup/gate-fixture-'),
+    ...(json ? ['--json'] : []), 'theme', 'add', '--replace', writePack({ descriptor }));
+
+    assert.equal(r.status, 1, r.stderr);
+    assert.match(r.stderr, /installed; could not remove the replacement backup .*fixture filesystem fault/);
+    if (json) {
+      assert.equal(JSON.parse(r.stdout).id, 'gate-fixture');
+      assert.deepEqual(JSON.parse(r.stdout).codexHomesToRefresh, [home]);
+      assert.equal(JSON.parse(r.stderr).error.kind, 'familiar');
+    } else {
+      assert.ok(r.stdout.includes(home), r.stdout);
+      assert.match(r.stdout, /familiar install pets/);
+    }
+    assert.equal(readFileSync(join(env.HOME, 'themes', 'gate-fixture', 'theme.yaml'), 'utf8'), descriptor);
+    const receipt = JSON.parse(readFileSync(join(env.HOME, 'theme-receipts', 'gate-fixture.json'), 'utf8'));
+    assert.equal(receipt.id, 'gate-fixture');
+    assert.equal(receipt.source.kind, 'local');
+  });
+}
+
+test('theme add reports the installed result when staging cleanup fails', () => {
+  const env = scratchEnv();
+  const home = join(env.HOME, '.codex');
+  existingPet(home);
+  const r = runWithFsFault(env, 'rmSync', (path, config) =>
+    path.startsWith(config + '/themes/.staging/run-'),
+  '--json', 'theme', 'add', writePack());
+
+  assert.equal(r.status, 1, r.stderr);
+  assert.match(JSON.parse(r.stderr).error.detail, /staging.*fixture filesystem fault/);
+  assert.deepEqual(JSON.parse(r.stdout).codexHomesToRefresh, [home]);
+  assert.equal(existsSync(join(env.HOME, 'theme-receipts', 'gate-fixture.json')), true);
+});
+
+test('theme replace publishes no installed result after promotion fails and rolls back', () => {
+  const env = scratchEnv();
+  const old = run(env, 'theme', 'add', writePack());
+  assert.equal(old.status, 0, old.stderr);
+  const receipt = join(env.HOME, 'theme-receipts', 'gate-fixture.json');
+  const oldReceipt = readFileSync(receipt, 'utf8');
+  existingPet(join(env.HOME, '.codex'));
+  const r = runWithFsFault(env, 'renameSync', (path, config, target) =>
+    path.startsWith(config + '/themes/.staging/run-') && target === config + '/themes/gate-fixture',
+  '--json', 'theme', 'add', '--replace', writePack());
+
+  assert.equal(r.status, 1, r.stderr);
+  assert.match(JSON.parse(r.stderr).error.detail, /fixture filesystem fault.*restored/);
+  assert.equal(r.stdout, '');
+  assert.equal(readFileSync(receipt, 'utf8'), oldReceipt);
+  assert.equal(readFileSync(join(env.HOME, 'themes', 'gate-fixture', 'theme.yaml'), 'utf8'), DESCRIPTOR);
 });
 
 test('theme remove takes the pack and its receipt, and says which it found', () => {

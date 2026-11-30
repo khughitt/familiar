@@ -32,6 +32,7 @@ test('a local pack installs, receipted, staging clean', async () => {
   const result = await addTheme({ paths: p, source: src });
   assert.equal(result.id, 'gate-fixture');
   assert.equal(result.members, 1);
+  assert.equal(result.cleanupError, null);
   assert.equal(result.dir, join(p.userThemesDir, 'gate-fixture'));
   assert.equal(existsSync(join(result.dir, 'theme.yaml')), true);
   const read = readReceipt(p, 'gate-fixture');
@@ -593,11 +594,15 @@ test('a replace whose backup cannot be deleted says the new theme is installed a
     if (path === backup) throw new Error('EACCES: permission denied');
     rmSync(path, options);
   };
-  await assert.rejects(
-    addTheme({ paths: p, source: src, replace: true, now: fixedNow, rm, homedir: NO_HOME }),
-    (error) => error.message === `theme 'gate-fixture' installed; could not remove the replacement backup at ${backup}: EACCES: permission denied`
-      && error.cause?.message === 'EACCES: permission denied',
+  const result = await addTheme({ paths: p, source: src, replace: true, now: fixedNow, rm, homedir: NO_HOME });
+  assert.equal(result.id, 'gate-fixture');
+  assert.equal(result.dir, join(p.userThemesDir, 'gate-fixture'));
+  assert.equal(result.members, 1);
+  assert.equal(
+    result.cleanupError.message,
+    `theme 'gate-fixture' installed; could not remove the replacement backup at ${backup}: EACCES: permission denied`,
   );
+  assert.equal(result.cleanupError.cause?.message, 'EACCES: permission denied');
   assert.equal(readFileSync(join(p.userThemesDir, 'gate-fixture', 'theme.yaml'), 'utf8'), DESCRIPTOR);
   assert.equal(receiptSource(p).path, src);
   assert.deepEqual(readdirSync(backup).sort(), ['pack', 'receipt.json']);

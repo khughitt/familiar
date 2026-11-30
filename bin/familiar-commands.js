@@ -9,6 +9,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { spritesheet, petFile, petId, SPRITESHEET_PATH, FRAME } from '../src/render/codex/pets.js';
 import { STAMP_FILE, stampFor } from '../src/install/pet-stamp.js';
+import { codexPetRefresh } from '../src/install/pet-refresh.js';
 import { paths as resolvePaths } from '../src/bus/paths.js';
 import { loadConfig, loadTone, writeTone, themeDirFor, themeFor, themeIdsOf } from '../src/config.js';
 import { listThemes, replacementBackups, stagingStatus } from '../src/theme/catalog.js';
@@ -784,16 +785,34 @@ export async function main({ command, args: rest, color, mode }) {
     const paths = resolvePaths();
     const active = new Set(themeIdsOf(await loadConfig({ paths })));
     const result = await addTheme({ paths, source: positionals[0], replace: values.replace === true });
+    const isActive = active.has(result.id);
+    const { homes, warnings } = codexPetRefresh({
+      themeId: result.id, home: homedir(), codexHome: process.env.CODEX_HOME,
+    });
     if (mode === 'json') {
       process.stdout.write(`${JSON.stringify({
-        id: result.id, dir: result.dir, members: result.members, active: active.has(result.id),
+        id: result.id, dir: result.dir, members: result.members, active: isActive, codexHomesToRefresh: homes,
       })}\n`);
-      return;
+    } else {
+      process.stdout.write(`installed theme '${result.id}' (${result.members} members) at ${result.dir}\n`);
+      if (!isActive) {
+        process.stdout.write(`activate with: set "theme: ${result.id}" in ${paths.configPath}\n`);
+      }
+      for (const home of homes) {
+        process.stdout.write(`Codex pets need a rebuild. Set CODEX_HOME to ${sanitize(JSON.stringify(home))} and run familiar install pets.\n`);
+      }
+      if (homes.length && !isActive) {
+        process.stdout.write('Activate this theme before rebuilding. familiar install pets compiles configured themes.\n');
+      }
     }
-    process.stdout.write(`installed theme '${result.id}' (${result.members} members) at ${result.dir}\n`);
-    if (!active.has(result.id)) {
-      process.stdout.write(`activate with: set "theme: ${result.id}" in ${paths.configPath}\n`);
+    for (const warning of warnings) {
+      const { home, detail } = warning;
+      const line = mode === 'json'
+        ? JSON.stringify({ warning: { kind: 'codex-home-inspection', home, detail } })
+        : `familiar: theme add: could not inspect Codex home ${sanitize(JSON.stringify(home))}: ${sanitize(detail)}`;
+      process.stderr.write(`${line}\n`);
     }
+    if (result.cleanupError !== null) throw result.cleanupError;
   } else if (command === 'theme remove') {
     const { positionals } = parseLeaf(rest, leafOptions);
     const result = await removeTheme({ paths: resolvePaths(), id: positionals[0] });

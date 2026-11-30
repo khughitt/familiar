@@ -80,6 +80,12 @@ is removed and the old pack and receipt are moved back; the error names the caus
 `theme add` and `theme remove` share one lock, so neither runs while another is
 under way.
 
+After the pack and receipt land, `theme add` lists any Codex homes with compiled
+pets for that theme. This covers replacements and a plain add after removal.
+The command checks `~/.codex`, `~/.codex-work` and the invoking `CODEX_HOME`
+when set. A home that cannot be inspected produces a warning on stderr while
+the command checks the other homes.
+
 ## Theme recovery
 
 If moving the old theme back fails too, the backup stays where it is and nothing
@@ -129,6 +135,12 @@ Two other errors leave a backup directory that is not a rollback:
   (`rm -r "$B"`) unless you want that theme back. To go back, `theme add --replace`
   its source rather than following the steps above: those steps would leave the new
   receipt in place when the old theme had none.
+
+The command still prints its installed result and Codex rebuild list when cleanup
+fails after the pack and receipt land. It reports the cleanup error on stderr and
+exits nonzero. In JSON mode, the stdout result includes `codexHomesToRefresh`,
+an array of home paths that can be empty. An abrupt interruption between moves
+can leave an intermediate state. Use the retained backup and recovery steps above.
 
 With `FAMILIAR_CONFIG_DIR` set, every `~/.config/familiar` above is that directory.
 
@@ -313,6 +325,13 @@ worktrees are not discovered. It never overwrites an existing tracked config; re
 its printed setting instead. It refuses an existing unmanaged untracked config,
 and it leaves the user-wide `~/.codex/config.toml` alone.
 To install pets without synchronizing projects, run `familiar install pets`.
+
+After installing new art, run `familiar install pets` with `CODEX_HOME` set to
+each home listed by `theme add`. The command rebuilds pets for configured themes.
+The rebuild notice appears at install time. Codex can keep drawing the old
+compiled art until the rebuild because the existing stamp checks the pet's
+completeness and identity. If a replacement removed a member, its compiled
+directory is obsolete and the rebuild leaves that directory in place.
 
 Choose a user-wide default in `~/.codex/config.toml`:
 

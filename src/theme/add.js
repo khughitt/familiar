@@ -18,6 +18,13 @@ export const BACKUP_DIR_NAME = '.replace-backup';
 const BACKUP_PACK = 'pack';
 const BACKUP_RECEIPT = 'receipt.json';
 
+const message = (error) => (error instanceof Error ? error.message : String(error));
+
+function withCleanupError(error, cleanupError) {
+  if (error === null) return cleanupError;
+  return new AggregateError([error, cleanupError], `${message(error)}. ${cleanupError.message}`, { cause: error });
+}
+
 export function lockPathFor(paths) {
   return join(paths.userThemesDir, '.theme-add.lock');
 }
@@ -129,7 +136,6 @@ function removeBackupRoot(paths) {
 // old theme, and only a person may restore or delete it. A failed removal of the
 // emptied directory leaves the theme restored and says so.
 function restore(backup, { paths, rename, rm, promoted, cause }) {
-  const message = (error) => (error instanceof Error ? error.message : String(error));
   // What is still in the backup, so a failure names exactly the moves left to make.
   const left = { pack: backup.pack, receipt: backup.receipt };
   try {
@@ -197,6 +203,8 @@ export async function addTheme({
     }
 
     const runDir = mkdtempSync(join(stagingRoot, 'run-'));
+    let installed = null;
+    let installError = null;
     try {
       const { provenance: acquired, packDir } = await acquireSource(classified, runDir, {
         caFile,
@@ -241,29 +249,34 @@ export async function addTheme({
         // write fails stays installed and unreceipted, never falsely receipted.
         if (backup === null) throw cause;
         restore(backup, { paths, rename, rm, promoted, cause });
-        const message = cause instanceof Error ? cause.message : String(cause);
-        throw new Error(`theme add: ${message} — theme '${pack.id}' is restored as it was`, { cause });
+        throw new Error(`theme add: ${message(cause)} — theme '${pack.id}' is restored as it was`, { cause });
       }
-      // Only now, with the new pack in and receipted, is the old one disposable. A
-      // backup that will not go is still an error, but one that says the replace worked.
+      // Cleanup can fail after the pack and receipt land. Keep the installed result
+      // so the CLI can report the new pack and the cleanup error together.
+      installed = { id: pack.id, dir: target, members: pack.members.size, provenance, cleanupError: null };
       if (backup !== null) {
         try {
           rm(backup.dir, { recursive: true });
           removeBackupRoot(paths);
         } catch (cause) {
-          const message = cause instanceof Error ? cause.message : String(cause);
-          throw new Error(
-            `theme '${pack.id}' installed; could not remove the replacement backup at ${backup.dir}: ${message}`,
+          installed.cleanupError = new Error(
+            `theme '${pack.id}' installed; could not remove the replacement backup at ${backup.dir}: ${message(cause)}`,
             { cause },
           );
         }
       }
-      return { id: pack.id, dir: target, members: pack.members.size, provenance };
-    } finally {
-      // After promotion the run holds only the discarded clone, if any; before
-      // it, everything. Either way nothing in it outlives this add, and nothing
-      // irreplaceable is ever in it: a replacement's backup lives outside staging.
-      rmSync(runDir, { recursive: true, force: true });
+    } catch (cause) {
+      installError = cause;
     }
+
+    try {
+      rmSync(runDir, { recursive: true, force: true });
+    } catch (cause) {
+      const error = new Error(`could not remove theme staging at ${runDir}: ${message(cause)}`, { cause });
+      if (installed === null) installError = withCleanupError(installError, error);
+      else installed.cleanupError = withCleanupError(installed.cleanupError, error);
+    }
+    if (installed === null) throw installError;
+    return installed;
   });
 }
