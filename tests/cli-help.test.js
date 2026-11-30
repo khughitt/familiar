@@ -150,6 +150,29 @@ test('help color changes headings only and honours NO_COLOR', (t) => {
   assert.doesNotMatch(uncolored.stdout, /\x1b\[/);
 });
 
+test('help honors explicit and configured color independently on pipes and terminals', (t) => {
+  const { env } = fixture(t);
+  const cases = [
+    [[], {}, [false, false]],
+    [[], { FAMILIAR_COLOR: 'always', NO_COLOR: '' }, [true, true]],
+    [[], { FAMILIAR_COLOR: 'always', NO_COLOR: '0' }, [false, false]],
+    [[], { FAMILIAR_COLOR: 'auto' }, [false, true]],
+    [['--color=always'], { FAMILIAR_COLOR: 'never', NO_COLOR: '0' }, [true, true]],
+    [['--color', 'never'], { FAMILIAR_COLOR: 'always' }, [false, false]],
+    [['--color', 'auto'], { FAMILIAR_COLOR: 'always' }, [false, true]],
+    [['--color=auto'], { FAMILIAR_COLOR: 'never', NO_COLOR: '' }, [false, true]],
+    [['--color', 'auto'], { FAMILIAR_COLOR: 'always', NO_COLOR: '0' }, [false, false]],
+    [['--color=auto'], { FAMILIAR_COLOR: 'always', NO_COLOR: '1' }, [false, false]],
+  ];
+  for (const [flags, settings, expected] of cases) {
+    const argv = [...flags, '--help'];
+    const effectiveEnv = { ...env, ...settings };
+    const results = [run(argv, effectiveEnv), runTty(argv, { encoding: 'utf8', env: effectiveEnv })];
+    for (const result of results) assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(results.map((result) => /\x1b\[/.test(result.stdout)), expected, JSON.stringify({ flags, settings }));
+  }
+});
+
 test('misplaced help flags reach strict parsing and point to the leaf', (t) => {
   const f = fixture(t);
   const result = run(['theme', 'preview', '--state', '--help'], f.env);
@@ -296,6 +319,31 @@ test('projects shows the project colour and its source', (t) => {
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.stderr, '');
   assert.match(r.stdout, /^  #317d01  widget\n      .+ · auto · colour$/m);
+});
+
+test('projects applies the same color precedence as help and preserves JSON bytes', (t) => {
+  const f = fixture(t);
+  fixtureTheme(f);
+  const dir = join(f.root, 'example');
+  mkdirSync(dir);
+  const settings = { ...noGraphics(f.env), FAMILIAR_COLOR: 'always', NO_COLOR: '0' };
+  const command = ['projects', dir];
+
+  for (const flags of [[], ['--color', 'auto'], ['--color=always']]) {
+    const expected = flags.includes('--color=always');
+    const argv = [...command, ...flags];
+    for (const result of [run(argv, settings), runTty(argv, { encoding: 'utf8', env: settings })]) {
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(/\x1b\[38;2;/.test(result.stdout), expected, JSON.stringify(flags));
+    }
+  }
+
+  const json = run(['--json', ...command], settings);
+  const forced = run(['--json', '--color=always', ...command], settings);
+  assert.equal(json.status, 0, json.stderr);
+  assert.equal(forced.status, 0, forced.stderr);
+  assert.equal(forced.stdout, json.stdout);
+  assert.equal(forced.stderr, json.stderr);
 });
 
 test('projects fills the terminal width with columns', (t) => {
