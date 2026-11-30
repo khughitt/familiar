@@ -2,6 +2,9 @@
 // a slot that renders as '' does not leave a gap -- it pulls every slot below it up one and
 // compose() re-centres the shortened block. These tests exist to make that impossible.
 import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
+import { parse } from 'smol-toml';
+import { modelIdentity } from '../src/render/term/model-colour.js';
 import assert from 'node:assert/strict';
 import { hudLines, truncEnd, truncMiddle, CAPS, BUDGET, ABSENT, SEP } from '../src/render/term/hud.js';
 import { width, strip, fg, BOLD } from '../src/render/term/sgr.js';
@@ -26,6 +29,22 @@ test('the HUD is four slots in a fixed order', () => {
   assert.match(lines[1], /Opus 4\.8 \(1M context\)/);
   assert.match(lines[2], /22%/);
   assert.match(lines[3], new RegExp(ABSENT));   // no intent means no state to name
+});
+
+test("HUD agrees with the copied HQ classifier cases", () => {
+  const data = parse(readFileSync(new URL("../tools/palette.toml", import.meta.url), "utf8"));
+  for (const row of data.case) {
+    assert.deepEqual(modelIdentity(row.raw), {key: row.expect, match: row.match}, row.raw);
+  }
+});
+
+test("terminal model uses HQ identity while the project keeps its colour", () => {
+  const intent = { color: identityColors({ slot: 3, projectColor: "#317d01" }, { mode: "dark", satScale: 1 }) };
+  const fields = { ...FIELDS, modelId: "claude-opus-5-5" };
+  const lines = hudLines({ intent, fields });
+  assert.ok(lines[0].includes(fg("#317d01") + FIELDS.project));
+  assert.ok(lines[1].includes(fg("#e87045") + FIELDS.model), lines[1]);
+  assert.deepEqual(plain(lines), plain(hudLines({ intent, fields: FIELDS })));
 });
 
 test('every slot is emitted even when its data is absent — never an empty string', () => {
