@@ -139,8 +139,15 @@ Two other errors leave a backup directory that is not a rollback:
 The command still prints its installed result and Codex rebuild list when cleanup
 fails after the pack and receipt land. It reports the cleanup error on stderr and
 exits nonzero. In JSON mode, the stdout result includes `codexHomesToRefresh`,
-an array of home paths that can be empty. An abrupt interruption between moves
-can leave an intermediate state. Use the retained backup and recovery steps above.
+an array of home paths that can be empty.
+
+After an abrupt interruption, keep copies of the active pack, receipt, and any
+backup entries before moving them. The commands above apply when the rollback
+error identifies which moves are still needed. A receipt-only backup after an
+interruption may be an old orphan receipt while the active directory holds the
+new pack. Restore a receipt only after establishing that it describes the pack
+being restored. If the pair is uncertain, set the preserved copies aside and
+reinstall from a known source so the new receipt describes the installed pack.
 
 With `FAMILIAR_CONFIG_DIR` set, every `~/.config/familiar` above is that directory.
 

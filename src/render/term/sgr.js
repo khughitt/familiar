@@ -48,6 +48,10 @@ const CONTROLS = /[\x00-\x1f\x7f-\x9f]/g;
 // ASCII, DELIBERATELY: one hostile byte becomes exactly one visible, one-column character.
 const REPLACEMENT = '?';
 
+export function escapeControlChars(text) {
+  return text.replace(CONTROLS, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`);
+}
+
 export function sanitize(value) {
   if (value === null || value === undefined) return '';
   const [first = ''] = String(value).split(/\r\n|\r|\n/);

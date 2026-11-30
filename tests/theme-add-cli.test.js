@@ -6,14 +6,14 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { DESCRIPTOR, writePack } from './helpers/fixture.js';
 
 const BIN = fileURLToPath(new URL('../bin/familiar', import.meta.url));
 // Built key by key, never from process.env: a failing case's output cannot echo a
 // credential the developer's environment holds.
-const scratchEnv = () => {
-  const cfg = mkdtempSync(join(tmpdir(), 'cli-add-'));
+const scratchEnv = (prefix = 'cli-add-') => {
+  const cfg = mkdtempSync(join(tmpdir(), prefix));
   // FAMILIAR_THEMES_DIR points the shipped root away from the repo so the
   // listing under test is exactly the scratch state.
   return {
@@ -256,7 +256,7 @@ function runWithFsFault(env, method, matches, ...args) {
     '};',
     'syncBuiltinESMExports();',
   ].join('\n'));
-  return spawnSync(process.execPath, ['--import', preload, BIN, ...args], { encoding: 'utf8', env });
+  return spawnSync(process.execPath, ['--import', pathToFileURL(preload).href, BIN, ...args], { encoding: 'utf8', env });
 }
 
 test('theme add reports the personal, work and explicit homes with copies of the installed theme', () => {
@@ -268,12 +268,19 @@ test('theme add reports the personal, work and explicit homes with copies of the
   const sheets = [existingPet(personal), existingPet(work, 'familiar-gate-fixture--retired'), existingPet(custom)];
   const config = join(work, 'config.toml');
   writeFileSync(config, '[tui]\npet = "custom:familiar-gate-fixture--retired"\n');
+  const project = join(env.HOME, 'project');
+  const projectConfig = join(project, '.codex', 'config.toml');
+  mkdirSync(join(project, '.codex'), { recursive: true });
+  writeFileSync(projectConfig, '[tui]\npet = "custom:familiar-gate-fixture--solo"\n');
 
-  const r = run(env, '--json', 'theme', 'add', writePack());
+  const r = spawnSync(process.execPath, [BIN, '--json', 'theme', 'add', writePack()], {
+    cwd: project, encoding: 'utf8', env,
+  });
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(JSON.parse(r.stdout).codexHomesToRefresh, [personal, work, custom]);
   for (const sheet of sheets) assert.equal(readFileSync(sheet, 'utf8'), 'existing art');
   assert.equal(readFileSync(config, 'utf8'), '[tui]\npet = "custom:familiar-gate-fixture--retired"\n');
+  assert.equal(readFileSync(projectConfig, 'utf8'), '[tui]\npet = "custom:familiar-gate-fixture--solo"\n');
 });
 
 test('theme re-add reports a shared pets directory once after removal', () => {
@@ -320,6 +327,26 @@ test('theme add warns about an unreadable pets path and reports the readable hom
   assert.match(warning.detail, /ENOTDIR/);
 });
 
+test('theme add reports a linked pet directory and skips links without a directory target', () => {
+  const env = scratchEnv();
+  const personal = join(env.HOME, '.codex');
+  const work = join(env.HOME, '.codex-work');
+  const storedPet = join(env.HOME, 'pet-storage');
+  mkdirSync(storedPet);
+  mkdirSync(join(personal, 'pets'), { recursive: true });
+  mkdirSync(join(work, 'pets'), { recursive: true });
+  const file = join(env.HOME, 'regular-file');
+  writeFileSync(file, 'regular file');
+  symlinkSync(storedPet, join(personal, 'pets', 'familiar-gate-fixture--solo'), 'dir');
+  symlinkSync(file, join(work, 'pets', 'familiar-gate-fixture--solo'));
+  symlinkSync(join(env.HOME, 'missing'), join(work, 'pets', 'familiar-gate-fixture--retired'));
+
+  const r = run(env, '--json', 'theme', 'add', writePack());
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stderr, '');
+  assert.deepEqual(JSON.parse(r.stdout).codexHomesToRefresh, [personal]);
+});
+
 test('theme add prints rebuild instructions and keeps unusual home paths on one terminal line', () => {
   const env = scratchEnv();
   const custom = join(env.HOME, 'custom\n\x1b[31mhome');
@@ -335,6 +362,30 @@ test('theme add prints rebuild instructions and keeps unusual home paths on one 
   const json = run(env, '--json', 'theme', 'add', '--replace', writePack());
   assert.equal(json.status, 0, json.stderr);
   assert.deepEqual(JSON.parse(json.stdout).codexHomesToRefresh, [custom]);
+});
+
+test('theme add keeps install paths with controls on one line', () => {
+  const env = scratchEnv('cli-add-\n\x1b[31m');
+  existingPet(join(env.HOME, '.codex'));
+  const source = writePack();
+  const ordinary = run(env, 'theme', 'add', source);
+  assert.equal(ordinary.status, 0, ordinary.stderr);
+  assert.match(ordinary.stdout, /installed theme [^\n]*themes\/gate-fixture\n/);
+  assert.match(ordinary.stdout, /activate with: [^\n]*config\.yaml\n/);
+  assert.doesNotMatch(ordinary.stdout, /[\x00-\x09\x0b-\x1f\x7f-\x9f]/);
+});
+
+test('theme add keeps a cleanup diagnostic with controls on one line', () => {
+  const env = scratchEnv('cli-add-\n\x1b[31m');
+  existingPet(join(env.HOME, '.codex'));
+  const cleanup = runWithFsFault(env, 'rmSync', (path, config) =>
+    path.startsWith(config + '/themes/.staging/run-'),
+  'theme', 'add', writePack());
+  assert.equal(cleanup.status, 1, cleanup.stderr);
+  assert.match(cleanup.stderr, /fixture filesystem fault/);
+  assert.match(cleanup.stdout, /CODEX_HOME[^\n]*\/\.codex/);
+  assert.match(cleanup.stderr, /^familiar: [^\n]*staging[^\n]*fixture filesystem fault\n$/);
+  assert.doesNotMatch(cleanup.stderr, /[\x00-\x09\x0b-\x1f\x7f-\x9f]/);
 });
 
 for (const json of [false, true]) {

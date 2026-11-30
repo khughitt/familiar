@@ -19,7 +19,7 @@ import { setupDocument } from '../src/install/setup.js';
 import { readReceipt, receiptPath } from '../src/theme/receipt.js';
 import { slotSpec } from '../src/protocol/slot-hues.js';
 import { identityColors } from '../src/theme/ramp.js';
-import { BOLD, RESET, sanitize } from '../src/render/term/sgr.js';
+import { BOLD, RESET, escapeControlChars, sanitize } from '../src/render/term/sgr.js';
 import { reapRegistry, readSnapshot } from 'relay';
 import { reconcile } from '../src/observe/run.js';
 import { emitTransition } from '../src/observe/emission.js';
@@ -794,12 +794,12 @@ export async function main({ command, args: rest, color, mode }) {
         id: result.id, dir: result.dir, members: result.members, active: isActive, codexHomesToRefresh: homes,
       })}\n`);
     } else {
-      process.stdout.write(`installed theme '${result.id}' (${result.members} members) at ${result.dir}\n`);
+      process.stdout.write(`installed theme '${result.id}' (${result.members} members) at ${escapeControlChars(result.dir)}\n`);
       if (!isActive) {
-        process.stdout.write(`activate with: set "theme: ${result.id}" in ${paths.configPath}\n`);
+        process.stdout.write(`activate with: set "theme: ${result.id}" in ${escapeControlChars(paths.configPath)}\n`);
       }
       for (const home of homes) {
-        process.stdout.write(`Codex pets need a rebuild. Set CODEX_HOME to ${sanitize(JSON.stringify(home))} and run familiar install pets.\n`);
+        process.stdout.write(`Codex pets need a rebuild. Set CODEX_HOME to ${escapeControlChars(JSON.stringify(home))} and run familiar install pets.\n`);
       }
       if (homes.length && !isActive) {
         process.stdout.write('Activate this theme before rebuilding. familiar install pets compiles configured themes.\n');
@@ -809,7 +809,7 @@ export async function main({ command, args: rest, color, mode }) {
       const { home, detail } = warning;
       const line = mode === 'json'
         ? JSON.stringify({ warning: { kind: 'codex-home-inspection', home, detail } })
-        : `familiar: theme add: could not inspect Codex home ${sanitize(JSON.stringify(home))}: ${sanitize(detail)}`;
+        : `familiar: theme add: could not inspect Codex home ${escapeControlChars(JSON.stringify(home))}: ${escapeControlChars(detail)}`;
       process.stderr.write(`${line}\n`);
     }
     if (result.cleanupError !== null) throw result.cleanupError;

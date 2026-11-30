@@ -1,4 +1,4 @@
-import { readdirSync, realpathSync } from 'node:fs';
+import { readdirSync, realpathSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parsePetId } from '../render/codex/pets.js';
 
@@ -16,7 +16,12 @@ export function codexPetRefresh({ themeId, home, codexHome }) {
       if (inspected.has(pets)) continue;
       const entries = readdirSync(pets, { withFileTypes: true });
       inspected.add(pets);
-      if (entries.some((entry) => entry.isDirectory() && parsePetId(entry.name)?.themeId === themeId)) {
+      const hasPet = entries.some((entry) => {
+        if (parsePetId(entry.name)?.themeId !== themeId) return false;
+        return entry.isDirectory() || (entry.isSymbolicLink()
+          && statSync(join(pets, entry.name), { throwIfNoEntry: false })?.isDirectory());
+      });
+      if (hasPet) {
         homes.push(path);
       }
     } catch (error) {

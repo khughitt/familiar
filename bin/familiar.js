@@ -9,7 +9,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { BOLD, fg, RESET } from '../src/render/term/sgr.js';
+import { BOLD, escapeControlChars, fg, RESET } from '../src/render/term/sgr.js';
 import {
   FAMILIES, ROOT_LEAVES, commandAt, parseArgsOptions, stripGlobals, candidates, completionScript,
 } from '../src/commands.js';
@@ -634,6 +634,10 @@ export function reportCommandError(error, resolved, {
   }
   if (!cosmetic && error.help === undefined && mode === 'json') {
     write(`${JSON.stringify({ error: { kind: 'familiar', detail: error.message } })}\n`);
+    return 1;
+  }
+  if (resolved?.command === 'theme add' && error.help === undefined) {
+    write(`familiar: ${escapeControlChars(error.message)}\n`);
     return 1;
   }
   if (cosmetic && error.help === undefined) {
