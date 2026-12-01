@@ -220,6 +220,25 @@ test('familiar theme list names the shipped theme active', () => {
   assert.match(result.stdout, /shipped/);
 });
 
+test("a narrow theme list keeps the theme name, state and member count readable", () => {
+  const fixture = cliEnv();
+  const env = {
+    PATH: process.env.PATH,
+    HOME: fixture.FAMILIAR_CONFIG_DIR,
+    FAMILIAR_CONFIG_DIR: fixture.FAMILIAR_CONFIG_DIR,
+    FAMILIAR_STATE_DIR: fixture.FAMILIAR_STATE_DIR,
+    FAMILIAR_THEMES_DIR: fixture.FAMILIAR_THEMES_DIR,
+    COLUMNS: "28",
+  };
+  const result = spawnSync(process.execPath, [bin, "theme", "list"], { encoding: "utf8", env });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /cats/);
+  assert.match(result.stdout, /active/);
+  assert.match(result.stdout, /Fixture/);
+  assert.match(result.stdout, /1 members/);
+  assert.ok(result.stdout.split("\n").every(line => line.length <= 28), result.stdout);
+});
+
 // A user theme copied from the fixture pack, its descriptor's id set to the directory
 // it sits in, as `theme add` installs it: a pack whose id differs from its directory
 // lists as a fault (Ruling 11), which the next test but one pins.
@@ -254,7 +273,7 @@ test('a user theme whose pack id differs from its directory lists as unreadable'
 test('an unreadable active theme still prints active on its row', () => {
   const broken = mkdtempSync(join(tmpdir(), 'familiar-unreadable-theme-'));
   const env = cliEnv({ theme: 'broken', userThemes: { broken } });
-  const result = spawnSync(process.execPath, [bin, 'theme', 'list'], { encoding: 'utf8', env });
+  const result = spawnSync(process.execPath, [bin, 'theme', 'list'], { encoding: 'utf8', env: { ...env, COLUMNS: "240" } });
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /^ {2}broken {6}active {4}— unreadable:/m);
 });

@@ -29,6 +29,9 @@ resolved, rather than failing unrelated projects. Inspect with `familiar whoami`
 and `familiar theme list`; [theme recovery](install.md#theme-recovery) explains
 missing packs and receipts. Editing config is separate from theme installation.
 
+The theme list wraps long entries and their descriptions at the terminal width,
+using 100 columns when the width is unknown.
+
 ## Project identity
 
 A registered project's colour chooses its familiar as described below. Without

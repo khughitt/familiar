@@ -102,7 +102,8 @@ terminals. agy under tmux, overlays and resize is not yet observed.
 
 A cold macOS `git symbolic-ref` can exceed the 250 ms branch-field budget and show
 a short commit id instead of a branch; it corrects itself once git is warm.
-A missing bus identity still gives an uncoloured HUD. A malformed theme/world is
+A missing bus identity still gives an uncoloured HUD. A named model uses HQ's
+model identity colour when the payload identifies it and the HUD is styled. A malformed theme/world is
 reported as a visual fault rather than guessed away. Diagnose config and theme
 installation before assuming a frontend problem.
 

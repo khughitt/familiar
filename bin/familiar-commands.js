@@ -19,7 +19,7 @@ import { setupDocument } from '../src/install/setup.js';
 import { readReceipt, receiptPath } from '../src/theme/receipt.js';
 import { slotSpec } from '../src/protocol/slot-hues.js';
 import { identityColors } from '../src/theme/ramp.js';
-import { BOLD, RESET, escapeControlChars, sanitize } from '../src/render/term/sgr.js';
+import { BOLD, RESET, escapeControlChars, printedWidth, sanitize } from '../src/render/term/sgr.js';
 import { reapRegistry, readSnapshot } from 'relay';
 import { reconcile } from '../src/observe/run.js';
 import { emitTransition } from '../src/observe/emission.js';
@@ -855,30 +855,47 @@ export async function main({ command, args: rest, color, mode }) {
       return;
     }
 
+    const configured = Number(process.env.COLUMNS);
+    const columns = process.stdout.columns || (Number.isSafeInteger(configured) && configured > 0 ? configured : 100);
+    const wrap = (text, indent) => {
+      const lines = [];
+      let line = indent;
+      for (const word of sanitize(text).split(/\s+/)) {
+        const candidate = line === indent ? indent + word : `${line} ${word}`;
+        if (line !== indent && printedWidth(candidate) > columns) {
+          lines.push(line);
+          line = indent + word;
+        } else line = candidate;
+      }
+      return [...lines, line].join('\n');
+    };
+
     process.stdout.write('\n');
     for (const row of rows) {
       const status = active.has(row.id) ? 'active' : '';
+      const notes = [];
       let detail;
       try {
         const pack = loadRow(row);
         const source = row.shadowed ? 'user (shadows shipped)' : row.source;
-        // pack.label is required non-empty by parseThemePack, and pack.members
-        // is a Map — hence .size, not .length.
         detail = `${pack.label.padEnd(16)}${String(pack.members.size).padStart(2)} members   ${source}`;
-        if (pack.description) detail += `\n${' '.repeat(24)}${pack.description}`;
+        if (pack.description) notes.push(pack.description);
       } catch (error) {
         detail = `— unreadable: ${error.message}`;
       }
       if (row.source === 'user') {
         const read = readReceipt(paths, row.id);
-        const receiptNote = read.verdict === 'validated'
+        notes.push(read.verdict === 'validated'
           ? `validated ${read.receipt.installedAt.slice(0, 10)} from ${sanitize(read.receipt.source.kind === 'https' ? read.receipt.source.url : read.receipt.source.path)}`
           : read.verdict === 'invalid'
             ? `invalid receipt at ${sanitize(receiptPath(paths, row.id))} (${sanitize(read.reason)}) — remove it and reinstall the theme`
-            : 'never validated (manual install)';
-        detail += `\n${' '.repeat(24)}${receiptNote}`;
+            : 'never validated (manual install)');
       }
-      process.stdout.write(`  ${row.id.padEnd(12)}${status.padEnd(10)}${detail}\n`);
+      const heading = `  ${row.id.padEnd(12)}${status.padEnd(10)}${detail}`;
+      const wide = printedWidth(heading) <= columns;
+      const rowText = wide ? heading : [wrap(`${row.id} ${status}`.trim(), '  '), wrap(detail, '    ')].join('\n');
+      const indent = wide && columns >= 60 ? ' '.repeat(24) : '    ';
+      process.stdout.write([rowText, ...notes.map(note => wrap(note, indent))].join('\n') + '\n');
     }
     const staging = stagingStatus(paths);
     if (staging === 'occupied') {

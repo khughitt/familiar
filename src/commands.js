@@ -56,20 +56,25 @@ export function stripGlobals(argv, env, usageError) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--json' || a === '--pretty') { const m = a.slice(2); if (mode && mode !== m) throw usageError('--json and --pretty are mutually exclusive', 'root'); mode = m; }
-    else if (a === '--color') { color = argv[++i]; if (!COLORS.includes(color)) throw usageError(`--color must be one of ${COLORS.join(', ')}, got ${JSON.stringify(color ?? '')}`, 'root'); }
+    else if (a === '--color' || a.startsWith('--color=')) {
+      color = a === '--color' ? argv[++i] : a.slice('--color='.length);
+      if (!COLORS.includes(color)) throw usageError(`--color must be one of ${COLORS.join(', ')}, got ${JSON.stringify(color ?? '')}`, 'root');
+    }
     else rest.push(a);
   }
   mode ??= env.FAMILIAR_FORMAT ?? 'pretty';
   if (!['json', 'pretty'].includes(mode)) throw usageError(`FAMILIAR_FORMAT must be json or pretty, got ${JSON.stringify(mode)}`, 'root');
+  const explicitColor = color;
   color ??= env.FAMILIAR_COLOR ?? 'never';
   if (!COLORS.includes(color)) throw usageError(`FAMILIAR_COLOR must be one of ${COLORS.join(', ')}`, 'root');
+  if (explicitColor === null && env.NO_COLOR) color = 'never';
   return { argv: rest, mode, color };
 }
 
 const GLOBAL_FLAGS = new Set(['--json', '--pretty', '-h', '--help', '-V', '--version']);
 export function candidates(words, index) {
   const before = [], word = words[index] ?? '';
-  for (let i = 1; i < index; i++) { if (GLOBAL_FLAGS.has(words[i])) continue; if (words[i] === '--color') { i++; continue; } before.push(words[i]); }
+  for (let i = 1; i < index; i++) { if (GLOBAL_FLAGS.has(words[i])) continue; if (words[i] === '--color') { i++; continue; } if (words[i].startsWith('--color=')) continue; before.push(words[i]); }
   let cmd = null;
   for (let n = Math.min(2, before.length); n > 0; n--) { cmd = commandAt(before.slice(0, n)); if (cmd) break; }
   const depth = cmd ? cmd.path.length : 0;

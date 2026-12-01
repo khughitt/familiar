@@ -152,7 +152,7 @@ export function claimSession(data) {
  * @property {string} [cwd]
  * @property {{current_dir?: string}} [workspace]
  * @property {{used_percentage?: unknown}} [context_window]
- * @property {{display_name?: string}} [model]
+ * @property {{display_name?: string, id?: string}} [model]
  */
 
 // THE TASK AND ITS STAGE ARE INJECTED. `taskOf` turns the live claim into the line's task (the
@@ -187,6 +187,7 @@ export function readFields(payload, {
     stage: task ? stageOf(task) : null,
     agents,
     model: data.model?.display_name ?? null,
+    modelId: data.model?.id ?? null,
     // ABSENT AND null ARE ONE CASE, and this is the line that makes them one. The docs state
     // used_percentage "may be null early in the session"; an existence check alone lets null
     // through, and null formatted naively is the fabricated 0% the spec forbids.
