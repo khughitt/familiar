@@ -178,7 +178,8 @@ export async function withLock(lockPath, fn, opts = {}) {
     //
     // WHAT IS ACTUALLY IN THE CRITICAL SECTION (src/observe/run.js, project):
     // the identity resolve, the ASSET RESOLVE (familiar-theme's assetsFor),
-    // and two atomic writes. Git identity discovery stays outside the lock
+    // and the atomic writes of the sequence counter, sessions and intent.
+    // Git identity discovery stays outside the lock
     // because it reads no shared bus state and can wait on several subprocesses.
     //
     // THIS USED TO SAY "THE SPRITE BAKE", and budgeted the lock against a warm
