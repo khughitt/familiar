@@ -56,8 +56,8 @@ and its `members:` map.
 
 - **Labels and keys.** A worktree keeps its own directory name as its label, so
   several working contexts stay distinguishable. Without a remote, the hash key
-  is the main checkout's path, so a repository and its worktrees share one
-  automatic familiar; moving or renaming a worktree does not change it.
+  is the main checkout's path or, for a bare-backed worktree, the bare
+  repository's path. Moving or renaming a linked worktree preserves that key.
 - **Bare repositories.** A worktree of a bare repository takes the bare
   directory as its repository. Its name is kept verbatim (`familiar.git`
   matches `project: familiar.git`, not `project: familiar`), and a bare

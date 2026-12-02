@@ -19,8 +19,9 @@ band (private) · **familiar** · flows (private) · forge (private) · [hq](htt
 
 ## Install
 
-Requires Node.js 22+ and Git 2.31+, and [relay](https://github.com/khughitt/relay),
-which owns lifecycle hooks; Familiar observes its events.
+Requires Node.js 22+ and [relay](https://github.com/khughitt/relay), which owns
+lifecycle hooks. Familiar observes its events. Git-backed project identity
+requires Git 2.31+.
 
 ```sh
 git clone https://github.com/khughitt/familiar.git

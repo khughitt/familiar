@@ -133,6 +133,21 @@ test('worktree config is local and Git exclusions are shared and idempotent', as
     .filter((line) => line === '.codex/config.toml').length, 1);
 });
 
+test('worktree sync preserves an existing shared Codex exclusion and custom entries', async (t) => {
+  const { main, tree } = worktreeFixture(t);
+  const exclude = resolve(main, git(main, ['rev-parse', '--git-path', 'info/exclude']));
+  const existing = '# Local ignores\n.cache/\n.codex/config.toml\nnotes.txt\n';
+  writeFileSync(exclude, existing);
+
+  const plan = await planCodexProjectForPath({
+    path: tree, pinned: false, catalog: { identities: [] }, themes: THEMES,
+  });
+  applyCodexProjectSync({ configs: [plan.config], excludes: [plan.exclude] });
+
+  assert.equal(plan.exclude.path, exclude);
+  assert.equal(readFileSync(exclude, 'utf8'), existing);
+});
+
 test('a worktree path pin chooses its own pet without touching the main checkout', async (t) => {
   const { main, tree } = worktreeFixture(t);
   const catalog = { identities: [{ path: main, slot: 7, members: { 'roles-fixture': 'beta' } }, { path: tree, slot: 3 }] };

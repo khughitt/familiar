@@ -2,7 +2,8 @@
 
 Type: guide; document types 1.
 
-Requires Node.js 22+ and Git 2.31+. Art installs separately. See
+Requires Node.js 22+. Git-backed project identity requires Git 2.31+.
+Art installs separately. See
 [configuration](configuration.md), [surface support](surfaces.md) and the
 [desktop operations guide](runbooks/desktop-attention.md).
 
