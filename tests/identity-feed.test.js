@@ -1,12 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { themeSet } from '../src/observe/context.js';
+import { TINY_PNG } from './helpers/fixture.js';
 import { fileURLToPath } from 'node:url';
 import { loadThemePack } from 'familiar-theme';
 import { identityFeed } from '../src/bus/identity-feed.js';
 import { parseIdentities } from '../src/bus/pins.js';
 import { identityColors } from '../src/theme/ramp.js';
 import { slotForColor } from '../src/protocol/slot-hues.js';
-import { preloadedThemes } from './helpers/themes.js';
+import { preloadedThemes, writeTheme } from './helpers/themes.js';
 
 const pack = await loadThemePack(fileURLToPath(new URL('./fixtures/theme-pack', import.meta.url)));
 const cwd = '/project';
@@ -81,4 +86,30 @@ test('a missing family theme or an older unresolved record affects only its own 
   delete second.repositoryRoot;
   second.family = null;
   assert.equal((await feed(opts)).agents[1].identity,null);
+});
+
+test('a replacement after metadata load keeps the old label and faults the portrait', async t => {
+  const tmp = await mkdtemp(join(tmpdir(), 'fam-feed-swap-'));
+  t.after(() => rm(tmp, { recursive: true, force: true }));
+  const paths = { userThemesDir: tmp, themesDir: tmp };
+  const config = { themeId: 'fixture', families: {} };
+  const dir = writeTheme(tmp, 'fixture');
+  const point = themes => feed({ agentId: root.id, context: { ...context(), paths, themes } });
+  const themes = themeSet({ paths, config });
+  const load = themes.load;
+  themes.load = async ids => {
+    await load(ids);
+    await rename(dir, dir + '-previous');
+    writeTheme(tmp, 'fixture');
+    const descriptor = join(dir, 'theme.yaml');
+    await writeFile(descriptor, (await readFile(descriptor, 'utf8')).replace('label: Pip','label: New Pip'));
+    await writeFile(join(dir, 'sprites/pip/error.png'), TINY_PNG());
+  };
+  const [old] = (await point(themes)).agents;
+  assert.equal(old.identity.label, 'Pip');
+  assert.equal(old.issue, 'portrait-unavailable');
+  assert.equal(old.portrait, null);
+  const [fresh] = (await point(themeSet({ paths, config }))).agents;
+  assert.equal(fresh.identity.label, 'New Pip');
+  assert.equal(fresh.portrait.data, TINY_PNG().toString('base64'));
 });

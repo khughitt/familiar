@@ -1,6 +1,7 @@
 // Read-only presentation of Relay's registry for remote client adapters.
 import { themeFor } from '../config.js';
 import { decayTo, presentationFor, ttlFor } from '../protocol/intent.js';
+import { bindPortraitTheme, readPortrait } from '../theme/portrait.js';
 import { identityColors, identityHue } from '../theme/ramp.js';
 import { foldRootStates } from './projection.js';
 import { resolveIdentities } from './resolve.js';
@@ -48,6 +49,11 @@ export async function identityFeed({ snapshot, sessions, context, now, agentId =
   for (const record of needed.values()) {
     if (Object.hasOwn(record, 'family')) themeIds.add(themeFor(themes, record.family).theme);
   }
+  // At most one root supplies a point read. A failed binding faults only its art.
+  let checkTheme;
+  if (agentId !== null && themeIds.size) {
+    checkTheme = await bindPortraitTheme(context.paths, [...themeIds][0]).catch(() => null);
+  }
   await themes.load([...themeIds]);
   const { identities } = resolveIdentities({ agents: Object.fromEntries(needed), catalog, themes });
   const tone = { ...context.tone, mode };
@@ -61,5 +67,23 @@ export async function identityFeed({ snapshot, sessions, context, now, agentId =
       motion: presentationFor(state).motion, motionPolicy, issue: resolved ? null : 'identity-unavailable',
     };
   });
+  if (agentId !== null && agents.length) {
+    const entry = agents[0];
+    let portrait = null;
+    if (entry.identity) {
+      try {
+        const { theme, member } = entry.identity;
+        const pack = themes.packFor(theme);
+        if (!checkTheme) throw new Error('portrait theme unavailable');
+        await checkTheme(pack);
+        const candidate = await readPortrait(pack, member, entry.state, mode);
+        await checkTheme(pack);
+        portrait = candidate;
+      } catch {
+        entry.issue = 'portrait-unavailable';
+      }
+    }
+    return { schema: 1, agents: [{ ...entry, portrait }] };
+  }
   return { schema: 1, agents };
 }

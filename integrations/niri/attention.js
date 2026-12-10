@@ -2,9 +2,8 @@
 // attention belongs to, and what a popup, pill or toast needs to present it. Pure but
 // for the theme loader it is handed and the close-up lookup in the member's own asset
 // directory; compositor knowledge stays in integrations/.
-import { lstat } from 'node:fs/promises';
-import { join } from 'node:path';
-import { assetsFor, memberAssetDir } from 'familiar-theme';
+import { assetsFor } from 'familiar-theme';
+import { closeUpFor } from '../../src/theme/portrait.js';
 
 const PRIORITY = { error: 0, 'needs-approval': 1, 'needs-input': 2, completion: 3 };
 
@@ -80,29 +79,6 @@ export function attentionByWorkspace(state) {
     (diagnostic.dismissed ? group.dismissedDiagnosticIds : group.diagnosticIds).push(diagnostic.id);
   }
   return { workspaces, unmapped };
-}
-
-// The member's close-up for one state: `<asset-root>/profile/<pose>.png`, the form a
-// notification shows. A member with no `profile` directory has no set (null). A set is
-// all six states or none, so anything else (a missing state, a symlink at either level,
-// which could leave the proven member directory, a non-file) is a fault for the caller to
-// diagnose, never a reason to show another state's or another form's image.
-async function closeUpFor(pack, member, pose) {
-  const profile = join(memberAssetDir(pack, member), 'profile');
-  let dir;
-  try {
-    dir = await lstat(profile);
-  } catch (error) {
-    if (error.code === 'ENOENT') return null;
-    throw error;
-  }
-  if (!dir.isDirectory()) throw new Error(`${profile} is not a directory`);
-  const file = join(profile, `${pose}.png`);
-  const stat = await lstat(file).catch((error) => {
-    throw new Error(error.code === 'ENOENT' ? `${file} is missing from the profile set` : error.message);
-  });
-  if (!stat.isFile()) throw new Error(`${file} is not a regular file`);
-  return file;
 }
 
 // Art and identity for each open episode. The pose follows the episode's own kind;
