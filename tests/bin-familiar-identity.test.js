@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import {
-  chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync,
+  chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -12,6 +12,8 @@ import { fileURLToPath } from 'node:url';
 import { fg } from '../src/render/term/sgr.js';
 import { paths } from '../src/bus/paths.js';
 import { writeTheme } from './helpers/themes.js';
+import { stampFor, STAMP_FILE } from '../src/install/pet-stamp.js';
+import { SPRITESHEET_PATH, FRAME, petId } from '../src/render/codex/pets.js';
 import { addWorktree, git, seedRepo } from './fixtures/git-worktree.mjs';
 import {
   bin, env, isolatedEnv, seedBus, resolvedAs,
@@ -307,4 +309,94 @@ test('projects lists two families under two theme headers', (t) => {
   assert.match(headers[0], /^  guild-theme — /);
   assert.match(headers[1], /^  grove-theme — /);
   assert.match(r.stdout, /^      .+ · auto · auto$/m);
+});
+
+// --- The Codex selection: whoami says what Codex will show here, and why when it differs ---
+
+const ROLES_FIXTURE = fileURLToPath(new URL('fixtures/theme-roles', import.meta.url));
+const CODEX_HEADER = '# Managed by Familiar. Run `familiar install pets --sync-projects` to update.\n';
+
+// The roles fixture (alpha holds `default`, beta holds `reviewer`) as the configured theme,
+// with a Codex home of its own so no real pet is ever read.
+function codexLayout(t) {
+  const temp = realpathSync(mkdtempSync(join(tmpdir(), 'familiar-cli-codex-')));
+  t.after(() => rmSync(temp, { recursive: true, force: true }));
+  const e = pinned('identities: []\n');
+  writeFileSync(join(e.FAMILIAR_CONFIG_DIR, 'config.yaml'), 'theme: roles-fixture\nmotion: off\n');
+  mkdirSync(join(e.FAMILIAR_CONFIG_DIR, 'themes'));
+  cpSync(ROLES_FIXTURE, join(e.FAMILIAR_CONFIG_DIR, 'themes', 'roles-fixture'), { recursive: true });
+  e.CODEX_HOME = join(temp, 'codex');
+  const plain = join(temp, 'plain');
+  mkdirSync(plain);
+  return { e, repo: seedRepo(join(temp, 'api')), plain };
+}
+
+function compilePet(e, memberId) {
+  const dir = join(e.CODEX_HOME, 'pets', petId('roles-fixture', memberId));
+  mkdirSync(join(dir, 'assets'), { recursive: true });
+  writeFileSync(join(dir, SPRITESHEET_PATH), 'png');
+  writeFileSync(join(dir, 'pet.json'), '{}');
+  writeFileSync(join(dir, STAMP_FILE), JSON.stringify(stampFor({
+    themeId: 'roles-fixture', memberId, frame: FRAME, motionPolicy: 'full', anchor: 'floor', sheet: Uint8Array.from([1]),
+  })));
+}
+
+function selectPet(repo, pet) {
+  mkdirSync(join(repo, '.codex'), { recursive: true });
+  writeFileSync(join(repo, '.codex', 'config.toml'), `${CODEX_HEADER}[tui]\npet = "${pet}"\n`);
+}
+
+const whoamiText = (e, dir) => {
+  const r = spawnSync(process.execPath, [bin, 'whoami', dir], { encoding: 'utf8', env: e });
+  assert.equal(r.status, 0, r.stderr);
+  return r.stdout;
+};
+
+test('whoami shows the selected Codex pet', (t) => {
+  const { e, repo } = codexLayout(t);
+  compilePet(e, 'alpha');
+  selectPet(repo, 'custom:familiar-roles-fixture--alpha');
+  assert.deepEqual(whoami(e, repo).codex, {
+    state: 'selected', path: join(repo, '.codex', 'config.toml'),
+    pet: 'custom:familiar-roles-fixture--alpha', current: 'custom:familiar-roles-fixture--alpha', reason: null,
+  });
+  assert.match(whoamiText(e, repo), /^ {2}codex {3}custom:familiar-roles-fixture--alpha$/m);
+});
+
+test('whoami says why a stale single-theme selection differs, and changes nothing', (t) => {
+  const { e, repo } = codexLayout(t);
+  compilePet(e, 'alpha');
+  selectPet(repo, 'custom:familiar-persian');
+  const before = readFileSync(join(repo, '.codex', 'config.toml'), 'utf8');
+  const { codex } = whoami(e, repo);
+  assert.deepEqual([codex.state, codex.current, codex.pet],
+    ['stale', 'custom:familiar-persian', 'custom:familiar-roles-fixture--alpha']);
+  assert.match(whoamiText(e, repo), new RegExp('^ {2}codex {3}custom:familiar-persian · stale: run '
+    + '`familiar install pets --sync-projects` here, or the next Codex session rewrites it$', 'm'));
+  assert.equal(readFileSync(join(repo, '.codex', 'config.toml'), 'utf8'), before);
+});
+
+test('whoami names an uncompiled pet and the command that compiles it', (t) => {
+  const { e, repo } = codexLayout(t);
+  assert.equal(whoami(e, repo).codex.state, 'not-compiled');
+  assert.match(whoamiText(e, repo), new RegExp('^ {2}codex {3}pet "familiar-roles-fixture--alpha" is not installed'
+    + ' — run `familiar install pets`$', 'm'));
+});
+
+// The config is the repository's face, which convergence writes with no role: a roled
+// whoami compares against that face, not against its own role's member.
+test('a roled whoami compares the repository face, not the role', (t) => {
+  const { e, repo } = codexLayout(t);
+  compilePet(e, 'alpha');
+  compilePet(e, 'beta');
+  selectPet(repo, 'custom:familiar-roles-fixture--alpha');
+  const roled = whoami({ ...e, FAMILIAR_ROLE: 'reviewer' }, repo);
+  assert.equal(roled.member.id, 'beta');
+  assert.deepEqual([roled.codex.state, roled.codex.pet], ['selected', 'custom:familiar-roles-fixture--alpha']);
+});
+
+test('outside a Git repository whoami has no Codex selection', (t) => {
+  const { e, plain } = codexLayout(t);
+  assert.equal(whoami(e, plain).codex, null);
+  assert.doesNotMatch(whoamiText(e, plain), /^ {2}codex/m);
 });

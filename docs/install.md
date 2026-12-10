@@ -297,6 +297,13 @@ theme, and says so. Re-run `familiar install pets` after switching themes or
 adding a family. A configured theme that is not installed, or whose pack does not
 load, fails the command by name before any pet is written.
 
+`familiar whoami` shows what Codex will draw in a repository, on its `codex` line
+(`codex` in `--json`), without writing anything. The line names the selected pet, or
+says why the selection differs from the repository's familiar: the pet is not
+compiled, the config is tracked or not Familiar's (the same refusal convergence
+gives), there is no selection yet, or a managed selection is stale. Under
+`FAMILIAR_ROLE` it still compares the repository's face, the member with no role.
+
 Each pet is named for its theme and member, `familiar-<theme>--<member>`, so two
 themes holding a member of the same id each keep their own pet. A project's
 selection is the repository's face: the member its family's theme gives it with no
