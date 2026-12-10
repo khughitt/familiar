@@ -12,6 +12,18 @@ const endedRecord = (record, seq) => ({
   ...(record.holder ? { holder: record.holder } : {}),
 });
 
+export function foldRootStates(rows) {
+  const folded = new Map(rows.filter((row) => row.scope !== 'worker').map((row) => [row.id, { ...row }]));
+  for (const worker of rows.filter((row) => row.scope === 'worker')) {
+    const root = folded.get(worker.root);
+    if (root && worker.updatedAt > root.updatedAt) {
+      root.state = worker.state;
+      root.updatedAt = worker.updatedAt;
+    }
+  }
+  return folded;
+}
+
 export async function projectSnapshot({
   snapshot, prior, priorIntent, seq, mode, event, prepared, resolveVisuals,
 }) {
@@ -38,14 +50,7 @@ export async function projectSnapshot({
     intent = Object.fromEntries(Object.entries(priorIntent).filter(([sid]) => kept.has(sid)));
   } else {
     const rootRows = new Map(roots.map((row) => [row.id, row]));
-    const folded = new Map(roots.map((row) => [row.id, { ...row }]));
-    for (const worker of rows.filter((row) => row.scope === 'worker')) {
-      const root = folded.get(worker.root);
-      if (root && worker.updatedAt > root.updatedAt) {
-        root.state = worker.state;
-        root.updatedAt = worker.updatedAt;
-      }
-    }
+    const folded = foldRootStates(rows);
     const candidates = new Map();
     for (const row of folded.values()) {
       const group = candidates.get(row.sessionId) ?? [];
