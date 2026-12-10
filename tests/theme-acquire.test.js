@@ -14,8 +14,8 @@ import {
   DEFAULT_GROWTH_LIMIT_BYTES,
 } from '../src/theme/acquire.js';
 import { copyRegularFile } from '../src/theme/copy-regular-file.js';
-import { LIMITS, validateThemePack } from 'familiar-theme';
-import { DESCRIPTOR, writePack } from './helpers/fixture.js';
+import { LIMITS, STATES, validateThemePack } from 'familiar-theme';
+import { DESCRIPTOR, writePack, writeProfileSet } from './helpers/fixture.js';
 
 const destDir = () => mkdtempSync(join(tmpdir(), 'dest-'));
 const acquireModule = new URL('../src/theme/acquire.js', import.meta.url).href;
@@ -694,4 +694,49 @@ test('a regular file on an asset-root path is refused as not a directory', async
   t.after(() => rmSync(src, { recursive: true }));
   await assert.rejects(copySource(src, destDir()),
     /theme add: .*\/art lies on a member's asset-root but is not a directory/);
+});
+
+test('copySource copies a member profile/ subdirectory byte-for-byte on linux and darwin walkers', async (t) => {
+  const src = writePack();
+  writeProfileSet(src);
+  writeFileSync(join(src, 'README.md'), 'outside');
+  const platforms = process.platform === 'linux' ? ['linux', 'darwin'] : [process.platform];
+  const dests = [];
+  t.after(() => {
+    rmSync(src, { recursive: true, force: true });
+    for (const dest of dests) rmSync(dest, { recursive: true, force: true });
+  });
+  for (const platform of platforms) {
+    const dest = destDir();
+    dests.push(dest);
+    await copySource(src, dest, { platform });
+    assert.equal(existsSync(join(dest, 'README.md')), false);
+    for (const state of STATES) {
+      assert.deepEqual(
+        readFileSync(join(dest, 'sprites', 'solo', 'profile', `${state}.png`)),
+        readFileSync(join(src, 'sprites', 'solo', 'profile', `${state}.png`)),
+        `${platform}: profile/${state}.png`,
+      );
+    }
+  }
+});
+
+test('a symlink at or inside a member profile/ directory is refused', async (t) => {
+  const cases = {
+    'sprites/solo/profile': (src) => {
+      symlinkSync('/etc', join(src, 'sprites', 'solo', 'profile'));
+    },
+    'sprites/solo/profile/idle.png': (src) => {
+      writeProfileSet(src);
+      rmSync(join(src, 'sprites', 'solo', 'profile', 'idle.png'));
+      symlinkSync('/etc/hostname', join(src, 'sprites', 'solo', 'profile', 'idle.png'));
+    },
+  };
+  for (const [name, plant] of Object.entries(cases)) {
+    const src = writePack();
+    t.after(() => rmSync(src, { recursive: true, force: true }));
+    plant(src);
+    await assert.rejects(copySource(src, destDir()),
+      new RegExp(`${name.replaceAll('.', '\\.')} is not a regular file or directory`), name);
+  }
 });

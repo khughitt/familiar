@@ -9,11 +9,11 @@ import { createServer } from 'node:https';
 import { tmpdir } from 'node:os';
 import { dirname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { validateThemePack } from 'familiar-theme';
+import { STATES, validateThemePack } from 'familiar-theme';
 import { paths } from '../src/bus/paths.js';
 import { addTheme, STAGING_DIR_NAME } from '../src/theme/add.js';
 import { readReceipt } from '../src/theme/receipt.js';
-import { writePack } from './helpers/fixture.js';
+import { writePack, writeProfileSet } from './helpers/fixture.js';
 import { fixtureGitEnv, git as fixtureGit, initRepo } from './fixtures/git-worktree.mjs';
 
 // These committed cert/key files are TEST FIXTURES for loopback TLS only.
@@ -257,5 +257,25 @@ test('an HTTPS install carries pack content only, never the repository around it
   const result = await addTheme({ paths: p, source: url, caFile: CERT });
   assert.deepEqual(readdirSync(result.dir).sort(), ['LICENSE', 'sprites', 'theme.yaml']);
   assert.deepEqual(readReceipt(p, 'gate-fixture').receipt.source, { kind: 'https', url, commit: head });
+  assert.deepEqual(stagingEntries(p), []);
+});
+
+test('an HTTPS install copies a member profile/ subdirectory byte-for-byte', async (t) => {
+  const p = scratch();
+  const work = writePack();
+  writeProfileSet(work);
+  writeFileSync(join(work, 'README.md'), 'readme');
+  const bare = bareRepoFrom(work);
+  const { url, close } = await serveBare(bare);
+  t.after(close);
+  const result = await addTheme({ paths: p, source: url, caFile: CERT });
+  assert.equal(existsSync(join(result.dir, 'README.md')), false);
+  for (const state of STATES) {
+    assert.deepEqual(
+      readFileSync(join(result.dir, 'sprites', 'solo', 'profile', `${state}.png`)),
+      readFileSync(join(work, 'sprites', 'solo', 'profile', `${state}.png`)),
+      `profile/${state}.png`,
+    );
+  }
   assert.deepEqual(stagingEntries(p), []);
 });
