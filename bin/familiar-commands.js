@@ -15,6 +15,7 @@ import { loadConfig, loadTone, writeTone, themeDirFor, themeFor, themeIdsOf } fr
 import { listThemes, replacementBackups, stagingStatus } from '../src/theme/catalog.js';
 import { addTheme, removeTheme } from '../src/theme/add.js';
 import { planCodexProjectSync, applyCodexProjectSync } from '../src/install/codex.js';
+import { codexSelection } from '../src/install/codex-selection.js';
 import { setupDocument } from '../src/install/setup.js';
 import { readReceipt, receiptPath } from '../src/theme/receipt.js';
 import { slotSpec } from '../src/protocol/slot-hues.js';
@@ -275,10 +276,27 @@ async function identityResolver({ role }) {
       });
       const pack = themes.packFor(identity.theme);
       assetsFor(pack, identity.member, tone.mode);
-      return { identity, pack, pin, prefix, warnings };
+      return { identity, pack, pin, prefix, warnings, repoRoot };
     },
   };
 }
+
+// The repository's Codex selection, which convergence writes as the repository's face: its
+// member with no role. A roled whoami resolves that face again rather than comparing the
+// config against its own role's member, which convergence never writes.
+async function codexSelectionFor({ cwd, repoRoot, identity }) {
+  const face = identity.role === null
+    ? identity
+    : (await (await identityResolver({ role: null })).resolve(cwd)).identity;
+  return codexSelection({
+    repoRoot, themeId: face.theme, memberId: face.member,
+    codexHome: resolve(process.env.CODEX_HOME ?? join(homedir(), '.codex')),
+  });
+}
+
+const codexLine = ({ state, pet, current, reason }) => state === 'selected' ? pet
+  : state === 'stale' ? `${current} · ${reason}`
+    : reason;
 
 export async function reap({ deps: given }) {
   const deps = { renderProcess: defaultProcessOps, now: Date.now, ...given };
@@ -345,9 +363,10 @@ export async function main({ command, args: rest, color, mode }) {
     const { positionals } = parseLeaf(rest, leafOptions);
     const cwd = positionals[0] ?? process.cwd();
     const resolver = await identityResolver({ role: roleFromEnv(process.env) });
-    const { identity, prefix, warnings } = await resolver.resolve(cwd);
+    const { identity, prefix, warnings, repoRoot } = await resolver.resolve(cwd);
     reportTasksWarnings(warnings);
     const { hue } = slotSpec(identity.slot);
+    const codex = repoRoot ? await codexSelectionFor({ cwd, repoRoot, identity }) : null;
     if (mode === 'json') {
       process.stdout.write(`${JSON.stringify({
         project: identity.project,
@@ -362,6 +381,7 @@ export async function main({ command, args: rest, color, mode }) {
         member: { id: identity.member, label: identity.label },
         memberSource: identity.memberSource,
         anchor: identity.anchor,
+        codex,
       })}\n`);
       return;
     }
@@ -371,7 +391,8 @@ export async function main({ command, args: rest, color, mode }) {
       `  role    ${identity.role ?? '—'} · member ${identity.label} (${identity.memberSource})\n` +
       `  slot    ${identity.slot} · hue ${hue}°\n` +
       (identity.projectColor ? `  colour  ${identity.projectColor} · ${prefix}\n` : '') +
-      `  member  ${identity.label} (${identity.member})\n`,
+      `  member  ${identity.label} (${identity.member})\n` +
+      (codex ? `  codex   ${codexLine(codex)}\n` : ''),
     );
   } else if (command === 'projects') {
     const { positionals, values } = parseLeaf(rest, leafOptions);

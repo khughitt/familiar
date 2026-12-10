@@ -142,6 +142,9 @@ Run \`familiar <command> --help\` for details.
 `,
   whoami: `Show a project's familiar identity.
 
+In a Git repository the codex line shows the Codex pet its .codex/config.toml selects,
+or why that differs from the repository's familiar. It reads and never writes.
+
 Usage:
   familiar whoami [PATH]
 

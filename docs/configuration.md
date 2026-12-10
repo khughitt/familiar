@@ -26,6 +26,7 @@ Only `full`, `reduced` and `off` are valid motion policies; default is `full`.
 Family keys and theme ids are validated; a family must map to a theme id, not an
 array or another map. A configured but absent theme faults when that family is
 resolved, rather than failing unrelated projects. Inspect with `familiar whoami`
+(which also shows a repository's [Codex pet selection](install.md#codex-pets))
 and `familiar theme list`; [theme recovery](install.md#theme-recovery) explains
 missing packs and receipts. Editing config is separate from theme installation.
 
