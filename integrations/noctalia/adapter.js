@@ -1,5 +1,7 @@
 // Noctalia 5.3's native IPC, as familiar uses it: the live Do Not Disturb status and
 // one generic toast. Argument vectors only; no shell, no notify-send path.
+import { isAbsolute } from 'node:path';
+
 const TIMEOUT_MS = 2000;
 const URGENCIES = ['normal', 'low'];
 
@@ -18,10 +20,14 @@ export async function readDnd({ execFile, timeoutMs = TIMEOUT_MS }) {
 }
 
 // Generic text only: the caller builds summary and body from counts and labels, never
-// from prompts, commands or approval contents. No action that answers anything.
+// from prompts, commands or approval contents. No action that answers anything. The one
+// optional key is `icon`, an absolute local path (never a URL: nothing is fetched).
 export async function sendToast({ payload, execFile, timeoutMs = TIMEOUT_MS }) {
   const keys = ['app_name', 'summary', 'body', 'urgency'];
-  const valid = payload !== null && typeof payload === 'object' && Object.keys(payload).length === keys.length
+  const icon = payload !== null && typeof payload === 'object' && Object.hasOwn(payload, 'icon');
+  const valid = payload !== null && typeof payload === 'object'
+    && (!icon || (typeof payload.icon === 'string' && isAbsolute(payload.icon)))
+    && Object.keys(payload).length === keys.length + (icon ? 1 : 0)
     && keys.every((key) => Object.hasOwn(payload, key)) && payload.app_name === 'familiar'
     && typeof payload.summary === 'string' && payload.summary !== '' && typeof payload.body === 'string'
     && URGENCIES.includes(payload.urgency);

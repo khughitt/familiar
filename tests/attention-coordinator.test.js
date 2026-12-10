@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { loadThemePack } from 'familiar-theme';
 import { reduceAttention } from '../src/attention/model.js';
 import { healthStatus, mutateAttention, readAttention } from '../src/attention/store.js';
@@ -19,7 +19,7 @@ import { runCoordinator, syncOnce } from '../integrations/niri/coordinator.js';
 const test = (name, fn) => nodeTest(name, { timeout: 30_000 }, fn);
 import { niriWorkspacesPath } from '../integrations/niri/topology.js';
 import { createRegistry, handle, nativeEvent, snapshotOf } from './helpers/attention.js';
-import { preloadedThemes } from './helpers/themes.js';
+import { preloadedThemes, writeProfile, writeTheme } from './helpers/themes.js';
 
 const pack = await loadThemePack(new URL('./fixtures/theme-pack', import.meta.url).pathname);
 const EPOCH = { bootId: '11111111-1111-4111-8111-111111111111', desktopSession: '/run/niri-test.sock' };
@@ -102,7 +102,7 @@ const ws = (id, idx, output, extra = {}) => ({
 const WORKSPACES = [ws(1, 1, 'DP-1', { is_active: true, is_focused: true }), ws(2, 2, 'DP-1'), ws(3, 3, 'DP-1')];
 const chainsFor = (pid) => [{ pid, ppid: pid - 1, starttime: '9000' }, { pid: pid - 1, ppid: 1, starttime: '1' }];
 
-async function harness(t, { dnd = () => 'off', send = async () => {}, windows = () => [], writeDelayMs = 0 } = {}) {
+async function harness(t, { dnd = () => 'off', send = async () => {}, windows = () => [], writeDelayMs = 0, themePack = pack } = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'familiar-coordinator-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const paths = familiarPaths({ HOME: dir, FAMILIAR_STATE_DIR: join(dir, 'state'), FAMILIAR_CONFIG_DIR: join(dir, 'config') });
@@ -183,7 +183,7 @@ async function harness(t, { dnd = () => 'off', send = async () => {}, windows = 
       calls.eventStreams += 1;
       return h.stream;
     },
-    loadContext: async () => ({ themes: preloadedThemes({ [pack.id]: pack }), tone: { mode: 'dark', satScale: 1 }, motionPolicy: 'full' }),
+    loadContext: async () => ({ themes: preloadedThemes({ [themePack.id]: themePack }), tone: { mode: 'dark', satScale: 1 }, motionPolicy: 'full' }),
     liveEpoch: () => EPOCH, instanceId: 'coordinator-1', owner: { pid: 77, start: '123' },
   };
   const registry = createRegistry({ now: () => clock.now() });
@@ -500,6 +500,73 @@ test('a burst is summarised per workspace, and work dismissed before its send is
   const state = await h.state();
   assert.deepEqual(['a', 'b', 'c'].map((s) => episodeOf(state, `codex:${s}`).delivery.toast.status), ['delivered', 'delivered', 'delivered']);
   await h.stop();
+});
+
+// --- close-up icons -----------------------------------------------------------------------
+
+// The fixture pack installed under a test directory, its member carrying a profile set
+// unless told otherwise; identities for the given sessions are written as the bus would.
+async function identified(t, { profile = true } = {}) {
+  const dir = await mkdtemp(join(tmpdir(), 'familiar-coordinator-theme-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const themeDir = writeTheme(dir, 'fixture');
+  const profileDir = profile ? writeProfile(themeDir, 'pip') : null;
+  return { themePack: await loadThemePack(themeDir), profileDir };
+}
+const writeIdentities = (h, sessions) => writeJsonAtomic(h.paths.intentPath, Object.fromEntries(sessions.map((session) => [session, { current: {
+  sessionId: session, state: 'working', identity: { theme: 'fixture', member: 'pip', label: 'Pip', project: 'repo', slot: 0 },
+  color: { base: '#a1b2c3' }, motionPolicy: 'full',
+} }])));
+const GENERIC_KEYS = ['app_name', 'body', 'summary', 'urgency'];
+
+test('a toast about one identified agent carries its close-up; a grouped toast carries none', async (t) => {
+  const { themePack, profileDir } = await identified(t);
+  const h = await harness(t, { themePack, windows: onWorkspace({ 101: 2, 201: 3, 301: 3 }) });
+  await mkdir(dirname(h.paths.intentPath), { recursive: true });
+  await writeIdentities(h, ['a', 'b', 'c']);
+  await h.boot();
+  await h.capture('claude-code', 'UserPromptSubmit', { session: 'a' }, 101);
+  await h.capture('claude-code', 'Notification:idle_prompt', { session: 'a' }, 101);
+  await h.capture('codex', 'PermissionRequest', { session: 'b' }, 201);
+  await h.capture('codex', 'PermissionRequest', { session: 'c' }, 301);
+  h.touch('attention.json');
+  await h.until(async () => h.calls.toasts.length === 2, 'two toasts');
+  const payloads = h.calls.toasts.map((args) => JSON.parse(args[2]));
+  const single = payloads.find((payload) => payload.summary === 'Agent needs input');
+  const grouped = payloads.find((payload) => payload.summary === '2 agents need attention');
+  assert.equal(single.icon, join(profileDir, 'needs-input.png'));
+  assert.deepEqual(Object.keys(grouped).sort(), GENERIC_KEYS);
+  await h.stop();
+});
+
+test('a completion toast carries the done close-up', async (t) => {
+  const { themePack, profileDir } = await identified(t);
+  const h = await harness(t, { themePack, windows: onWorkspace({ 101: 2 }) });
+  await mkdir(dirname(h.paths.intentPath), { recursive: true });
+  await writeIdentities(h, ['a']);
+  await h.boot();
+  await h.capture('codex', 'UserPromptSubmit', { session: 'a' }, 101);
+  await h.capture('codex', 'Stop', { session: 'a' }, 101);
+  h.touch('attention.json');
+  await h.until(async () => h.calls.toasts.length === 1, 'one toast');
+  const payload = JSON.parse(h.calls.toasts[0][2]);
+  assert.deepEqual([payload.summary, payload.icon], ['Agent finished its turn', join(profileDir, 'done.png')]);
+  await h.stop();
+});
+
+test('a single toast without identity or without a profile set is exactly the generic payload', async (t) => {
+  for (const { profile, sessions } of [{ profile: true, sessions: [] }, { profile: false, sessions: ['a'] }]) {
+    const { themePack } = await identified(t, { profile });
+    const h = await harness(t, { themePack, windows: onWorkspace({ 101: 2 }) });
+    await mkdir(dirname(h.paths.intentPath), { recursive: true });
+    await writeIdentities(h, sessions);
+    await h.boot();
+    await h.capture('codex', 'PermissionRequest', { session: 'a' }, 101);
+    h.touch('attention.json');
+    await h.until(async () => h.calls.toasts.length === 1, 'one toast');
+    assert.deepEqual(Object.keys(JSON.parse(h.calls.toasts[0][2])).sort(), GENERIC_KEYS, JSON.stringify({ profile, sessions }));
+    await h.stop();
+  }
 });
 
 test('an unfocused completion gets one low-urgency toast; a focused one gets none', async (t) => {

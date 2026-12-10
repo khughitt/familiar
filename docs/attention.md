@@ -77,6 +77,15 @@ surface plays it, and finally `delivered`, `failed`, `suppressed`, `interrupted`
   Completions are `low` urgency and only toast when they finished on an unfocused,
   known workspace; requests and errors are `normal`, and a request with no known
   workspace may still toast.
+- A toast about exactly one episode whose agent has an identity carries that member's
+  close-up as Noctalia's `icon`: `<asset-root>/profile/<pose>.png`, where the pose is
+  the episode's own kind (`needs-input`, `needs-approval`, `error`, or `done` for a
+  completion), not the agent's current state. A grouped toast, an episode without
+  identity, and a member with no `profile/` directory send the text-only payload; the
+  full-figure sprite is never used instead. A profile set is all six states or none:
+  a missing state, a symlink at either level or a non-file is logged as `close-up
+  unavailable` and the toast goes out without an icon. The adapter sends `icon`
+  only as an absolute local path, never a URL.
 - Do Not Disturb `on` or unknown suppresses everything not yet started, durably; when
   it is known `off` again only new events are announced.
 - The popup attaches by suppressing what it already shows, then claims one eligible
