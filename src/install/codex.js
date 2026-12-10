@@ -52,8 +52,9 @@ function tracked(root, path = EXCLUDE) {
   if (result.status === 1) return false;
   throw new Error(`git ls-files failed in ${root}: ${result.stderr.trim()}`);
 }
-// Whether Git tracks the repository's project config, which makes it the user's to set.
-export const trackedConfig = (root) => tracked(root);
+// Whether Git tracks the repository's project config (or the `.codex` marker), which makes
+// it the user's to set.
+export const trackedConfig = (root, path = EXCLUDE) => tracked(root, path);
 
 function excludePath(root) {
   const result = git(root, ['rev-parse', '--git-path', 'info/exclude']);

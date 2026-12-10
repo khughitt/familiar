@@ -2,7 +2,9 @@
 // leave a repository in, read without writing anything.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  mkdtempSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { codexSelection } from '../src/install/codex-selection.js';
@@ -20,11 +22,12 @@ function temp(t, name) {
   return dir;
 }
 
-// A compiled pet as `install pets` leaves it: sheet, manifest, then a stamp naming the pair.
+// A Codex home whose pets are compiled as `install pets` leaves them: sheet, manifest, then a
+// stamp naming the pair.
 function petsWith(t, ...members) {
-  const dir = temp(t, 'pets');
+  const dir = temp(t, 'codex-home');
   for (const memberId of members) {
-    const petDir = join(dir, petId(THEME, memberId));
+    const petDir = join(dir, 'pets', petId(THEME, memberId));
     mkdirSync(join(petDir, 'assets'), { recursive: true });
     writeFileSync(join(petDir, SPRITESHEET_PATH), 'png');
     writeFileSync(join(petDir, 'pet.json'), '{}');
@@ -49,8 +52,8 @@ function snapshot(root) {
   return { files, exclude: readFileSync(join(root, '.git', 'info', 'exclude'), 'utf8') };
 }
 
-const select = (root, petsDir, memberId = 'beta') =>
-  codexSelection({ repoRoot: root, themeId: THEME, memberId, petsDir });
+const select = (root, codexHome, memberId = 'beta') =>
+  codexSelection({ repoRoot: root, themeId: THEME, memberId, codexHome });
 
 test('a config naming this pair is selected', (t) => {
   const root = repo(t);
@@ -127,4 +130,45 @@ test('an uncompiled pet is reported first, whatever the config says', (t) => {
   assert.equal(result.state, 'not-compiled');
   assert.equal(result.current, 'custom:familiar-roles-fixture--beta');
   assert.equal(result.reason, 'pet "familiar-roles-fixture--beta" is not installed — run `familiar install pets`');
+});
+
+// Convergence compares the text before it asks Git: a tracked config already naming this
+// pet is unchanged to it, so it is selected here too, and a tracked symlink is a symlink.
+test('a tracked config naming this pet is selected, and a tracked symlink is refused as one', (t) => {
+  const root = repo(t);
+  withConfig(root, configText({ themeId: THEME, memberId: 'beta' }));
+  git(root, ['add', '-f', '.codex/config.toml']);
+  assert.equal(select(root, petsWith(t, 'beta')).state, 'selected');
+
+  const linked = repo(t);
+  const elsewhere = join(temp(t, 'elsewhere'), 'config.toml');
+  writeFileSync(elsewhere, 'hand written\n');
+  mkdirSync(join(linked, '.codex'));
+  symlinkSync(elsewhere, join(linked, '.codex', 'config.toml'));
+  git(linked, ['add', '-f', '.codex/config.toml']);
+  const result = select(linked, petsWith(t, 'beta'));
+  assert.deepEqual([result.state, result.reason],
+    ['unmanaged', `refusing symlinked project config ${join(linked, '.codex', 'config.toml')}`]);
+});
+
+// A repository rooted at the Codex home's parent has the user-wide config at its project
+// path. The planner never writes it, so there is nothing to sync and nothing refused.
+test('a repository whose project config is the user-wide one says so', (t) => {
+  const root = repo(t);
+  const home = join(root, '.codex');
+  mkdirSync(home);
+  const pets = petsWith(t, 'beta');
+  renameSync(join(pets, 'pets'), join(home, 'pets'));
+  const result = select(root, home);
+  assert.deepEqual([result.state, result.reason], ['user-wide', 'its Codex config is the user-wide one']);
+});
+
+// The planner refuses to migrate a `.codex` marker Git tracks, so the advice to sync would fail.
+test('a tracked empty .codex marker is the user\'s, not absent', (t) => {
+  const root = repo(t);
+  writeFileSync(join(root, '.codex'), '');
+  git(root, ['add', '-f', '.codex']);
+  const result = select(root, petsWith(t, 'beta'));
+  assert.deepEqual([result.state, result.reason],
+    ['tracked', `project config is tracked by Git; set it yourself: ${join(root, '.codex')}`]);
 });

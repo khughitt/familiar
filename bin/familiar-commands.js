@@ -290,7 +290,7 @@ async function codexSelectionFor({ cwd, repoRoot, identity }) {
     : (await (await identityResolver({ role: null })).resolve(cwd)).identity;
   return codexSelection({
     repoRoot, themeId: face.theme, memberId: face.member,
-    petsDir: join(process.env.CODEX_HOME ?? join(homedir(), '.codex'), 'pets'),
+    codexHome: resolve(process.env.CODEX_HOME ?? join(homedir(), '.codex')),
   });
 }
 
