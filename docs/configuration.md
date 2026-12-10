@@ -7,6 +7,7 @@ where those choices appear. Theme formats belong to the
 
 ## Files and defaults
 
+Use a YAML mapping for `config.yaml`. A scalar or a sequence produces a configuration error.
 Familiar reads `~/.config/familiar/config.yaml`, `~/.config/familiar/scheme.json` and `~/.config/familiar/identities.yaml`.
 `FAMILIAR_CONFIG_DIR` replaces that directory; `FAMILIAR_STATE_DIR` replaces the
 state directory and must be absolute and nonempty. `FAMILIAR_THEMES_DIR` overrides

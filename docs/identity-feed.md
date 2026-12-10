@@ -28,7 +28,7 @@ Each call computes the displayed state at the time of that read. Replace the who
 
 A worker has its own state and inherits the identity of its named root. A root shows a worker's state when that worker has the newest update. A tie with the root keeps the root state. A tie between newer workers keeps the first worker in registry order. At expiry, done (8 seconds) and error (30 seconds) return to idle.
 
-A point read prefers the member's close-up for the displayed state. If the member has no profile directory, light tone uses that state's light sprite when present, and otherwise the base sprite. Dark tone uses the base sprite. A missing or invalid image in a present profile set yields a portrait fault. A theme replacement during the read can also yield a portrait fault. A later read resolves the current installation afresh.
+A point read prefers the member's close-up for the displayed state. If the member has no profile directory, light tone uses that state's light sprite when present, and otherwise the base sprite. Dark tone uses the base sprite. A missing or invalid image in a present profile set yields a portrait fault. A theme replacement during the read can also yield a portrait fault. A later read resolves the current installation afresh. If the host filesystem cannot provide a stable reference to the installed directory, the card still receives its identity and motion cue.
 
 ## Adapter handoff
 

@@ -1,6 +1,6 @@
 import { constants } from 'node:fs';
 import { lstat, open, realpath, stat } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { assertState, assetsFor, decodeRgba, LIMITS, memberAssetDir, pngSize } from 'familiar-theme';
 import { themeDirFor } from '../config.js';
 
@@ -30,16 +30,83 @@ export async function closeUpFor(pack, member, pose) {
 
 const sameEntry = (a, b) => a.dev === b.dev && a.ino === b.ino;
 
-// Capture the directory selected by config before loading its descriptor. A
-// point read spans both metadata and art, even if a theme update renames the pack.
+const readFlags = constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK;
+const directoryFlags = readFlags | constants.O_DIRECTORY;
+
+// Use the opened directory as the parent of the next lookup. Both forms name
+// the held object even if an installer moves it elsewhere and later restores it.
+async function directoryAnchor(handle) {
+  if (process.platform === 'linux') return `/proc/self/fd/${handle.fd}`;
+  if (process.platform !== 'darwin') throw new Error('no directory anchor on this platform');
+  const directory = await handle.stat({ bigint: true });
+  const anchor = `/.vol/${directory.dev}/${directory.ino}`;
+  if (!sameEntry(directory, await stat(anchor, { bigint: true }))) throw new Error('directory anchor unavailable');
+  return anchor;
+}
+
+async function openWithin(directory, parts) {
+  const [name, ...rest] = parts;
+  if (!name || name === '.' || name === '..') throw new Error('invalid portrait path');
+  const path = join(await directoryAnchor(directory), name);
+  if (!rest.length) return open(path, readFlags);
+  const child = await open(path, directoryFlags);
+  try {
+    return await openWithin(child, rest);
+  } finally {
+    await child.close();
+  }
+}
+
+async function boundedBytes(handle, limit) {
+  const before = await handle.stat({ bigint: true });
+  if (!before.isFile()) throw new Error('expected a regular file');
+  if (before.size > BigInt(limit)) throw new Error('file exceeds byte limit');
+  const size = Number(before.size);
+  const buffer = Buffer.alloc(size + 1);
+  let pos = 0;
+  while (pos < buffer.length) {
+    const { bytesRead } = await handle.read(buffer, pos, buffer.length - pos, pos);
+    if (!bytesRead) break;
+    pos += bytesRead;
+  }
+  const after = await handle.stat({ bigint: true });
+  if (pos !== size || before.ctimeNs !== after.ctimeNs) throw new Error('file changed during read');
+  return buffer.subarray(0, pos);
+}
+
 export async function bindPortraitTheme(paths, id) {
   const selected = () => themeDirFor(paths, id);
-  const before = await stat(selected(), { bigint: true });
-  if (!before.isDirectory()) throw new Error('portrait theme is not a directory');
-  return async pack => {
-    const [loaded, current] = await Promise.all([stat(pack.dir, { bigint: true }), stat(selected(), { bigint: true })]);
-    if (!sameEntry(before, loaded) || !sameEntry(before, current)) throw new Error('portrait theme changed');
-  };
+  const root = await open(selected(), directoryFlags);
+  try {
+    const before = await root.stat({ bigint: true });
+    if (!sameEntry(before, await stat(await directoryAnchor(root), { bigint: true }))) {
+      throw new Error('portrait directory unavailable');
+    }
+    return {
+      close: () => root.close(),
+      async check(pack) {
+        const [loaded, current] = await Promise.all([stat(pack.dir, { bigint: true }), stat(selected(), { bigint: true })]);
+        if (!sameEntry(before, loaded) || !sameEntry(before, current) || before.ctimeNs !== current.ctimeNs) {
+          throw new Error('portrait theme changed');
+        }
+      },
+      // The loader still proves the descriptor and member paths. Its metadata
+      // bytes and the eventual selected art must originate in this same root.
+      async readDescriptor() {
+        const file = await openWithin(root, ['theme.yaml']);
+        try { return await boundedBytes(file, LIMITS.MAX_DESCRIPTOR_BYTES); }
+        finally { await file.close(); }
+      },
+      openArt(pack, member, file) {
+        const memberRoot = memberAssetDir(pack, member);
+        const asset = relative(memberRoot, file).split(sep);
+        return openWithin(root, [...pack.members.get(member).assetRoot.split('/'), ...asset]);
+      },
+    };
+  } catch (error) {
+    await root.close();
+    throw error;
+  }
 }
 
 async function checkedFile(file) {
@@ -53,24 +120,13 @@ export async function readPortrait(pack, member, state, mode, { openFile = open 
   const profile = await closeUpFor(pack, member, state);
   const file = profile ?? assetsFor(pack, member, mode)[state].terminal;
   const expected = await checkedFile(file);
-  const held = await openFile(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  const held = await openFile(file, readFlags);
   try {
     const before = await held.stat({ bigint: true });
     if (!before.isFile() || !sameEntry(expected, before)) throw new Error('portrait file changed');
-    if (before.size > BigInt(LIMITS.MAX_ASSET_BYTES)) throw new Error('portrait exceeds byte limit');
-    const size = Number(before.size);
-    const buffer = Buffer.alloc(size + 1);
-    let pos = 0;
-    while (pos < buffer.length) {
-      const { bytesRead } = await held.read(buffer, pos, buffer.length - pos, pos);
-      if (!bytesRead) break;
-      pos += bytesRead;
-    }
+    const bytes = await boundedBytes(held, LIMITS.MAX_ASSET_BYTES);
     const named = await checkedFile(file);
-    if (pos !== size || !sameEntry(before, named) || before.ctimeNs !== named.ctimeNs) {
-      throw new Error('portrait file changed');
-    }
-    const bytes = buffer.subarray(0, pos);
+    if (!sameEntry(before, named) || before.ctimeNs !== named.ctimeNs) throw new Error('portrait file changed');
     const { w, h } = pngSize(bytes);
     if (w > LIMITS.MAX_ASSET_SIDE || h > LIMITS.MAX_ASSET_SIDE || w * h > LIMITS.MAX_ASSET_PIXELS) {
       throw new Error('portrait dimensions exceed package limits');

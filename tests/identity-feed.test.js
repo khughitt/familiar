@@ -97,8 +97,8 @@ test('a replacement after metadata load keeps the old label and faults the portr
   const point = themes => feed({ agentId: root.id, context: { ...context(), paths, themes } });
   const themes = themeSet({ paths, config });
   const load = themes.load;
-  themes.load = async ids => {
-    await load(ids);
+  themes.load = async (ids, options) => {
+    await load(ids, options);
     await rename(dir, dir + '-previous');
     writeTheme(tmp, 'fixture');
     const descriptor = join(dir, 'theme.yaml');
@@ -112,4 +112,33 @@ test('a replacement after metadata load keeps the old label and faults the portr
   const [fresh] = (await point(themeSet({ paths, config }))).agents;
   assert.equal(fresh.identity.label, 'New Pip');
   assert.equal(fresh.portrait.data, TINY_PNG().toString('base64'));
+});
+
+test('metadata and portrait come from one installation even when an update rolls back', async t => {
+  const tmp = await mkdtemp(join(tmpdir(), 'fam-feed-rollback-'));
+  t.after(() => rm(tmp, { recursive: true, force: true }));
+  const paths = { userThemesDir: tmp, themesDir: tmp };
+  const dir = writeTheme(tmp, 'fixture');
+  const next = writeTheme(join(tmp, 'stage'), 'fixture');
+  const descriptor = join(next, 'theme.yaml');
+  await writeFile(descriptor, (await readFile(descriptor, 'utf8')).replace('label: Pip', 'label: New Pip'));
+  await writeFile(join(next, 'sprites/pip/error.png'), TINY_PNG());
+  const original = (await readFile(join(dir, 'sprites/pip/error.png'))).toString('base64');
+  const themes = themeSet({ paths, config: { themeId: 'fixture', families: {} },
+    loadPack: async (path, options) => {
+      await rename(dir, dir + '-previous');
+      await rename(next, dir);
+      try { return await loadThemePack(path, options); }
+      finally {
+        await rename(dir, next);
+        await rename(dir + '-previous', dir);
+      }
+    },
+  });
+  const [row] = (await feed({ agentId: root.id, context: { ...context(), paths, themes } })).agents;
+  if (row.portrait) {
+    assert.deepEqual([row.identity.label, row.portrait.data], ['Pip', original]);
+  } else {
+    assert.equal(row.issue, 'portrait-unavailable');
+  }
 });

@@ -1,7 +1,7 @@
 import { readFile as fsReadFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { parse } from 'yaml';
+import { isMap, parseDocument } from 'yaml';
 import { assertTone } from './theme/ramp.js';
 import { assertId } from 'familiar-theme';
 import { writeJsonAtomic } from './bus/store.js';
@@ -18,7 +18,10 @@ export async function loadConfig({ paths, readFile = fsReadFile }) {
     if (error.code === 'ENOENT') return { themeId: DEFAULT_THEME, families: Object.freeze({}), motionPolicy: 'full' };
     throw error;
   }
-  const data = parse(text) ?? {};
+  const document = parseDocument(text);
+  if (document.errors.length) throw document.errors[0];
+  if (document.contents !== null && !isMap(document.contents)) throw new Error('config.yaml: expected a mapping');
+  const data = document.toJS() ?? {};
   const motionPolicy = data.motion ?? 'full';
   if (!MOTION.has(motionPolicy)) {
     throw new Error(

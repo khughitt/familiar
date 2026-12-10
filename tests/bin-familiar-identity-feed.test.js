@@ -81,7 +81,14 @@ test('a phone question reads one fresh card with original PNG bytes and client t
   assert.equal(b.identity.color.project, b.identity.color.light);
   assert.equal(z.issue, 'identity-unavailable');
   assert.equal(f.feed('--agent', z.agentId).agents[0].portrait, null);
-  assert.deepEqual(point('--tone', 'light').identity, a.identity);
+  const base = readFileSync(join(f.theme, 'sprites/pip/working.png')).toString('base64');
+  assert.equal(point('--tone', 'light').portrait.data, base);
+  const light = encodeRgba({ w: 1, h: 1, buf: Uint8Array.of(12, 34, 56, 255) });
+  writeFileSync(join(f.theme, 'sprites/pip/working.light.png'), light);
+  const fromLightPhone = point('--tone', 'light');
+  assert.deepEqual(fromLightPhone.portrait, { form: 'sprite', mediaType: 'image/png', data: light.toString('base64') });
+  assert.equal(point().portrait.data, base);
+  assert.deepEqual(fromLightPhone.identity, a.identity);
   assert.deepEqual(point().identity.color, colors('dark'));
   assert.deepEqual(inputs.map(file => readFileSync(file)), before);
   registry.agents[id].state = 'needs-approval';
@@ -150,7 +157,7 @@ test('usage, config and whole-store failures have diagnostics and empty stdout, 
   writeFileSync(f.registry, '{}', { mode: 0o600 });
   miss();
   rmSync(f.registry);
-  for (const config of ['motion: invalid', 'theme: 42', 'theme: [']) {
+  for (const config of ['motion: invalid', 'theme: 42', 'theme: [', 'settings', '- theme: fixture', 'null']) {
     writeFileSync(f.config, config);
     miss();
   }

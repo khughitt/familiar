@@ -50,13 +50,19 @@ export async function identityFeed({ snapshot, sessions, context, now, agentId =
     if (Object.hasOwn(record, 'family')) themeIds.add(themeFor(themes, record.family).theme);
   }
   // At most one root supplies a point read. A failed binding faults only its art.
-  let checkTheme;
-  if (agentId !== null && themeIds.size) {
-    checkTheme = await bindPortraitTheme(context.paths, [...themeIds][0]).catch(() => null);
+  const binding = agentId !== null && themeIds.size
+    ? await bindPortraitTheme(context.paths, [...themeIds][0]).catch(() => null) : null;
+  try {
+    await themes.load([...themeIds], binding ? { readFile: binding.readDescriptor } : undefined);
+    return await presentAgents({ selected, needed, roots, catalog, themes, tone: { ...context.tone, mode },
+      now, motionPolicy, point: agentId !== null, binding });
+  } finally {
+    await binding?.close();
   }
-  await themes.load([...themeIds]);
+}
+
+async function presentAgents({ selected, needed, roots, catalog, themes, tone, now, motionPolicy, point, binding }) {
   const { identities } = resolveIdentities({ agents: Object.fromEntries(needed), catalog, themes });
-  const tone = { ...context.tone, mode };
   selected.sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
   const agents = selected.map(row => {
     const worker = row.scope === 'worker';
@@ -67,17 +73,19 @@ export async function identityFeed({ snapshot, sessions, context, now, agentId =
       motion: presentationFor(state).motion, motionPolicy, issue: resolved ? null : 'identity-unavailable',
     };
   });
-  if (agentId !== null && agents.length) {
+  if (point && agents.length) {
     const entry = agents[0];
     let portrait = null;
     if (entry.identity) {
       try {
         const { theme, member } = entry.identity;
         const pack = themes.packFor(theme);
-        if (!checkTheme) throw new Error('portrait theme unavailable');
-        await checkTheme(pack);
-        const candidate = await readPortrait(pack, member, entry.state, mode);
-        await checkTheme(pack);
+        if (!binding) throw new Error('portrait theme unavailable');
+        await binding.check(pack);
+        const candidate = await readPortrait(pack, member, entry.state, tone.mode, {
+          openFile: file => binding.openArt(pack, member, file),
+        });
+        await binding.check(pack);
         portrait = candidate;
       } catch {
         entry.issue = 'portrait-unavailable';

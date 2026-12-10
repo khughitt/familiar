@@ -37,9 +37,9 @@ export function assertPackMatchesDirectory(pack, id) {
 export function themeSet({ paths, config: { themeId, families }, loadPack = loadThemePack }) {
   // id -> { ready, pack } or { ready, fault }, the second key set when `ready` settles.
   const entries = new Map();
-  const loadOne = async (id) => {
+  const loadOne = async (id, options) => {
     try {
-      const pack = await loadPack(themeDirFor(paths, id));
+      const pack = await loadPack(themeDirFor(paths, id), options);
       assertPackMatchesDirectory(pack, id);
       return { pack };
     } catch (error) {
@@ -49,11 +49,11 @@ export function themeSet({ paths, config: { themeId, families }, loadPack = load
   return {
     themeId,
     families,
-    async load(ids) {
+    async load(ids, options = undefined) {
       for (const id of ids) {
         if (entries.has(id)) continue;
         const entry = {};
-        entry.ready = loadOne(id).then((outcome) => Object.assign(entry, outcome));
+        entry.ready = loadOne(id, options).then((outcome) => Object.assign(entry, outcome));
         entries.set(id, entry);
       }
       await Promise.all(ids.map((id) => entries.get(id).ready));
