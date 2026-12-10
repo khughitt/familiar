@@ -121,7 +121,7 @@ Trusted project `<project>/.codex/config.toml` can override the user config. Fam
 stable `custom:familiar-<theme>--<member>` ids, separating theme/member to avoid
 collisions. The compiler stamps the sheet hash; convergence refuses missing,
 incomplete or differently compiled pets, and tracked/unmanaged project configs.
-Old single-theme ids need the explicit [managed-file remedy](install.md#codex-pets).
+An exact single-theme managed file is still Familiar's and is rewritten ([single-theme ids](install.md#codex-pets)).
 
 On relay session-start, an unroled session converges its repository's managed
 selection to the resolved theme/member. A session with FAMILIAR_ROLE leaves that

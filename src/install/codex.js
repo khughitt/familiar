@@ -13,17 +13,23 @@ import { petId } from '../render/codex/pets.js';
 import { writeAtomicSync } from './atomic.js';
 
 const MANAGED_HEADER = '# Managed by Familiar. Run `familiar install pets --sync-projects` to update.';
-// The per-theme text only: `custom:familiar-<theme>--<member>`, each half an id. A
-// managed file naming a single-theme id (`custom:familiar-<member>`) is therefore a
-// conflict like any unmanaged file, refused by path; no v1 shape is recognised (see
-// docs/install.md#codex-pets). Each half is ID_RE itself, anchors stripped, so this text and petId accept the
-// same ids and cannot drift apart.
+// The per-theme text: `custom:familiar-<theme>--<member>`, each half an id. Each half is
+// ID_RE itself, anchors stripped, so this text and petId accept the same ids and cannot
+// drift apart; since an id never holds `--`, the split is unambiguous.
 const ID = ID_RE.source.replace(/^\^(.*)\$$/, '$1');
 if (ID === ID_RE.source) throw new Error('codex: ID_RE must be anchored with ^ and $');
+const HEADER = MANAGED_HEADER.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export const MANAGED_CONFIG = new RegExp(
-  `^${MANAGED_HEADER.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\n` +
-  `\\[tui\\]\\npet = "custom:familiar-${ID}--${ID}"\\n$`,
+  `^${HEADER}\\n\\[tui\\]\\npet = "custom:familiar-${ID}--${ID}"\\n$`,
 );
+// The single-theme text Familiar wrote before pet ids named their theme:
+// `custom:familiar-<member>`. Familiar never writes it now, but every byte of it is
+// Familiar's own, so it is still managed and is rewritten to the per-theme text. Only the
+// exact three lines qualify; a file with anything added or changed is the user's.
+const SINGLE_THEME_CONFIG = new RegExp(
+  `^${HEADER}\\n\\[tui\\]\\npet = "custom:familiar-${ID}"\\n$`,
+);
+export const isManagedConfig = (text) => MANAGED_CONFIG.test(text) || SINGLE_THEME_CONFIG.test(text);
 export const EXCLUDE = '.codex/config.toml';
 
 const codexHome = () => resolve(process.env.CODEX_HOME ?? join(homedir(), '.codex'));
@@ -160,7 +166,7 @@ export async function planCodexProjectForPath({
   }
 
   const current = readIfPresent(target);
-  if (current !== null && !MANAGED_CONFIG.test(current)) {
+  if (current !== null && !isManagedConfig(current)) {
     return { target, member, warnings, conflict: target };
   }
 

@@ -168,18 +168,31 @@ test('worktree convergence writes the supplied member into that worktree only', 
   assert.equal(existsSync(join(main, '.codex', 'config.toml')), false);
 });
 
-// A pre-upgrade managed file names `custom:familiar-<member>`. It is not ours any more:
-// convergence refuses it by path, as it refuses any unmanaged file, and leaves it as it is.
-test('a v1 managed config is refused as unmanaged and left unchanged', async (t) => {
+// A pre-upgrade managed file names `custom:familiar-<member>`. Familiar wrote it, byte for
+// byte, so convergence rewrites it to the session's (theme, member) like any managed file.
+test('a v1 managed config is rewritten to the session\'s pair', async (t) => {
   const root = repo(t);
   const v1 = '# Managed by Familiar. Run `familiar install pets --sync-projects` to update.\n'
-    + '[tui]\npet = "custom:familiar-beta"\n';
+    + '[tui]\npet = "custom:familiar-alpha"\n';
   mkdirSync(join(root, '.codex'), { recursive: true });
   writeFileSync(join(root, '.codex', 'config.toml'), v1);
   const result = await run(root, petsFor(t), 'beta');
+  assert.equal(result.outcome, 'converged');
+  assert.match(readConfig(root), /^# Managed by Familiar\..*\n\[tui\]\npet = "custom:familiar-roles-fixture--beta"\n$/);
+  assert.match(readFileSync(join(root, '.git', 'info', 'exclude'), 'utf8'), /\.codex\/config\.toml/);
+});
+
+// One line more than Familiar ever wrote makes it the user's file: still refused, untouched.
+test('a v1 config the user extended is refused as unmanaged and left unchanged', async (t) => {
+  const root = repo(t);
+  const edited = '# Managed by Familiar. Run `familiar install pets --sync-projects` to update.\n'
+    + '[tui]\npet = "custom:familiar-alpha"\nanimations = false\n';
+  mkdirSync(join(root, '.codex'), { recursive: true });
+  writeFileSync(join(root, '.codex', 'config.toml'), edited);
+  const result = await run(root, petsFor(t), 'beta');
   assert.equal(result.outcome, 'actionable');
   assert.equal(result.reason, `refusing unmanaged project config ${join(root, '.codex', 'config.toml')}`);
-  assert.equal(readConfig(root), v1);
+  assert.equal(readConfig(root), edited);
 });
 
 // Review Focus 5: the gate checks this session's (theme, member), so a pet compiled

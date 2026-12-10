@@ -8,7 +8,8 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadThemePack } from 'familiar-theme';
 import {
-  applyCodexProjectSync, configText, planCodexProjectForPath, planCodexProjectSync, MANAGED_CONFIG,
+  applyCodexProjectSync, configText, isManagedConfig, planCodexProjectForPath, planCodexProjectSync,
+  MANAGED_CONFIG,
 } from '../src/install/codex.js';
 import { addWorktree, git, initRepo, seedRepo } from './fixtures/git-worktree.mjs';
 import { preloadedThemes } from './helpers/themes.js';
@@ -241,13 +242,33 @@ test('the managed config is the v2 text only', () => {
       + '[tui]\npet = "custom:familiar-roles-fixture--alpha"\n');
   assert.equal(MANAGED_CONFIG.test(configText(pair('alpha'))), true);
   assert.equal(MANAGED_CONFIG.test(configText(pair('cats-ginger', 'forest'))), true);
-  assert.equal(MANAGED_CONFIG.test(V1), false, 'the v1 text is not ours to rewrite');
+  assert.equal(MANAGED_CONFIG.test(V1), false, 'Familiar never writes the v1 text');
   for (const id of ['a--b--c', 'a---b', '--b', 'a--', 'A--b']) {
     assert.equal(MANAGED_CONFIG.test(V1.replace('familiar-alpha', `familiar-${id}`)), false, id);
   }
 });
 
-test('a v1 managed file is a conflict like any unmanaged file', async (t) => {
+// Familiar wrote the v1 text itself, byte for byte, so it is Familiar's to rewrite. Anything
+// else -- an extra line, an edited header, a different pet -- is the user's and stays refused.
+test('the exact v1 text is recognised as managed, and nothing near it is', () => {
+  assert.equal(isManagedConfig(configText(pair('alpha'))), true);
+  assert.equal(isManagedConfig(V1), true);
+  assert.equal(isManagedConfig(V1.replace('familiar-alpha', 'familiar-maine-coon')), true);
+  const nearMisses = {
+    'an extra line': `${V1}model = "o3"\n`,
+    'no trailing newline': V1.slice(0, -1),
+    'an edited header': V1.replace('# Managed by Familiar.', '# Managed by me.'),
+    'a pet of another source': V1.replace('custom:familiar-alpha', 'custom:my-alpha'),
+    'a built-in pet': V1.replace('custom:familiar-alpha', 'cat'),
+    'CRLF line ends': V1.replaceAll('\n', '\r\n'),
+  };
+  for (const [label, text] of Object.entries(nearMisses)) assert.equal(isManagedConfig(text), false, label);
+  for (const id of ['a--b--c', 'a---b', '--b', 'a--', 'A--b', 'Alpha', '']) {
+    assert.equal(isManagedConfig(V1.replace('familiar-alpha', `familiar-${id}`)), false, id);
+  }
+});
+
+test('a v1 managed file is planned for rewrite to the per-theme selection', async (t) => {
   const mine = repo(t, 'mine');
   const target = join(mine, '.codex', 'config.toml');
   mkdirSync(join(mine, '.codex'));
@@ -255,9 +276,11 @@ test('a v1 managed file is a conflict like any unmanaged file', async (t) => {
   const planned = await planCodexProjectForPath({ path: mine, pinned: false,
     catalog: { identities: [] }, themes: THEMES,
     lookupProjectColor: async () => ({ prefix: null, color: null, root: null, warnings: [] }) });
-  assert.equal(planned.conflict, target);
-  assert.equal(planned.config, undefined);
-  assert.equal(readFileSync(target, 'utf8'), V1);
+  assert.equal(planned.conflict, undefined);
+  assert.equal(planned.config.before, V1);
+  assert.equal(planned.config.text, configText(pair('alpha')));
+  applyCodexProjectSync({ configs: [planned.config], excludes: [planned.exclude] });
+  assert.equal(readFileSync(target, 'utf8'), configText(pair('alpha')));
 });
 
 // The repository's face: its family chooses the theme, and no role is ever applied.
