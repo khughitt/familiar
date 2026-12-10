@@ -243,6 +243,7 @@ test('the managed config is the v2 text only', () => {
   assert.equal(MANAGED_CONFIG.test(configText(pair('alpha'))), true);
   assert.equal(MANAGED_CONFIG.test(configText(pair('cats-ginger', 'forest'))), true);
   assert.equal(MANAGED_CONFIG.test(V1), false, 'Familiar never writes the v1 text');
+  assert.equal(MANAGED_CONFIG.test(`model = "o3"\n${configText(pair('alpha'))}`), false, 'a line before the header');
   for (const id of ['a--b--c', 'a---b', '--b', 'a--', 'A--b']) {
     assert.equal(MANAGED_CONFIG.test(V1.replace('familiar-alpha', `familiar-${id}`)), false, id);
   }
@@ -256,6 +257,7 @@ test('the exact v1 text is recognised as managed, and nothing near it is', () =>
   assert.equal(isManagedConfig(V1.replace('familiar-alpha', 'familiar-maine-coon')), true);
   const nearMisses = {
     'an extra line': `${V1}model = "o3"\n`,
+    'a line before the header': `model = "o3"\n${V1}`,
     'no trailing newline': V1.slice(0, -1),
     'an edited header': V1.replace('# Managed by Familiar.', '# Managed by me.'),
     'a pet of another source': V1.replace('custom:familiar-alpha', 'custom:my-alpha'),
