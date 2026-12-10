@@ -2,6 +2,9 @@
 // ROOT_LEAVES from it, parseLeaf reads each command's options here, and completion
 // walks it.
 export const COMMANDS = [
+  { path: ['identity-feed'], summary: "List agent identities or show one agent's portrait",
+    protocol: 'identity feed: stdout is one schema-1 JSON document in any mode',
+    options: [{ names: ['--agent'], value: 'string' }, { names: ['--tone'], value: 'enum', values: ['dark', 'light'] }] },
   { path: ['whoami'], summary: "Show this project's familiar identity", args: [{ name: 'path', value: 'path', required: false }] },
   { path: ['projects'], summary: "Show every project's familiar: family, theme and member", args: [{ name: 'dir', value: 'path', required: false, variadic: true }],
     options: [{ names: ['--rows'], value: 'int' }, { names: ['--state'], value: 'string' }] },
@@ -84,7 +87,8 @@ export function candidates(words, index) {
   if (children.length) return matching([...children.map((c) => [c.path.at(-1), c.summary]), ...(depth === 0 ? [['help', "Print a command's help"]] : [])]);
   const names = new Set((cmd?.options ?? []).flatMap((o) => o.names));
   const valued = new Set((cmd?.options ?? []).filter((o) => o.value !== 'none').flatMap((o) => o.names));
-  if (before.length && valued.has(before.at(-1))) return [];
+  const option = cmd?.options?.find(o => o.names.includes(before.at(-1)));
+  if (option && option.value !== 'none') return matching((option.values ?? []).map(v => [v, '']));
   let filled = 0;
   for (let i = 0; i < before.length; i++) {
     if (names.has(before[i])) { if (valued.has(before[i])) i++; continue; }

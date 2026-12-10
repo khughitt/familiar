@@ -19,6 +19,7 @@ import { codexSelection } from '../src/install/codex-selection.js';
 import { setupDocument } from '../src/install/setup.js';
 import { readReceipt, receiptPath } from '../src/theme/receipt.js';
 import { slotSpec } from '../src/protocol/slot-hues.js';
+import { identityFeed } from '../src/bus/identity-feed.js';
 import { identityColors } from '../src/theme/ramp.js';
 import { BOLD, RESET, escapeControlChars, printedWidth, sanitize } from '../src/render/term/sgr.js';
 import { reapRegistry, readSnapshot } from 'relay';
@@ -54,7 +55,7 @@ import { boxFor } from '../src/render/term/box.js';
 import { composeStrip, composeGrid, scaleTo, padTo } from '../src/render/term/contact.js';
 import {
   loadThemePack, loadThemePackSync, memberOrThrow, defaultMember, DEFAULT_ROLE, ROW_MIN, ROW_MAX,
-  assetsFor, STATES, loadAnimationMember, validateThemePack, decodeRgba, encodeRgba,
+  assertId, assetsFor, STATES, loadAnimationMember, validateThemePack, decodeRgba, encodeRgba,
 } from 'familiar-theme';
 import { cliColor, cliSwatch, parseLeaf, leafOptionsFor, readStdin, usageError } from './familiar.js';
 import { commandAt } from '../src/commands.js';
@@ -359,6 +360,18 @@ export async function main({ command, args: rest, color, mode }) {
     const binPath = realpathSync(fileURLToPath(new URL('familiar', import.meta.url)));
     const agent = command.slice('setup '.length);
     process.stdout.write(`${JSON.stringify(setupDocument(agent, binPath), null, 2)}\n`);
+  } else if (command === 'identity-feed') {
+    const { values } = parseLeaf(rest, leafOptions);
+    if (values.tone !== undefined && !['dark', 'light'].includes(values.tone)) {
+      throw usageError(`--tone must be dark or light, got ${JSON.stringify(values.tone)}`, command);
+    }
+    const paths = resolvePaths();
+    const [ctx, snapshot, { sessions }] = await Promise.all([
+      context({ paths }), readSnapshot(), readSessions(paths.sessionsPath),
+    ]);
+    assertId(ctx.themes.themeId, 'config.yaml: theme', 'cats');
+    const feed = await identityFeed({ snapshot, sessions, context: ctx, now: Date.now(), agentId: values.agent, mode: values.tone });
+    process.stdout.write(`${JSON.stringify(feed)}\n`);
   } else if (command === 'whoami') {
     const { positionals } = parseLeaf(rest, leafOptions);
     const cwd = positionals[0] ?? process.cwd();

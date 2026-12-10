@@ -105,6 +105,7 @@ Usage:
   familiar <command> [options]
 
 Explore
+  identity-feed                  List agent identities or show one agent's portrait
   whoami [PATH]                Show this project's familiar identity
   projects [DIR...]            Show every project's familiar: family, theme and member
   theme list                   List installed themes
@@ -139,6 +140,21 @@ Examples:
   familiar scheme set dark
 
 Run \`familiar <command> --help\` for details.
+`,
+  'identity-feed': `Read the current identity, displayed state and motion cue for registered agents.
+
+Usage:
+  familiar identity-feed [--agent ID] [--tone dark|light]
+
+Options:
+  --agent ID         Exact Relay agent ID. Include its current portrait when available.
+  --tone dark|light  Choose the colours and fallback sprite. Defaults to the host mode.
+
+Examples:
+  familiar identity-feed --tone light
+  familiar identity-feed --agent codex:example --tone light
+
+Output is one schema-1 JSON document in either output mode.
 `,
   whoami: `Show a project's familiar identity.
 

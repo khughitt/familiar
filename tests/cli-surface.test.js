@@ -34,7 +34,7 @@ function tableRows() {
 }
 
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'familiar-cli-'));
-const base = { ...process.env, HOME: home, XDG_CONFIG_HOME: path.join(home, 'config'), XDG_STATE_HOME: path.join(home, 'state') };
+const base = { PATH: process.env.PATH, HOME: home, XDG_CONFIG_HOME: path.join(home, 'config'), XDG_STATE_HOME: path.join(home, 'state') };
 const run = (args, env = {}) => spawnSync(process.execPath, [BIN, ...args], { encoding: 'utf8', env: { ...base, ...env } });
 
 // An installed, active theme (src/bus/paths.js resolves familiar's config dir from
@@ -82,12 +82,15 @@ test('usage errors exit 2 with stderr only', () => {
 });
 
 test('enum baselines cover every enum row', () => {
-  const baselines = [[['scheme', 'set'], 'scheme', ['scheme', 'set', 'dark']]];
+  const baselines = [
+    [['scheme', 'set'], 'scheme', ['scheme', 'set', 'dark']],
+    [['identity-feed'], '--tone', ['identity-feed', '--tone', 'light']],
+  ];
   const table = [...tableRows()].map((r) => JSON.parse(r)).filter((r) => (r[0] === 'arg' && r[4] === 'enum') || (r[0] === 'option' && r[3] === 'enum')).map((r) => `${r[1].join(' ')} ${r[0] === 'arg' ? r[3] : r[2][0]}`).sort();
   assert.deepEqual(baselines.map(([p, b]) => `${p.join(' ')} ${b}`).sort(), table, 'every enum row needs a baseline');
   for (const [path, binding, argv] of baselines) {
     assert.equal(run(argv).status, 0, argv.join(' '));
-    const bad = [...argv]; bad[path.length] = '__not_in_set__';
+    const bad = [...argv]; bad[argv.length - 1] = '__not_in_set__';
     const r = run(bad);
     assert.equal(r.status, 2); assert.ok(r.stderr.includes(binding) && r.stderr.includes('__not_in_set__'), r.stderr);
   }
@@ -113,6 +116,7 @@ test('color', () => {
 
 test('completion callback and scripts', () => {
   const candidates = (words, index) => run(['--', ...words], { FAMILIAR_COMPLETE: 'zsh', FAMILIAR_COMPLETE_INDEX: String(index) }).stdout.split('\n').filter(Boolean).map((l) => l.split('\t')[0]);
+  assert.deepEqual(candidates(['familiar', 'identity-feed', '--tone', ''], 3), ['dark', 'light']);
   const root = candidates(['familiar', ''], 1);
   for (const cmd of COMMANDS) if (cmd.path.length === 1) assert.ok(root.includes(cmd.path[0]), cmd.path[0]);
   assert.ok(candidates(['familiar', 'theme', ''], 2).includes('preview'));

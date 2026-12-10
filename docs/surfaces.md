@@ -21,6 +21,7 @@ that registry and publishes presentation intent; renderers own the space they dr
 | Niri moments | Quickshell reserves eligible episodes from attention.json on the focused output. |
 | Noctalia pills | Plugin reads attention.json and niri-workspaces.json, with trusted health. |
 | Niri window signals | familiar-niri watch maps intent to each terminal's niri-material signal slot. |
+| Remote question cards | A host adapter reads current agent metadata and optional PNG bytes through the [identity feed](identity-feed.md). |
 
 Themes supply six full-colour state images and a member row count. Cast roles and
 an optional world resolve through [family, role and world](configuration.md#family-role-and-world).
