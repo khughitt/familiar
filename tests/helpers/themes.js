@@ -1,7 +1,7 @@
 // Theme fixtures for the multi-theme context: an installed pack written under a theme
 // id with a member id of the test's choosing, and a preloaded `themes` for tests that
 // hold their packs already.
-import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -20,6 +20,15 @@ export function writeTheme(themesDir, id, { member = 'pip', packId = id } = {}) 
     .replace('asset-root: sprites/pip', `asset-root: sprites/${member}`);
   writeFileSync(join(dir, 'theme.yaml'), descriptor);
   return dir;
+}
+
+// A close-up profile set for an installed member: `<asset-root>/profile/<state>.png`, one
+// per state (the fixture's own sprites stand in for the art). Returns the profile directory.
+export function writeProfile(themeDir, member) {
+  const profile = join(themeDir, 'sprites', member, 'profile');
+  mkdirSync(profile, { recursive: true });
+  for (const file of readdirSync(join(FIXTURE, 'sprites', 'pip'))) cpSync(join(FIXTURE, 'sprites', 'pip', file), join(profile, file));
+  return profile;
 }
 
 // The context's `themes` over packs a test has already loaded, keyed by theme id: the

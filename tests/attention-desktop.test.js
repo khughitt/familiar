@@ -7,12 +7,12 @@ import { loadThemePack } from 'familiar-theme';
 import { reduceAttention } from '../src/attention/model.js';
 import { attentionByWorkspace, projectDesktop, resolvePresentations } from '../integrations/niri/attention.js';
 import { createRegistry, handle, nativeEvent, traceAttention } from './helpers/attention.js';
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loadContext } from '../src/observe/context.js';
 import { paths as familiarPaths } from '../src/bus/paths.js';
-import { preloadedThemes, writeTheme } from './helpers/themes.js';
+import { preloadedThemes, writeProfile, writeTheme } from './helpers/themes.js';
 
 const pack = await loadThemePack(new URL('./fixtures/theme-pack', import.meta.url).pathname);
 
@@ -295,4 +295,86 @@ test('presentation loads the themes its open episodes name in one call', async (
   const { diagnostics } = await resolvePresentations({ state: t.state, intent, loadContext: async () => ({ ...ctx, themes }) });
   assert.deepEqual(diagnostics, []);
   assert.deepEqual(themes.loads, [['fixture']]);
+});
+
+// --- close-up profiles ----------------------------------------------------------------
+
+// An installed copy of the fixture pack, its member carrying (or not) a profile set.
+async function profiled(t, { profile = true } = {}) {
+  const dir = mkdtempSync(join(tmpdir(), 'familiar-attention-profile-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const themeDir = writeTheme(dir, 'fixture');
+  const profileDir = profile ? writeProfile(themeDir, 'pip') : join(themeDir, 'sprites', 'pip', 'profile');
+  const loaded = await loadThemePack(themeDir);
+  return { dir, profileDir, context: async () => ({ ...ctx, themes: preloadedThemes({ fixture: loaded }) }) };
+}
+
+test('an identified episode presents the close-up for its own pose', async (t) => {
+  const { profileDir, context } = await profiled(t);
+  const { t: trace, send } = scene();
+  send('claude-code', 'UserPromptSubmit', { session: 's1' }, 101);
+  send('claude-code', 'Notification:idle_prompt', { session: 's1' }, 101);
+  send('codex', 'UserPromptSubmit', { session: 's2' }, 201);
+  send('codex', 'Stop', { session: 's2' }, 201);
+  const input = trace.episodesOf('claude-code:s1')[0];
+  const done = trace.episodesOf('codex:s2')[0];
+  assert.equal(input.kind, 'needs-input');
+  assert.equal(done.kind, 'completion');
+  const { presentations, diagnostics } = await resolvePresentations({
+    state: trace.state, intent: { ...intentFor('s1'), ...intentFor('s2') }, loadContext: context,
+  });
+  assert.deepEqual(diagnostics, []);
+  assert.equal(presentations[input.id].closeUp, join(profileDir, 'needs-input.png'));
+  assert.equal(presentations[done.id].closeUp, join(profileDir, 'done.png'));
+});
+
+test('a member without a profile set has no close-up and no diagnostic', async (t) => {
+  const { context } = await profiled(t, { profile: false });
+  const { t: trace, send } = scene();
+  send('codex', 'PermissionRequest', { session: 's1' }, 101);
+  const id = trace.episodesOf('codex:s1')[0].id;
+  const { presentations, diagnostics } = await resolvePresentations({ state: trace.state, intent: intentFor('s1'), loadContext: context });
+  assert.deepEqual(diagnostics, []);
+  assert.match(presentations[id].sprite, /needs-approval\.png$/);
+  assert.equal(presentations[id].closeUp, null);
+});
+
+test('missing identity has no close-up', async (t) => {
+  const { context } = await profiled(t);
+  const { t: trace, send } = scene();
+  send('codex', 'PermissionRequest', { session: 's1' }, 101);
+  const id = trace.episodesOf('codex:s1')[0].id;
+  const { presentations } = await resolvePresentations({ state: trace.state, intent: {}, loadContext: context });
+  assert.equal(presentations[id].closeUp, null);
+});
+
+test('a close-up that escapes its member directory or is missing is diagnosed, never replaced', async (t) => {
+  const { dir, profileDir, context } = await profiled(t);
+  const { t: trace, send } = scene();
+  send('codex', 'PermissionRequest', { session: 's1' }, 101);
+  const id = trace.episodesOf('codex:s1')[0].id;
+  const resolve = () => resolvePresentations({ state: trace.state, intent: intentFor('s1'), loadContext: context });
+  const outside = join(dir, 'outside.png');
+  writeFileSync(outside, 'x');
+
+  // The pose's file is a symlink to a file outside the pack.
+  rmSync(join(profileDir, 'needs-approval.png'));
+  symlinkSync(outside, join(profileDir, 'needs-approval.png'));
+  let { presentations, diagnostics } = await resolve();
+  assert.equal(presentations[id].closeUp, null);
+  assert.match(presentations[id].sprite, /needs-approval\.png$/);
+  assert.deepEqual(diagnostics.map((line) => line.startsWith(`attention: close-up unavailable for episode ${id}: `)), [true]);
+
+  // The pose's file is missing from a set that exists.
+  rmSync(join(profileDir, 'needs-approval.png'));
+  ({ presentations, diagnostics } = await resolve());
+  assert.equal(presentations[id].closeUp, null);
+  assert.match(diagnostics[0], /close-up unavailable/);
+
+  // The profile directory itself is a symlink to a complete set elsewhere.
+  rmSync(profileDir, { recursive: true });
+  symlinkSync(writeProfile(join(dir, 'elsewhere'), 'pip'), profileDir);
+  ({ presentations, diagnostics } = await resolve());
+  assert.equal(presentations[id].closeUp, null);
+  assert.match(diagnostics[0], /close-up unavailable/);
 });

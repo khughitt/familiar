@@ -50,7 +50,9 @@ const attribution = (desktop) => JSON.stringify({
 const unclassified = (state) => Object.values(state.episodes).some((episode) => !episode.closed
   && episode.delivery.popup.status === 'pending' && episode.delivery.toast.status === 'pending');
 
-// Generic text only: kinds, counts, project labels and the workspace label.
+// Generic text only: kinds, counts, project labels and the workspace label. A toast
+// about exactly one episode also carries that agent's close-up for the episode's state,
+// when its member has a profile set; a grouped toast names no one agent, so it has none.
 function toastFor(state, ids) {
   const episodes = ids.map((id) => state.episodes[id]);
   const kinds = new Set(episodes.map((episode) => episode.kind));
@@ -61,7 +63,9 @@ function toastFor(state, ids) {
   const origin = episodes[0].rootKey === null ? undefined : state.desktop.origins[episodes[0].rootKey];
   const workspace = origin && state.desktop.workspaces.find((row) => row.id === origin.workspaceId);
   const where = workspace ? `workspace ${workspace.name ?? workspace.idx}` : 'workspace unknown';
-  return { app_name: 'familiar', summary, body: `${projects.join(', ')} · ${where}`, urgency: onlyCompletions ? 'low' : 'normal' };
+  const payload = { app_name: 'familiar', summary, body: `${projects.join(', ')} · ${where}`, urgency: onlyCompletions ? 'low' : 'normal' };
+  const closeUp = episodes.length === 1 ? state.desktop.enrichment[episodes[0].id]?.closeUp : null;
+  return typeof closeUp === 'string' ? { ...payload, icon: closeUp } : payload;
 }
 
 // One attention pass: windows, DND and identity are read outside the lock; the desktop
