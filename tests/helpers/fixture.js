@@ -37,6 +37,18 @@ export function writePack({ descriptor = DESCRIPTOR } = {}) {
   return dir;
 }
 
+export function writeProfileSet(packDir, {
+  assetRoot = 'sprites/solo',
+  png = (_state, i) => encodeRgba({ w: 1, h: 1, buf: new Uint8Array([i + 1, 20, 30, 255]) }),
+} = {}) {
+  const profileDir = join(packDir, assetRoot, 'profile');
+  mkdirSync(profileDir, { recursive: true });
+  for (const [i, state] of STATES.entries()) {
+    writeFileSync(join(profileDir, `${state}.png`), png(state, i));
+  }
+  return profileDir;
+}
+
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
 export function clipsManifest(rootBytes) {

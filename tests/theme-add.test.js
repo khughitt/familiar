@@ -6,13 +6,14 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { encodeRgba, STATES } from 'familiar-theme';
 import { paths } from '../src/bus/paths.js';
 import {
   addTheme, removeTheme, lockPathFor, STAGING_DIR_NAME, BACKUP_DIR_NAME,
 } from '../src/theme/add.js';
 import { listThemes } from '../src/theme/catalog.js';
 import { readReceipt, receiptPath, writeReceipt } from '../src/theme/receipt.js';
-import { DESCRIPTOR, writePack } from './helpers/fixture.js';
+import { DESCRIPTOR, writePack, writeProfileSet } from './helpers/fixture.js';
 
 const scratch = () => {
   const cfg = mkdtempSync(join(tmpdir(), 'add-'));
@@ -657,4 +658,73 @@ test('a surviving earlier backup keeps the .replace-backup root through a later 
   writeFileSync(join(earlier, 'receipt.json'), '{}');
   await addTheme({ paths: p, source: writePack(), replace: true, now: fixedNow });
   assert.deepEqual(readdirSync(backupRoot(p)), ['gate-fixture-earlier']);
+});
+
+// ---- member profile/ subdirectory
+
+const assertProfileMatches = (installedDir, sourceDir) => {
+  for (const state of STATES) {
+    assert.deepEqual(
+      readFileSync(join(installedDir, 'sprites', 'solo', 'profile', `${state}.png`)),
+      readFileSync(join(sourceDir, 'sprites', 'solo', 'profile', `${state}.png`)),
+      `profile/${state}.png`,
+    );
+  }
+};
+
+test('a local pack carrying a member profile/ set installs all six profile PNGs byte-for-byte', async (t) => {
+  const p = scratch();
+  const src = writePack();
+  writeProfileSet(src);
+  t.after(() => rmSync(src, { recursive: true, force: true }));
+  const { dir } = await addTheme({ paths: p, source: src });
+  assertProfileMatches(dir, src);
+  assert.equal(readReceipt(p, 'gate-fixture').verdict, 'validated');
+  assert.deepEqual(stagingEntries(p), []);
+});
+
+test('replace installs, updates, and preserves a member profile/ set across success and rollback', async (t) => {
+  const p = scratch();
+  const plain = writePack();
+  const v1 = writePack();
+  writeProfileSet(v1, {
+    png: (_state, i) => encodeRgba({ w: 1, h: 1, buf: new Uint8Array([10 + i, 0, 0, 255]) }),
+  });
+  const v2 = writePack();
+  writeProfileSet(v2, {
+    png: (_state, i) => encodeRgba({ w: 1, h: 1, buf: new Uint8Array([0, 20 + i, 0, 255]) }),
+  });
+  const broken = writePack();
+  writeProfileSet(broken);
+  writeFileSync(join(broken, 'sprites', 'solo', 'profile', 'idle.png'), 'not a png');
+  t.after(() => {
+    for (const dir of [plain, v1, v2, broken]) rmSync(dir, { recursive: true, force: true });
+  });
+
+  // Plain install has no profile/, then replacing with v1 brings profile/ in.
+  const { dir } = await addTheme({ paths: p, source: plain });
+  assert.equal(existsSync(join(dir, 'sprites', 'solo', 'profile')), false);
+  await addTheme({ paths: p, source: v1, replace: true });
+  assertProfileMatches(dir, v1);
+
+  // Replacing v1 with v2 updates profile/ in place with no backup left behind.
+  await addTheme({ paths: p, source: v2, replace: true });
+  assertProfileMatches(dir, v2);
+  assert.deepEqual(backupEntries(p), []);
+
+  // A corrupt profile PNG in the replacement is rejected before touching v2.
+  await assert.rejects(addTheme({ paths: p, source: broken, replace: true }), /profile\/idle\.png/);
+  assertProfileMatches(dir, v2);
+
+  // A failed receipt write rolls back and restores v2's profile/ set intact.
+  await assert.rejects(
+    addTheme({
+      paths: p, source: plain, replace: true,
+      writeReceiptFn: async () => { throw new Error('disk full'); },
+    }),
+    /disk full/,
+  );
+  assertProfileMatches(dir, v2);
+  assert.deepEqual(backupEntries(p), []);
+  assert.deepEqual(stagingEntries(p), []);
 });
