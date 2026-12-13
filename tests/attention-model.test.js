@@ -287,6 +287,20 @@ test('an agy in-flight Stop closes the finished turn it follows', () => {
   assert.equal(t.episodesOf('agy:g', { open: true }).length, 0);
 });
 
+test('a delayed agy in-flight envelope cannot hold the chain-ending Stop that followed it', () => {
+  const { t, r, send } = scenario();
+  send('agy', 'PreToolUse', { session: 'g' });
+  // The in-flight Stop (n+1) and the chain-ending Stop (n+2) both published before this
+  // observer ran: the row it reads is the later write, which must end the turn.
+  const held = nativeEvent('agy', 'Stop', { session: 'g', fullyIdle: false });
+  const ended = nativeEvent('agy', 'Stop', { session: 'g', fullyIdle: true });
+  r.apply(held);
+  r.apply(ended);
+  t.observe(r.rows(), held, t.revision + 1, { snapshotAhead: 1 });
+  t.observe(r.rows(), ended, t.revision);
+  assert.equal(only(t.episodesOf('agy:g')).kind, 'completion');
+});
+
 test('an agy in-flight hold outlasts unrelated observations and ends at its row\'s next write', () => {
   const { t, r, send } = scenario();
   send('agy', 'PreToolUse', { session: 'g' });

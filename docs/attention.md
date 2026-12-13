@@ -44,6 +44,8 @@ generation. Kinds are `needs-input`, `needs-approval`, `error` and `completion`.
   false (work it launched still runs) leaves the session working and opens nothing, and
   relay's `done` row for that Stop reads as working until the row is written again. The
   Stop that ends the chain (`fullyIdle` true, or not reported) opens the one completion.
+  When the registry has moved past that Stop by the time familiar reads it, the row may
+  already be a later Stop, so no hold is set and the row is read as it stands.
 - Completed-turn history outlives the marker: passive idle (OpenCode's
   `done → idle → idle`) and a late Claude idle prompt keep the same episode, its
   dispositions and its delivery decisions, so neither can announce the turn twice.

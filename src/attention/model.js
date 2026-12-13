@@ -39,7 +39,7 @@ const TURN_START_UNREPORTED = new Set(['agy']);
 // reporting back, a timer), and its fullyIdle is false while work it launched still runs.
 // Such a Stop leaves the source working; relay's row reads done all the same, so the source
 // keeps that row's updatedAt as awaitingWake and reads the row as working until it is
-// written again.
+// written again. An envelope read with a later snapshot sets no hold (the row may be newer).
 const awaitingWake = (source, row) => source.awaitingWake === row.updatedAt && row.state === 'done';
 
 // --- validation --------------------------------------------------------------------
@@ -352,7 +352,9 @@ function observe(state, input) {
         const background = event.background === undefined ? row.background : event.background ?? undefined;
         delete source.awaitingWake;
         if (event.kind === 'turn-end' && event.fullyIdle === false) {
-          if (row.state === 'done') source.awaitingWake = row.updatedAt;
+          // Only a row this Stop wrote can be held: a snapshot already past it may hold the
+          // Stop that ended the chain, whose own envelope the frontier will then refuse.
+          if (revision === snapshot.revision && row.state === 'done') source.awaitingWake = row.updatedAt;
           transition(ctx, key, 'working', current);
         } else {
           // A Stop's first fire (stop_hook_active false) ends a turn of its own; a re-fire
