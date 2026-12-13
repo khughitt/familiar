@@ -199,13 +199,19 @@ popup:
 `kinds` names the attention episodes that play: `needs-input`, `needs-approval`,
 `error` and `completion` (a finished turn). An empty list plays nothing. `popup` must
 be a map with only those two keys; a non-boolean `enabled`, a `kinds` that is not a
-list, and an unknown or repeated kind are configuration errors.
+list, a key left without a value (such as `kinds:` with every item commented out),
+and an unknown or repeated kind are configuration errors.
 
 The coordinator reads this block each time it classifies new episodes, so an edit
 applies to the next episodes; an episode already classified keeps its decision. An
 episode whose kind is not enabled has its popup suppressed. Toasts and workspace
-markers do not depend on `popup:`. A config.yaml that does not load is logged by
-`familiar-niri` once per distinct error and plays no popup until it loads.
+markers do not depend on `popup:`.
+
+A popup error is a config.yaml error like any other: every reader of config.yaml
+refuses until it is fixed, including the `familiar` commands, the hooks that draw the
+terminal pets, and the coordinator's toast art. The coordinator still classifies new
+episodes: it logs the error once per distinct message, plays no popup, and sends
+toasts without art until config.yaml loads again.
 `motion:` still sets how an enabled popup moves: `reduced` fades instead of falling or
 sliding, and `off` draws nothing.
 

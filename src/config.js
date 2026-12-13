@@ -52,11 +52,12 @@ function parsePopup(raw) {
   for (const key of Object.keys(raw)) {
     if (!POPUP_KEYS.has(key)) throw new Error(`config.yaml: popup has unknown key ${JSON.stringify(key)} (expected enabled, kinds)`);
   }
-  const enabled = raw.enabled ?? false;
+  // A key that is present must hold a value: an emptied `kinds:` is not the default.
+  const enabled = Object.hasOwn(raw, 'enabled') ? raw.enabled : false;
   if (typeof enabled !== 'boolean') {
     throw new Error(`config.yaml: popup.enabled must be true or false (found ${JSON.stringify(enabled)})`);
   }
-  const kinds = raw.kinds ?? POPUP_KINDS;
+  const kinds = Object.hasOwn(raw, 'kinds') ? raw.kinds : POPUP_KINDS;
   if (!Array.isArray(kinds)) {
     throw new Error(`config.yaml: popup.kinds must be a list of ${EPISODE_KINDS.join(', ')}`);
   }

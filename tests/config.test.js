@@ -90,6 +90,9 @@ test('a malformed popup block is a config error naming the field', async () => {
     ['popup:\n  kinds: [error, falling]\n', /config\.yaml: popup\.kinds.*"falling".*needs-input, needs-approval, error, completion/],
     ['popup:\n  kinds: [error, error]\n', /config\.yaml: popup\.kinds names "error" twice/],
     ['popup:\n  enable: true\n', /config\.yaml: popup has unknown key "enable"/],
+    // An emptied key (every list item commented out) is not the default.
+    ['popup:\n  enabled: true\n  kinds:\n  #  - error\n', /config\.yaml: popup\.kinds must be a list/],
+    ['popup:\n  enabled:\n', /config\.yaml: popup\.enabled must be true or false \(found null\)/],
   ];
   for (const [text, message] of cases) {
     await assert.rejects(loadConfig({ paths, readFile: async () => text }), message, text);
