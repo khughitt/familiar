@@ -67,6 +67,11 @@ test('popup enabled with its kinds round-trips from config', async () => {
   assert.deepEqual((await loadConfig({ paths, readFile })).popup, { enabled: true, kinds: ['completion', 'needs-input'] });
 });
 
+test('a popup block that names kinds but not enabled stays off', async () => {
+  const readFile = async () => 'popup:\n  kinds: [error]\n';
+  assert.deepEqual((await loadConfig({ paths, readFile })).popup, { enabled: false, kinds: ['error'] });
+});
+
 test('popup enabled without kinds plays the default kinds', async () => {
   const readFile = async () => 'popup:\n  enabled: true\n';
   assert.deepEqual((await loadConfig({ paths, readFile })).popup, { enabled: true, kinds: ['error', 'needs-approval'] });
