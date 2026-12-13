@@ -70,6 +70,17 @@ test('schema 2 preserves agy Stop turn boundaries and the registry position', ()
   }
 });
 
+test('schema 2 carries agy Stop fullyIdle only when relay reports it', () => {
+  for (const fullyIdle of [true, false]) {
+    const input = stopEnvelope('agy', { executionNum: { status: 'valid', value: 0 }, fullyIdle: { status: 'valid', value: fullyIdle } });
+    assert.equal(parseEnvelope(JSON.stringify(input)).event.fullyIdle, fullyIdle);
+  }
+  for (const fact of [undefined, { status: 'missing' }, { status: 'invalid' }]) {
+    const facts = { executionNum: { status: 'valid', value: 0 }, ...(fact === undefined ? {} : { fullyIdle: fact }) };
+    assert.equal(Object.hasOwn(parseEnvelope(JSON.stringify(stopEnvelope('agy', facts))).event, 'fullyIdle'), false);
+  }
+});
+
 test('schema 2 preserves Claude Stop background counts when relay supplies them', () => {
   const input = stopEnvelope('claude-code', { stopHookActive: { status: 'valid', value: false } }, {
     backgroundTasks: { status: 'valid', value: [

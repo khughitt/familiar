@@ -35,6 +35,12 @@ const MAX_IDS = 512;
 // activity event for agy (its adapter spec's non-goals), so a turn answered without a tool
 // goes done → done in the registry. Their turn-end is what marks the new turn.
 const TURN_START_UNREPORTED = new Set(['agy']);
+// agy also fires Stop after every wake (a background command finishing, a child conversation
+// reporting back, a timer), and its fullyIdle is false while work it launched still runs.
+// Such a Stop leaves the source working; relay's row reads done all the same, so the source
+// keeps that row's updatedAt as awaitingWake and reads the row as working until it is
+// written again.
+const awaitingWake = (source, row) => source.awaitingWake === row.updatedAt && row.state === 'done';
 
 // --- validation --------------------------------------------------------------------
 
@@ -71,13 +77,14 @@ function validDelivery(value, where) {
 
 function validSource(value, key) {
   const where = `source ${key}`;
-  exactKeys(value, ['agentId', 'harness', 'scope', 'rootKey', 'generation', 'process', 'state', 'observedAt', 'frontier'], [], where);
+  exactKeys(value, ['agentId', 'harness', 'scope', 'rootKey', 'generation', 'process', 'state', 'observedAt', 'frontier'], ['awaitingWake'], where);
   check(text(value.agentId) && HARNESSES.includes(value.harness), `${where} identity is invalid`);
   check(['root', 'worker'].includes(value.scope), `${where}.scope is invalid`);
   check(value.scope === 'root' ? value.rootKey === key : nullable(text)(value.rootKey), `${where}.rootKey is invalid`);
   check(text(value.generation) && (value.process === null || validHandle(value.process)), `${where} incarnation is invalid`);
   check(value.state === null || STATES.includes(value.state), `${where}.state is invalid`);
   check(integer(value.observedAt) && integer(value.frontier), `${where} observation is invalid`);
+  check(!Object.hasOwn(value, 'awaitingWake') || integer(value.awaitingWake), `${where}.awaitingWake is invalid`);
 }
 
 function validEpisode(value, key) {
@@ -341,11 +348,18 @@ function observe(state, input) {
       const adapter = adapterFor(event.harness);
       const level = adapter.stateForEvent(event.nativeEvent);
       if (level !== null) {
-        const background = event.background === undefined ? current.get(key).row.background : event.background ?? undefined;
-        // A Stop's first fire (stop_hook_active false) ends a turn of its own; a re-fire
-        // after a Stop hook's block continues the same one.
-        const newTurn = TURN_START_UNREPORTED.has(event.harness) && event.kind === 'turn-end' && event.stopHookActive === false;
-        transition(ctx, key, adapter.reduceState(level, source.state, { background }), current, { newTurn });
+        const { row } = current.get(key);
+        const background = event.background === undefined ? row.background : event.background ?? undefined;
+        delete source.awaitingWake;
+        if (event.kind === 'turn-end' && event.fullyIdle === false) {
+          if (row.state === 'done') source.awaitingWake = row.updatedAt;
+          transition(ctx, key, 'working', current);
+        } else {
+          // A Stop's first fire (stop_hook_active false) ends a turn of its own; a re-fire
+          // after a Stop hook's block continues the same one.
+          const newTurn = TURN_START_UNREPORTED.has(event.harness) && event.kind === 'turn-end' && event.stopHookActive === false;
+          transition(ctx, key, adapter.reduceState(level, source.state, { background }), current, { newTurn });
+        }
       }
       source.frontier = revision;
     }
@@ -356,7 +370,10 @@ function observe(state, input) {
     if (initial && created.includes(key)) {
       source.state = row.state;
       if (REQUESTS.has(row.state)) openEpisode(ctx, key, row.state, { restored: true });
+    } else if (awaitingWake(source, row)) {
+      transition(ctx, key, 'working', current);
     } else {
+      delete source.awaitingWake;
       transition(ctx, key, row.state, current);
     }
     source.observedAt = row.updatedAt;

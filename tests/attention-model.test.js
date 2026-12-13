@@ -260,6 +260,48 @@ test('an agy first turn, with or without a tool, is exactly one completion', () 
   assert.equal(only(t.episodesOf('agy:tool')).kind, 'completion');
 });
 
+// agy fires Stop after every wake (a background command finishing, a child conversation
+// reporting back, a self-set timer), each with executionNum 0; fullyIdle false says work
+// it launched is still running, so the turn has not finished.
+test('agy Stops with work still in flight open no completion until the wake chain ends', () => {
+  const { t, send } = scenario();
+  send('agy', 'SessionStart', { session: 'g' });
+  send('agy', 'PreToolUse', { session: 'g' });
+  send('agy', 'Stop', { session: 'g', fullyIdle: false }); // launched a background command
+  assert.equal(t.episodesOf('agy:g').length, 0);
+  send('agy', 'PreToolUse', { session: 'g' }); // a timer wake polls the command
+  send('agy', 'Stop', { session: 'g', fullyIdle: false });
+  send('agy', 'Stop', { session: 'g', fullyIdle: false }); // a wake answered without a tool
+  assert.equal(t.episodesOf('agy:g').length, 0);
+  send('agy', 'Stop', { session: 'g', fullyIdle: true }); // the command finished: the turn ends
+  assert.equal(only(t.episodesOf('agy:g')).kind, 'completion');
+});
+
+test('an agy in-flight Stop closes the finished turn it follows', () => {
+  const { t, send } = scenario();
+  send('agy', 'PreToolUse', { session: 'g' });
+  send('agy', 'Stop', { session: 'g', fullyIdle: true });
+  const first = only(t.episodesOf('agy:g'));
+  send('agy', 'Stop', { session: 'g', fullyIdle: false }); // a new turn launched work without a hooked tool
+  assert.equal(t.state.episodes[first.id].closed, true);
+  assert.equal(t.episodesOf('agy:g', { open: true }).length, 0);
+});
+
+test('an agy in-flight hold outlasts unrelated observations and ends at its row\'s next write', () => {
+  const { t, r, send } = scenario();
+  send('agy', 'PreToolUse', { session: 'g' });
+  send('agy', 'Stop', { session: 'g', fullyIdle: false });
+  send('codex', 'PreToolUse', { session: 'other' });
+  t.observe(r.rows()); // a reconcile with no envelope
+  t.restart();
+  t.observe(r.rows());
+  assert.equal(t.episodesOf('agy:g').length, 0);
+  // The wake's Stop arrives, but its envelope is lost: the rewritten row still ends the turn.
+  r.apply(nativeEvent('agy', 'Stop', { session: 'g', fullyIdle: true }));
+  t.observe(r.rows());
+  assert.equal(only(t.episodesOf('agy:g')).kind, 'completion');
+});
+
 test('a repeated Stop from a harness that reports working is not a second completion', () => {
   const { t, send } = scenario();
   send('claude-code', 'UserPromptSubmit', { session: 'c' });
@@ -746,6 +788,17 @@ test('validateAttention accepts the initial state and rejects unknown or malform
     null,
   ];
   for (const value of bad) assert.throws(() => validateAttention(value), { name: 'AttentionSchemaError' });
+  const { t, send } = scenario();
+  send('agy', 'PreToolUse', { session: 'g' });
+  send('agy', 'Stop', { session: 'g', fullyIdle: false });
+  const held = structuredClone(t.state);
+  const source = held.sources[t.sourceKeyOf('agy:g')];
+  assert.ok(Number.isSafeInteger(source.awaitingWake));
+  assert.deepEqual(validateAttention(held), held);
+  for (const awaitingWake of [-1, 1.5, '7', null]) {
+    source.awaitingWake = awaitingWake;
+    assert.throws(() => validateAttention(held), { name: 'AttentionSchemaError' });
+  }
 });
 
 test('reduceAttention rejects an unknown input', () => {

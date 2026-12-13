@@ -39,6 +39,11 @@ generation. Kinds are `needs-input`, `needs-approval`, `error` and `completion`.
   "Completion withheld — worker status unconfirmed", names the blocking workers. Its
   dismissal belongs to that set of workers; it never unlocks the completion, and a
   withheld completion is never replayed when the worker finishes.
+- agy fires Stop after every wake as well as after a human turn: a background command
+  finishing, a child conversation reporting back, a timer. A Stop whose `fullyIdle` is
+  false (work it launched still runs) leaves the session working and opens nothing, and
+  relay's `done` row for that Stop reads as working until the row is written again. The
+  Stop that ends the chain (`fullyIdle` true, or not reported) opens the one completion.
 - Completed-turn history outlives the marker: passive idle (OpenCode's
   `done → idle → idle`) and a late Claude idle prompt keep the same episode, its
   dispositions and its delivery decisions, so neither can announce the turn twice.
@@ -229,3 +234,7 @@ The plugin's Luau contract tests need the pinned Luau runtime: `node scripts/fet
 - A legitimately running Codex worker withholds its root's completion and shows the
   diagnostic; that completion is not announced later.
 - Workspace IDs above 2^53 − 1 are refused rather than rounded.
+- An agy wake chain is recognised only through `fullyIdle`. Probes show it false while a
+  non-daemon background command or child conversation runs and true while only a daemon
+  command does; a self-set timer with nothing else in flight is unprobed, so its wake may
+  still announce a completion.
