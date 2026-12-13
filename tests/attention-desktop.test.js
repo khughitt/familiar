@@ -45,7 +45,7 @@ const chains = {
   201: [row(201), row(200), row(1)],
 };
 const project = (t, { windows, workspaces, dnd = 'off', ancestors = ancestry(chains), presentations = {} }) => projectDesktop({
-  state: t.state, windows, workspaces, presentations, dnd, instanceId: 'coordinator-1', now: t.now, ancestors,
+  state: t.state, windows, workspaces, presentations, dnd, popupKinds: ['needs-input', 'needs-approval', 'error', 'completion'], instanceId: 'coordinator-1', now: t.now, ancestors,
 });
 const apply = (t, input) => reduceAttention(t.state, input).state;
 
@@ -178,7 +178,7 @@ test('an unmapped completion stays unmarked until a later unfocused mapping, wit
   const t2 = { ...t, state: unmapped };
   const mapped = reduceAttention(unmapped, projectDesktop({
     state: unmapped, windows: [{ id: 5, pid: 100, workspace_id: 2 }], workspaces: [workspace('2'), workspace('9', { focused: true })],
-    presentations: {}, dnd: 'off', instanceId: 'coordinator-1', now: t2.now + 5, ancestors: ancestry(chains),
+    presentations: {}, dnd: 'off', popupKinds: ['needs-input', 'needs-approval', 'error', 'completion'], instanceId: 'coordinator-1', now: t2.now + 5, ancestors: ancestry(chains),
   })).state;
   assert.equal(attentionByWorkspace(mapped).workspaces['2'].kind, 'completion');
   assert.deepEqual(mapped.episodes[id].delivery, unmapped.episodes[id].delivery);

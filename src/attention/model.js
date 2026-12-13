@@ -6,6 +6,7 @@
 import { createHash } from 'node:crypto';
 import { adapterFor } from 'relay';
 import { HARNESSES } from '../bus/harnesses.js';
+import { EPISODE_KINDS } from './kinds.js';
 
 export class AttentionSchemaError extends Error {
   constructor(message) {
@@ -18,7 +19,7 @@ export class AttentionSchemaError extends Error {
 const fail = (message) => { throw new AttentionSchemaError(message); };
 
 const STATES = ['idle', 'working', 'needs-input', 'needs-approval', 'done', 'error'];
-const KINDS = ['needs-input', 'needs-approval', 'error', 'completion'];
+const KINDS = EPISODE_KINDS;
 const REQUESTS = new Set(['needs-input', 'needs-approval', 'error']);
 // A worker in one of these states keeps its root's turn from counting as finished.
 const BLOCKING = new Set(['working', 'needs-input', 'needs-approval']);
@@ -388,8 +389,12 @@ function observe(state, input) {
 // --- desktop classification and dispositions -------------------------------------------
 
 function desktop(state, input) {
-  exactKeys(input, ['type', 'instanceId', 'status', 'dnd', 'workspaces', 'origins', 'enrichment', 'now'], ['seenIds'], 'desktop input');
+  exactKeys(input, ['type', 'instanceId', 'status', 'dnd', 'workspaces', 'origins', 'enrichment', 'popupKinds', 'now'], ['seenIds'], 'desktop input');
   check(integer(input.now), 'desktop.now is invalid');
+  // The kinds config lets the popup play; the rest are suppressed for it at
+  // classification. Not saved: it applies only to what this pass classifies.
+  check(Array.isArray(input.popupKinds) && input.popupKinds.every((kind) => KINDS.includes(kind)), 'desktop.popupKinds is invalid');
+  const popupKinds = new Set(input.popupKinds);
   const next = {
     instanceId: input.instanceId, status: input.status, dnd: input.dnd,
     workspaces: input.workspaces, origins: input.origins, enrichment: input.enrichment,
@@ -417,7 +422,7 @@ function desktop(state, input) {
         suppressQueued(episode);
         continue;
       }
-      episode.delivery.popup = { status: 'eligible' };
+      episode.delivery.popup = { status: popupKinds.has(episode.kind) ? 'eligible' : 'suppressed' };
       // A completion toasts only where it finished out of sight, on a known workspace.
       const toast = episode.kind !== 'completion' || (origin !== null && !onFocused);
       episode.delivery.toast = { status: toast ? 'eligible' : 'suppressed' };

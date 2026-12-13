@@ -1,7 +1,7 @@
 # Configuration
 
-Type: guide; document types 1. Configure theme selection, project identity and
-motion. Start with [installation](install.md); [surfaces](surfaces.md) describes
+Type: guide; document types 1. Configure theme selection, project identity,
+motion and the desktop popup. Start with [installation](install.md); [surfaces](surfaces.md) describes
 where those choices appear. Theme formats belong to the
 [familiar-theme package](https://github.com/khughitt/familiar-theme), not this guide.
 
@@ -21,9 +21,13 @@ families:
   guild: cats
   verifiably: plant-nooks
 motion: full
+popup:
+  enabled: true
+  kinds: [error, needs-approval]
 ```
 
 Only `full`, `reduced` and `off` are valid motion policies; default is `full`.
+`popup:` is described under [Desktop popup](#desktop-popup).
 Family keys and theme ids are validated; a family must map to a theme id, not an
 array or another map. A configured but absent theme faults when that family is
 resolved, rather than failing unrelated projects. Inspect with `familiar whoami`
@@ -180,6 +184,31 @@ Motion policy controls presentation, not relay's lifecycle or attention state.
 Desktop DND and unknown coordinator trust can further suppress transient effects;
 see [attention](attention.md#delivery).
 
+## Desktop popup
+
+The desktop popup is the animated familiar the Niri popup shell plays on the focused
+output: it falls down the screen for an error and peeks up from the bottom edge for
+a request or a finished turn ([attention](attention.md#delivery)). It is off by default.
+
+```yaml
+popup:
+  enabled: true                    # default false
+  kinds: [error, needs-approval]   # the default when enabled
+```
+
+`kinds` names the attention episodes that play: `needs-input`, `needs-approval`,
+`error` and `completion` (a finished turn). An empty list plays nothing. `popup` must
+be a map with only those two keys; a non-boolean `enabled`, a `kinds` that is not a
+list, and an unknown or repeated kind are configuration errors.
+
+The coordinator reads this block each time it classifies new episodes, so an edit
+applies to the next episodes; an episode already classified keeps its decision. An
+episode whose kind is not enabled has its popup suppressed. Toasts and workspace
+markers do not depend on `popup:`. A config.yaml that does not load is logged by
+`familiar-niri` once per distinct error and plays no popup until it loads.
+`motion:` still sets how an enabled popup moves: `reduced` fades instead of falling or
+sliding, and `off` draws nothing.
+
 ## Upgrade notes
 
 Older session records without a repository anchor, colour, family or role leave
@@ -188,3 +217,5 @@ Colour/family metadata is read once per session and checkout: changes reach a
 running session at its next checkout change or the next session.
 For old hook/theme installations use [Upgrade](install.md#upgrade), not the fresh
 setup commands as a rollback recipe.
+The desktop popup is now off unless `popup: { enabled: true }` is set; see
+[Desktop popup](#desktop-popup).

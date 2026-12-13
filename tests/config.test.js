@@ -13,6 +13,8 @@ const paths = {
   userThemesDir: '/cfg/themes',
 };
 
+const POPUP_DEFAULT = { enabled: false, kinds: ['error', 'needs-approval'] };
+
 // A real config dir on disk, for the tests below that inject NOTHING.
 function realPaths() {
   const configDir = mkdtempSync(join(tmpdir(), 'familiar-cfg-'));
@@ -29,12 +31,12 @@ function realPaths() {
 
 test('config names the active theme', async () => {
   const readFile = async () => 'theme: cats\n';
-  assert.deepEqual(await loadConfig({ paths, readFile }), { themeId: 'cats', families: {}, motionPolicy: 'full' });
+  assert.deepEqual(await loadConfig({ paths, readFile }), { themeId: 'cats', families: {}, motionPolicy: 'full', popup: POPUP_DEFAULT });
 });
 
 test('a missing config defaults to the cats theme — the one that ships', async () => {
   const readFile = async () => { throw Object.assign(new Error(''), { code: 'ENOENT' }); };
-  assert.deepEqual(await loadConfig({ paths, readFile }), { themeId: 'cats', families: {}, motionPolicy: 'full' });
+  assert.deepEqual(await loadConfig({ paths, readFile }), { themeId: 'cats', families: {}, motionPolicy: 'full', popup: POPUP_DEFAULT });
 });
 
 test('each motion policy round-trips from config', async () => {
@@ -42,7 +44,7 @@ test('each motion policy round-trips from config', async () => {
     const readFile = async () => `motion: ${motionPolicy}\n`;
     assert.deepEqual(
       await loadConfig({ paths, readFile }),
-      { themeId: 'cats', families: {}, motionPolicy },
+      { themeId: 'cats', families: {}, motionPolicy, popup: POPUP_DEFAULT },
     );
   }
 });
@@ -53,6 +55,40 @@ test('an unknown motion policy is rejected with the valid choices', async () => 
     loadConfig({ paths, readFile }),
     /config\.yaml: motion.*full.*reduced.*off/,
   );
+});
+
+test('popup defaults to off, with errors and approvals as the kinds it would play', async () => {
+  const readFile = async () => 'theme: cats\n';
+  assert.deepEqual((await loadConfig({ paths, readFile })).popup, POPUP_DEFAULT);
+});
+
+test('popup enabled with its kinds round-trips from config', async () => {
+  const readFile = async () => 'popup:\n  enabled: true\n  kinds: [completion, needs-input]\n';
+  assert.deepEqual((await loadConfig({ paths, readFile })).popup, { enabled: true, kinds: ['completion', 'needs-input'] });
+});
+
+test('popup enabled without kinds plays the default kinds', async () => {
+  const readFile = async () => 'popup:\n  enabled: true\n';
+  assert.deepEqual((await loadConfig({ paths, readFile })).popup, { enabled: true, kinds: ['error', 'needs-approval'] });
+});
+
+test('an empty popup kinds list is kept: enabled, playing nothing', async () => {
+  const readFile = async () => 'popup:\n  enabled: true\n  kinds: []\n';
+  assert.deepEqual((await loadConfig({ paths, readFile })).popup, { enabled: true, kinds: [] });
+});
+
+test('a malformed popup block is a config error naming the field', async () => {
+  const cases = [
+    ['popup: true\n', /config\.yaml: popup must be a map/],
+    ['popup:\n  enabled: yes please\n', /config\.yaml: popup\.enabled must be true or false/],
+    ['popup:\n  kinds: error\n', /config\.yaml: popup\.kinds must be a list/],
+    ['popup:\n  kinds: [error, falling]\n', /config\.yaml: popup\.kinds.*"falling".*needs-input, needs-approval, error, completion/],
+    ['popup:\n  kinds: [error, error]\n', /config\.yaml: popup\.kinds names "error" twice/],
+    ['popup:\n  enable: true\n', /config\.yaml: popup has unknown key "enable"/],
+  ];
+  for (const [text, message] of cases) {
+    await assert.rejects(loadConfig({ paths, readFile: async () => text }), message, text);
+  }
 });
 
 // KILLS: any broken production `readFile` default — a stub returning `''`, the
@@ -68,7 +104,7 @@ test('an unknown motion policy is rejected with the valid choices', async () => 
 test('the DEFAULT readFile() reads the real config.yaml — no injection', async () => {
   const real = realPaths();
   writeFileSync(real.configPath, 'theme: dogs\n');
-  assert.deepEqual(await loadConfig({ paths: real }), { themeId: 'dogs', families: {}, motionPolicy: 'full' });
+  assert.deepEqual(await loadConfig({ paths: real }), { themeId: 'dogs', families: {}, motionPolicy: 'full', popup: POPUP_DEFAULT });
 });
 
 test('a user theme shadows a shipped one of the same name', () => {

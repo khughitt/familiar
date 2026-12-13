@@ -660,6 +660,37 @@ test('an old token cannot finish a newer reservation', () => {
   assert.equal(only(t.episodesOf('codex:a')).delivery.popup.status, 'reserved');
 });
 
+test('the popup plays only the kinds config enables; toasts are unaffected', () => {
+  const { t, send } = scenario();
+  send('opencode', 'session.error', { session: 'o' });
+  send('codex', 'PermissionRequest', { session: 'a' });
+  t.desktop({ focused: '1', origins: { 'opencode:o': '2', 'codex:a': '2' }, popupKinds: ['error'] });
+  const error = only(t.episodesOf('opencode:o'));
+  const approval = only(t.episodesOf('codex:a'));
+  assert.equal(error.kind, 'error');
+  assert.deepEqual(error.delivery, { popup: { status: 'eligible' }, toast: { status: 'eligible' } });
+  assert.equal(approval.kind, 'needs-approval');
+  assert.deepEqual(approval.delivery, { popup: { status: 'suppressed' }, toast: { status: 'eligible' } });
+});
+
+test('a disabled popup (no kinds) suppresses every popup durably, including after re-enabling', () => {
+  const { t, send } = scenario();
+  send('codex', 'PermissionRequest', { session: 'a' });
+  t.desktop({ focused: '1', origins: { 'codex:a': '2' }, popupKinds: [] });
+  const approval = only(t.episodesOf('codex:a'));
+  assert.deepEqual(approval.delivery, { popup: { status: 'suppressed' }, toast: { status: 'eligible' } });
+  t.desktop({ focused: '1', origins: { 'codex:a': '2' } });
+  assert.equal(t.state.episodes[approval.id].delivery.popup.status, 'suppressed', 'a classified episode is never reclassified');
+});
+
+test('a desktop input without valid popup kinds is refused', () => {
+  const { t } = scenario();
+  const input = { type: 'desktop', instanceId: 'c', status: 'known', dnd: 'off', workspaces: [], origins: {}, enrichment: {}, now: 1 };
+  assert.throws(() => reduceAttention(t.state, input), /desktop input is missing popupKinds/);
+  assert.throws(() => t.desktop({ popupKinds: ['falling'] }), /desktop\.popupKinds is invalid/);
+  assert.throws(() => t.desktop({ popupKinds: 'error' }), /desktop\.popupKinds is invalid/);
+});
+
 test('popup initialisation suppresses only the explicit initial IDs', () => {
   const { t, send } = scenario();
   send('codex', 'PermissionRequest', { session: 'a' });

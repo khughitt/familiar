@@ -69,7 +69,7 @@ async function world(t, { inspectLock = () => {} } = {}) {
   const config = join(root, 'config');
   for (const dir of [relayDir, fakeBin, themes, config]) mkdirSync(dir, { recursive: true, mode: 0o700 });
   writeTheme(themes, 'cats');
-  writeFileSync(join(config, 'config.yaml'), 'theme: cats\nmotion: full\n');
+  writeFileSync(join(config, 'config.yaml'), 'theme: cats\nmotion: full\npopup:\n  enabled: true\n  kinds: [needs-input, needs-approval, error, completion]\n');
   writeFileSync(join(config, 'scheme.json'), JSON.stringify({ mode: 'dark', satScale: 1 }));
   writeFileSync(join(fakeBin, 'niri'), FAKE_NIRI, { mode: 0o755 });
   writeFileSync(join(fakeBin, 'noctalia'), FAKE_NOCTALIA, { mode: 0o755 });

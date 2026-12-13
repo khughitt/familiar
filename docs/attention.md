@@ -95,6 +95,9 @@ surface plays it, and finally `delivered`, `failed`, `suppressed`, `interrupted`
   only as an absolute local path, never a URL.
 - Do Not Disturb `on` or unknown suppresses everything not yet started, durably; when
   it is known `off` again only new events are announced.
+- The popup plays only when config enables it, and only the kinds `popup.kinds`
+  names ([configuration](configuration.md#desktop-popup)); for any other episode the
+  coordinator suppresses the popup when it classifies it, and the toast is unaffected.
 - The popup attaches by suppressing what it already shows, then claims one eligible
   episode at a time (errors first, then approval, input, completion). An error may
   preempt a lower-priority moment; a visit after the claim, a dismissal or a closure

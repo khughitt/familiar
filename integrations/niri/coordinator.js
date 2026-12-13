@@ -14,6 +14,7 @@ import {
 } from '../../src/attention/store.js';
 import { readJson, writeJsonAtomic } from '../../src/bus/store.js';
 import { withLock } from '../../src/bus/lock.js';
+import { popupKindsOf } from '../../src/config.js';
 import { readDnd, sendToast } from '../noctalia/adapter.js';
 import { projectDesktop, resolvePresentations } from './attention.js';
 import { createLatestWriter, niriWorkspacesPath, reduceTopology } from './topology.js';
@@ -70,11 +71,24 @@ function toastFor(state, ids) {
 
 // One attention pass: windows, DND and identity are read outside the lock; the desktop
 // projection is written under it only when attribution actually changed; then toasts.
-function attentionPass({ paths, execFile, lockWith, loadContext, relay, clock, instanceId, log, syncWindows, topology, stopped }) {
+function attentionPass({ paths, execFile, lockWith, loadContext, loadConfig, relay, clock, instanceId, log, syncWindows, topology, stopped }) {
   const mutate = (fn) => mutateAttention({ paths, lockWith }, fn);
   let dnd;
   let dndError = null;
+  let configError = null;
   let lastDiagnostics = '';
+
+  // The kinds config.yaml lets the popup play, read before each classification so an
+  // edit applies to the next episodes classified. A config that does not load plays no
+  // popup, as off does, and says why once.
+  const readPopupKinds = () => loadConfig().then((config) => {
+    configError = null;
+    return popupKindsOf(config);
+  }, (error) => {
+    if (error.message !== configError) log(`config: ${error.message}; no popups until it loads`);
+    configError = error.message;
+    return [];
+  });
 
   const resync = async () => {
     if (stopped()) return;
@@ -97,6 +111,7 @@ function attentionPass({ paths, execFile, lockWith, loadContext, relay, clock, i
       dndError = error.message;
       return 'unknown';
     });
+    const popupKinds = await readPopupKinds();
     const intent = (await readJson(paths.intentPath).catch(() => null)) ?? {};
     const view = await readAttention(paths);
     const { presentations, diagnostics } = await resolvePresentations({ state: view, intent, loadContext });
@@ -107,7 +122,7 @@ function attentionPass({ paths, execFile, lockWith, loadContext, relay, clock, i
     const current = topology();
     const workspaces = current?.connected ? current.workspaces : null;
     const desktopFor = (state) => projectDesktop({
-      state, windows, workspaces, presentations, dnd, instanceId, now: clock.now(), ancestors: relay.ancestors,
+      state, windows, workspaces, presentations, dnd, popupKinds, instanceId, now: clock.now(), ancestors: relay.ancestors,
     });
     const projected = desktopFor(view);
     if (attribution(view.desktop) !== attribution(projected) || (projected.status === 'known' && unclassified(view))) {
@@ -166,7 +181,7 @@ function attentionPass({ paths, execFile, lockWith, loadContext, relay, clock, i
     return answer !== dnd;
   };
 
-  return { resync, dndChanged };
+  return { resync, dndChanged, readPopupKinds };
 }
 
 // Whatever an earlier instance reserved may or may not have been shown, and what it
@@ -182,7 +197,7 @@ const refused = (error) => /could not acquire lock/.test(error.message);
 
 export async function runCoordinator({
   paths, relay, execFile, watch, clock, signals, writeAtomic = writeJsonAtomic, stderr,
-  eventStream, lockWith = withLock, loadContext, liveEpoch, instanceId = randomUUID(), owner,
+  eventStream, lockWith = withLock, loadContext, loadConfig, liveEpoch, instanceId = randomUUID(), owner,
   syncWindows = null,
 }) {
   try {
@@ -190,7 +205,7 @@ export async function runCoordinator({
     // one is never stale however long it has run.
     return await lockWith(paths.attentionCoordinatorLockPath, () => lifetime({
       paths, relay, execFile, watch, clock, signals, writeAtomic, stderr, eventStream, lockWith,
-      loadContext, liveEpoch, instanceId, owner, syncWindows,
+      loadContext, loadConfig, liveEpoch, instanceId, owner, syncWindows,
     }), SINGLETON);
   } catch (error) {
     if (refused(error)) throw new Error('attention: another coordinator is already running');
@@ -200,7 +215,7 @@ export async function runCoordinator({
 
 async function lifetime({
   paths, relay, execFile, watch, clock, signals, writeAtomic, stderr, eventStream, lockWith,
-  loadContext, liveEpoch, instanceId, owner, syncWindows,
+  loadContext, loadConfig, liveEpoch, instanceId, owner, syncWindows,
 }) {
   const log = (message) => stderr.write(`familiar-niri: ${message}\n`);
   const epoch = liveEpoch();
@@ -234,7 +249,7 @@ async function lifetime({
     let topology = null;
     const mutate = (fn) => mutateAttention({ paths, lockWith }, fn);
     const pass = attentionPass({
-      paths, execFile, lockWith, loadContext, relay, clock, instanceId, log, syncWindows,
+      paths, execFile, lockWith, loadContext, loadConfig, relay, clock, instanceId, log, syncWindows,
       topology: () => topology, stopped: () => exitCode !== null,
     });
     const resync = pass.resync;
@@ -280,8 +295,10 @@ async function lifetime({
         && episode.rootKey !== null && view.desktop.origins[episode.rootKey]?.workspaceId === workspaceId).map((episode) => episode.id);
       if (seenIds.length === 0) return;
       const rows = topology?.connected ? topology.workspaces : null;
+      // A visit can classify an episode captured since the last pass.
+      const popupKinds = await pass.readPopupKinds();
       await mutate(async (state) => reduceAttention(state, {
-        type: 'desktop', ...state.desktop, ...(rows ? { workspaces: rows } : {}), seenIds, now: clock.now(),
+        type: 'desktop', ...state.desktop, ...(rows ? { workspaces: rows } : {}), popupKinds, seenIds, now: clock.now(),
       }));
     };
 
@@ -409,7 +426,7 @@ async function lifetime({
 // coordinator. It recovers like any other instance, so it never replays a queue; while
 // a long-running coordinator holds the singleton it leaves attention to that one.
 export async function syncOnce({
-  paths, relay, execFile, clock, stderr, lockWith = withLock, loadContext, liveEpoch,
+  paths, relay, execFile, clock, stderr, lockWith = withLock, loadContext, loadConfig, liveEpoch,
   instanceId = randomUUID(),
 }) {
   const log = (message) => stderr.write(`familiar-niri: ${message}\n`);
@@ -424,7 +441,7 @@ export async function syncOnce({
         log(`workspaces: ${error.message}`);
       }
       const pass = attentionPass({
-        paths, execFile, lockWith, loadContext, relay, clock, instanceId, log, syncWindows: null,
+        paths, execFile, lockWith, loadContext, loadConfig, relay, clock, instanceId, log, syncWindows: null,
         topology: () => topology, stopped: () => false,
       });
       await pass.resync();

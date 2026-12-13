@@ -620,10 +620,12 @@ Optionally start the focused-output moments:
 spawn-sh-at-startup "qs -d -p /path/to/familiar/integrations/niri-desktop"
 ```
 
-The popup plays one short, click-through moment per agent request, error or finished
-turn that the coordinator made eligible, on the focused output. It reserves each moment
-through `familiar attention popup`, so `familiar` must be on its `PATH`, as must `qs`.
-Set `motion: full`, `reduced`, or `off` in `~/.config/familiar/config.yaml`.
+The popup plays one short, click-through moment per episode the coordinator made
+eligible, on the focused output. It is off until `~/.config/familiar/config.yaml` turns
+it on with `popup: { enabled: true }`; `popup.kinds` chooses which episodes play
+([configuration](configuration.md#desktop-popup)). It reserves each moment through
+`familiar attention popup`, so `familiar` must be on its `PATH`, as must `qs`.
+`motion: full`, `reduced`, or `off` sets how it moves.
 
 ### Noctalia
 

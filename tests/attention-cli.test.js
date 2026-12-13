@@ -58,7 +58,7 @@ async function seed(paths, { health = true, crashesAgo = [] } = {}) {
       { id: '7', idx: 2, name: 'code', output: 'DP-1', is_active: false, is_focused: false, is_urgent: false, occupied: true },
     ],
     origins: Object.fromEntries(roots.map((key) => [key, { workspaceId: '7', output: 'DP-1' }])),
-    enrichment: {}, now: 3,
+    enrichment: {}, popupKinds: ['needs-input', 'needs-approval', 'error', 'completion'], now: 3,
   });
   if (health) {
     const writtenAt = Date.now();

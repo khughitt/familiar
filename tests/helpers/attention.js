@@ -4,6 +4,7 @@
 // through the production reducer; nothing here decides lifecycle.
 import { adapterFor, normalizeEvent } from 'relay';
 import { initialAttention, reduceAttention, validateAttention } from '../../src/attention/model.js';
+import { EPISODE_KINDS } from '../../src/attention/kinds.js';
 
 export const GENERATION = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 export const OTHER_GENERATION = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
@@ -129,7 +130,9 @@ export function traceAttention({ generation = GENERATION, start = 1000 } = {}) {
       now += 1;
       return step({ type: 'observe', snapshot: snapshotOf(rows, { generation: gen, revision: snapshotRevision }), envelope: null, now });
     },
-    desktop({ focused = null, origins = {}, dnd = 'off', status = 'known', seenIds = undefined } = {}) {
+    // Every kind plays a popup unless a test narrows `popupKinds`, as config.yaml's
+    // `popup:` block does for the coordinator.
+    desktop({ focused = null, origins = {}, dnd = 'off', status = 'known', seenIds = undefined, popupKinds = [...EPISODE_KINDS] } = {}) {
       now += 1;
       const ids = new Set(Object.values(origins));
       if (focused !== null) ids.add(focused);
@@ -138,7 +141,7 @@ export function traceAttention({ generation = GENERATION, start = 1000 } = {}) {
       return step({
         type: 'desktop', instanceId: instance, status, dnd,
         workspaces: [...ids].sort().map((id) => workspace(id, id === focused)),
-        origins: byRoot, enrichment: {}, ...(seenIds === undefined ? {} : { seenIds }), now,
+        origins: byRoot, enrichment: {}, popupKinds, ...(seenIds === undefined ? {} : { seenIds }), now,
       });
     },
     dismiss(ids) { now += 1; return step({ type: 'dismiss', ids, now }); },

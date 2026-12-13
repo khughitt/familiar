@@ -27,7 +27,7 @@ function windowOf(source, byPid, ancestors) {
 // The desktop input for the reducer. `workspaces` is the validated topology's rows, or
 // null when the topology is untrusted: then nothing is attributed and nothing claims to
 // know where the user is looking.
-export function projectDesktop({ state, windows, workspaces, presentations, dnd, instanceId, now, ancestors }) {
+export function projectDesktop({ state, windows, workspaces, presentations, dnd, popupKinds, instanceId, now, ancestors }) {
   const known = Array.isArray(workspaces);
   const rows = known ? workspaces.map((row) => ({ ...row })) : [];
   const byId = new Map(rows.map((row) => [row.id, row]));
@@ -43,7 +43,7 @@ export function projectDesktop({ state, windows, workspaces, presentations, dnd,
   }
   return {
     type: 'desktop', instanceId, status: known ? 'known' : 'disconnected', dnd,
-    workspaces: rows, origins, enrichment: presentations, now,
+    workspaces: rows, origins, enrichment: presentations, popupKinds, now,
   };
 }
 

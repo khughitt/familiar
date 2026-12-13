@@ -4,12 +4,14 @@
 // and the real atomic writer; no host socket, signal, compositor or notification.
 import { test as nodeTest } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { loadThemePack } from 'familiar-theme';
 import { reduceAttention } from '../src/attention/model.js';
+import { EPISODE_KINDS } from '../src/attention/kinds.js';
+import { loadConfig } from '../src/config.js';
 import { healthStatus, mutateAttention, readAttention } from '../src/attention/store.js';
 import { paths as familiarPaths } from '../src/bus/paths.js';
 import { withLock } from '../src/bus/lock.js';
@@ -102,7 +104,10 @@ const ws = (id, idx, output, extra = {}) => ({
 const WORKSPACES = [ws(1, 1, 'DP-1', { is_active: true, is_focused: true }), ws(2, 2, 'DP-1'), ws(3, 3, 'DP-1')];
 const chainsFor = (pid) => [{ pid, ppid: pid - 1, starttime: '9000' }, { pid: pid - 1, ppid: 1, starttime: '1' }];
 
-async function harness(t, { dnd = () => 'off', send = async () => {}, windows = () => [], writeDelayMs = 0, themePack = pack } = {}) {
+// Popups for every kind unless a test reads a real config.yaml with `config`.
+const everyPopup = async () => ({ popup: { enabled: true, kinds: [...EPISODE_KINDS] } });
+
+async function harness(t, { dnd = () => 'off', send = async () => {}, windows = () => [], writeDelayMs = 0, themePack = pack, config = everyPopup } = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'familiar-coordinator-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const paths = familiarPaths({ HOME: dir, FAMILIAR_STATE_DIR: join(dir, 'state'), FAMILIAR_CONFIG_DIR: join(dir, 'config') });
@@ -184,6 +189,7 @@ async function harness(t, { dnd = () => 'off', send = async () => {}, windows = 
       return h.stream;
     },
     loadContext: async () => ({ themes: preloadedThemes({ [themePack.id]: themePack }), tone: { mode: 'dark', satScale: 1 }, motionPolicy: 'full' }),
+    loadConfig: () => config(paths),
     liveEpoch: () => EPOCH, instanceId: 'coordinator-1', owner: { pid: 77, start: '123' },
   };
   const registry = createRegistry({ now: () => clock.now() });
@@ -387,7 +393,7 @@ test('startup recovers: a previous reservation is uncertain, queued IDs are supp
   await h.capture('codex', 'PermissionRequest', { session: 'b' }, 201);
   await mutateAttention({ paths: h.paths }, async (state) => {
     let next = reduceAttention(state, { type: 'desktop', instanceId: 'old-instance', status: 'known', dnd: 'off',
-      workspaces: [], origins: {}, enrichment: {}, now: h.clock.now() }).state;
+      workspaces: [], origins: {}, enrichment: {}, popupKinds: ['needs-input', 'needs-approval', 'error', 'completion'], now: h.clock.now() }).state;
     next = reduceAttention(next, { type: 'claim', surface: 'toast', consumerId: 'old-instance', token: 'old', now: h.clock.now() }).state;
     return { state: next, result: null };
   });
@@ -431,6 +437,41 @@ test('a new request is reserved before its one toast, which is never sent again'
   await h.clock.advance(500);
   await h.quiesce();
   assert.equal(h.calls.toasts.length, 1);
+  await h.stop();
+});
+
+test('config.yaml decides the popup per pass: off by default, then the kinds it enables', async (t) => {
+  const h = await harness(t, { windows: onWorkspace({ 101: 2, 102: 2 }), config: (paths) => loadConfig({ paths }) });
+  await h.boot();
+  await h.capture('codex', 'PermissionRequest', { session: 'a' }, 101);
+  h.touch('attention.json');
+  await h.until(async () => episodeOf(await h.state(), 'codex:a').delivery.toast.status === 'delivered', 'the toast');
+  assert.equal(episodeOf(await h.state(), 'codex:a').delivery.popup.status, 'suppressed', 'no config file: popup off');
+  await mkdir(dirname(h.paths.configPath), { recursive: true });
+  await writeFile(h.paths.configPath, 'popup:\n  enabled: true\n');
+  await h.capture('codex', 'PermissionRequest', { session: 'b' }, 102);
+  h.touch('attention.json');
+  await h.until(async () => episodeOf(await h.state(), 'codex:b').delivery.toast.status === 'delivered', 'the second toast');
+  assert.equal(episodeOf(await h.state(), 'codex:b').delivery.popup.status, 'eligible', 'enabled: approvals play by default');
+  assert.equal(episodeOf(await h.state(), 'codex:a').delivery.popup.status, 'suppressed', 'never reclassified');
+  await h.stop();
+});
+
+test('a config.yaml that does not load is logged once and plays no popup; toasts still go', async (t) => {
+  const h = await harness(t, { windows: onWorkspace({ 101: 2 }), config: (paths) => loadConfig({ paths }) });
+  await mkdir(dirname(h.paths.configPath), { recursive: true });
+  await writeFile(h.paths.configPath, 'popup:\n  kinds: [falling]\n');
+  await h.boot();
+  await h.capture('codex', 'PermissionRequest', { session: 'a' }, 101);
+  h.touch('attention.json');
+  await h.until(async () => episodeOf(await h.state(), 'codex:a').delivery.toast.status === 'delivered', 'the toast');
+  h.touch('attention.json');
+  await h.clock.advance(500);
+  await h.quiesce();
+  assert.equal(episodeOf(await h.state(), 'codex:a').delivery.popup.status, 'suppressed');
+  const logged = h.stderr().split('\n').filter((line) => line.includes('config: config.yaml: popup.kinds has "falling"'));
+  assert.equal(logged.length, 1, h.stderr());
+  assert.match(logged[0], /no popups until it loads/);
   await h.stop();
 });
 
@@ -900,7 +941,7 @@ test('recovery logs what it gave up', async (t) => {
   await h.capture('codex', 'PermissionRequest', { session: 'b' }, 201);
   await mutateAttention({ paths: h.paths }, async (state) => {
     let next = reduceAttention(state, { type: 'desktop', instanceId: 'old-instance', status: 'known', dnd: 'off',
-      workspaces: [], origins: {}, enrichment: {}, now: h.clock.now() }).state;
+      workspaces: [], origins: {}, enrichment: {}, popupKinds: ['needs-input', 'needs-approval', 'error', 'completion'], now: h.clock.now() }).state;
     next = reduceAttention(next, { type: 'claim', surface: 'toast', consumerId: 'old-instance', token: 'old', now: h.clock.now() }).state;
     return { state: next, result: null };
   });
@@ -949,7 +990,7 @@ test('a one-shot sync leaves attention to a running coordinator', async (t) => {
 test('the first heartbeat names the coordinator the saved state already records', async (t) => {
   const h = await harness(t);
   await mutateAttention({ paths: h.paths }, async (state) => reduceAttention(state, { type: 'desktop', instanceId: 'old-instance',
-    status: 'known', dnd: 'off', workspaces: [], origins: {}, enrichment: {}, now: h.clock.now() }));
+    status: 'known', dnd: 'off', workspaces: [], origins: {}, enrichment: {}, popupKinds: ['needs-input', 'needs-approval', 'error', 'completion'], now: h.clock.now() }));
   const instances = [];
   const write = h.deps.writeAtomic;
   h.deps.writeAtomic = async (path, value) => {

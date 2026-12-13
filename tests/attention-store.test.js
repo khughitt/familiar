@@ -85,7 +85,7 @@ test('competing dismiss, capture and reservation mutations all land', async (t) 
   await mutateAttention({ paths }, async (s) => reduceAttention(s, {
     type: 'desktop', instanceId: 'coordinator-1', status: 'known', dnd: 'off',
     workspaces: [{ id: '1', idx: 1, is_active: true, is_focused: true, is_urgent: false, occupied: true }],
-    origins: {}, enrichment: {}, now: 3,
+    origins: {}, enrichment: {}, popupKinds: ['needs-input', 'needs-approval', 'error', 'completion'], now: 3,
   }));
   const registry = createRegistry();
   registry.apply(nativeEvent('codex', 'PermissionRequest', { session: 'root' }));
@@ -213,7 +213,7 @@ test('the view compares the coordinator that classified the saved state', async 
   const { paths } = await fixture(t);
   await saveRequest(paths);
   await mutateAttention({ paths }, async (s) => reduceAttention(s, {
-    type: 'desktop', instanceId: 'coordinator-1', status: 'known', dnd: 'off', workspaces: [], origins: {}, enrichment: {}, now: 3,
+    type: 'desktop', instanceId: 'coordinator-1', status: 'known', dnd: 'off', workspaces: [], origins: {}, enrichment: {}, popupKinds: ['needs-input', 'needs-approval', 'error', 'completion'], now: 3,
   }));
   await writeHealth({ paths, health: health({ instanceId: 'coordinator-2' }) });
   const view = await readAttentionView({ paths, now: 55_000, liveEpoch: () => epoch });

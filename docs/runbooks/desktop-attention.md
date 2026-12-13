@@ -86,7 +86,7 @@ export DEMO_PID=$$                      # this nested terminal's long-lived shel
 mkdir -p "$HOME" "$XDG_CONFIG_HOME" "$XDG_DATA_HOME/noctalia/plugins" \
   "$XDG_STATE_HOME" "$XDG_CACHE_HOME" "$FAMILIAR_CONFIG_DIR" "$FAMILIAR_THEMES_DIR" "$demo/bin"
 cp -R "$repo/tests/fixtures/theme-pack" "$FAMILIAR_THEMES_DIR/fixture"
-printf 'theme: fixture\nmotion: full\n' > "$FAMILIAR_CONFIG_DIR/config.yaml"
+printf 'theme: fixture\nmotion: full\npopup:\n  enabled: true\n  kinds: [needs-input, needs-approval, error, completion]\n' > "$FAMILIAR_CONFIG_DIR/config.yaml"
 printf '{"mode":"dark","satScale":1}\n' > "$FAMILIAR_CONFIG_DIR/scheme.json"
 ln -s "$repo/integrations/noctalia-plugin" "$XDG_DATA_HOME/noctalia/plugins/familiar"
 # Only the popup uses this restricted PATH; no other familiar can mask its removal.
