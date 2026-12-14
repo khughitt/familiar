@@ -589,6 +589,27 @@ test('an off reply that arrives after recovery sends no stale notice', () => {
   assert.equal(result.notices, 0);
 });
 
+test('the boot ID is read with cat, since the host cannot read a sysctl file; an unreadable one is a fault', () => {
+  const { t } = attentionScene();
+  const [ok] = out(luau(`
+    Host.service()
+    local b = Host.widget("HDMI-A-1")
+    Host.advance(12000)
+    emit({ health = b:find("status-health") ~= nil, nav = b:find("status-nav") ~= nil,
+      read = Host.fileReads[1] and Host.fileReads[1].argv })
+  `, steady(t.state)));
+  assert.deepEqual(ok, { health: false, nav: false, read: ['cat', '/proc/sys/kernel/random/boot_id'] });
+  const [bad] = out(luau(`
+    Host.files["/proc/sys/kernel/random/boot_id"] = nil
+    Host.service()
+    local b = Host.widget("HDMI-A-1")
+    Host.advance(1000)
+    local status = b:find("status-health")
+    emit({ tip = status and status.props.tooltip })
+  `, steady(t.state)));
+  assert.match(bad.tip, /cannot read the boot ID/);
+});
+
 test('a mismatched boot, a future heartbeat or a stale one is disconnected; recovery clears it', () => {
   const { t } = attentionScene();
   for (const [bad, early] of [[healthAt(T0, { epoch: { bootId: 'other', desktopSession: SOCKET } }), false], [healthAt(T0 + 60_000), true]]) {

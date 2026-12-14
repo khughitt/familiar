@@ -117,7 +117,8 @@ Host.decoded = {}        -- exact bytes -> literal value
 Host.env = {}            -- getenv
 Host.readDelay = 10
 Host.watchDelay = 0      -- modeled delay before a state change reaches a watching widget
-Host.processes = {}      -- every argv the plugin ran, in order
+Host.processes = {}      -- every argv the plugin ran, in order, except file reads
+Host.fileReads = {}      -- every `cat <path>` the plugin ran, answered from Host.files
 Host.processHandler = function(_argv: { string }): any
     return { exitCode = 127, stdout = "", stderr = "not found" }
 end
@@ -323,9 +324,13 @@ function Host.noctaliaFor(vm: any): any
         vm.reads += 1
         -- The bytes as of the request: the conservative case for a write landing mid-read.
         local bytes = Host.files[path]
+        -- Noctalia 5.7 reads with one 4 MiB + 1 byte read, which Linux refuses for a sysctl
+        -- file (ENOMEM): such a file is unreadable through this call, whatever it holds.
+        local sysctl = string.sub(path, 1, 10) == "/proc/sys/"
         vm:later(Host.readDelay, function()
             vm.reads -= 1
-            if bytes == nil then cb(nil, "cannot open file") else cb(bytes, nil) end
+            if sysctl and bytes ~= nil then cb(nil, "cannot read file")
+            elseif bytes == nil then cb(nil, "cannot open file") else cb(bytes, nil) end
         end)
         return true
     end
@@ -336,9 +341,18 @@ function Host.noctaliaFor(vm: any): any
         if vm.running >= 8 then return false end
         local timeout = math.clamp(timeoutMs or 5000, 50, 60000)
         local record = { argv = table.clone(argv), at = Host.now, timeout = timeout, vm = vm.name }
-        table.insert(Host.processes, record)
+        -- `cat <path>` reads the file as the system would; any other command is the test's.
+        local reading = argv[1] == "cat" and #argv == 2
+        table.insert(if reading then Host.fileReads else Host.processes, record)
         vm.running += 1
-        local outcome = Host.processHandler(record.argv)
+        local outcome
+        if reading then
+            local bytes = Host.files[argv[2]]
+            outcome = if bytes == nil then { exitCode = 1, stderr = "cat: " .. argv[2] .. ": No such file or directory" }
+                else { exitCode = 0, stdout = bytes }
+        else
+            outcome = Host.processHandler(record.argv)
+        end
         local delay = outcome.delay or 1
         local function trim(text: string?): string return (string.gsub(text or "", "[\r\n]+$", "")) end
         if delay > timeout then

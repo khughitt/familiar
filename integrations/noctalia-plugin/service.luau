@@ -230,8 +230,23 @@ function update()
     evaluate()
 end
 
-noctalia.readFileAsync("/proc/sys/kernel/random/boot_id", function(data: string?, _err: string?)
-    bootId = if data then (string.gsub(data, "%s+$", "")) else ""
+-- The boot this desktop runs in, read once with `cat`: Noctalia 5.7's readFileAsync asks
+-- for 4 MiB + 1 bytes in one read, which Linux refuses for a sysctl file. An unreadable
+-- boot ID is a fault the bar names; left empty it would only read as a disconnection.
+local BOOT_ID_PATH = "/proc/sys/kernel/random/boot_id"
+local function bootIdUnreadable(reason: string)
+    configError = configError or ("cannot read the boot ID (" .. BOOT_ID_PATH .. "): " .. reason)
     evaluate()
-end)
+end
+local bootQueued = noctalia.runAsync({ "cat", BOOT_ID_PATH }, function(result: any)
+    local id = (string.gsub(result.stdout, "%s+$", ""))
+    if result.timedOut then bootIdUnreadable("timed out")
+    elseif result.exitCode ~= 0 then bootIdUnreadable(if result.stderr ~= "" then result.stderr else "exit " .. tostring(result.exitCode))
+    elseif result.stdoutTruncated or id == "" then bootIdUnreadable("unexpected output")
+    else
+        bootId = id
+        evaluate()
+    end
+end, 2000)
+if not bootQueued then bootIdUnreadable("the host refused to run cat") end
 noctalia.setUpdateInterval(POLL_MS)

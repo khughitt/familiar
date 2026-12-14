@@ -200,7 +200,10 @@ own output:
   click stays Noctalia's settings gesture. The ⚑ button opens the Alerts panel, which
   dismisses per workspace even if right click is bound elsewhere.
 - Familiar markers (identity outline, kind glyph, count, tooltip) are drawn only while
-  the heartbeat is healthy and navigation comes from the feed. Native urgency is a
+  the heartbeat is healthy and navigation comes from the feed. Both are judged against
+  this boot, whose ID the plugin reads once at start with `cat`: Noctalia 5.7's file
+  read cannot read a sysctl file, and an unreadable boot ID is shown as a fault rather
+  than as a disconnection. Native urgency is a
   separate theme-coloured dot.
 - If the feed is untrusted, the service queries `niri msg -j workspaces` itself, at most
   every 250 ms and never overlapping: navigation continues, marked "Workspace feed
