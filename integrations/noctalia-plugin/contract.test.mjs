@@ -377,9 +377,12 @@ test('the Alerts panel scrolls its sections under a fixed title, so every worksp
     local scroll = root.children[2]
     local direct = {}
     for _, child in root.children do table.insert(direct, child.type .. ":" .. tostring(child.props.key)) end
-    emit({ direct = direct, grow = scroll and scroll.props.flexGrow, inScroll = keysUnder(scroll or { children = {} }, {}) })
+    emit({ direct = direct, rootGrow = root.props.flexGrow, grow = scroll and scroll.props.flexGrow, inScroll = keysUnder(scroll or { children = {} }, {}) })
   `, steady(t.state)));
   assert.deepEqual(result.direct, ['label:title', 'scroll:sections']);
+  // The host measures a child without flexGrow at its natural height, so both the root
+  // and the scroll must grow for the scroll to be bounded by the panel.
+  assert.equal(result.rootGrow, 1);
   assert.equal(result.grow, 1);
   const sections = result.inScroll.filter((key) => key.startsWith('section-')).sort();
   assert.deepEqual(sections, ['section-11', 'section-21']);

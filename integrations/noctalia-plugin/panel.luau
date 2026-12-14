@@ -53,7 +53,7 @@ local function render()
         end
         if #children == 0 then table.insert(children, ui.label({ key = "empty", text = "No current alerts" })) end
     end
-    panel.render(ui.column({ key = "alerts", gap = 8, padding = 12 }, {
+    panel.render(ui.column({ key = "alerts", gap = 8, padding = 12, flexGrow = 1 }, {
         ui.label({ key = "title", text = "Agent alerts", fontWeight = "bold" }),
         ui.scroll({ key = "sections", gap = 8, flexGrow = 1 }, children),
     }))
