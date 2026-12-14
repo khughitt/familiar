@@ -72,7 +72,7 @@ export function reduceTopology(topology, event, { now, instanceId, epoch }) {
     if (!object(body) || !Array.isArray(body.workspaces)) fail('WorkspacesChanged without a workspace list');
     workspaces = body.workspaces.map(rowOf).sort((a, b) => (a.output ?? '').localeCompare(b.output ?? '') || a.idx - b.idx);
   } else if (['WorkspaceActivated', 'WorkspaceUrgencyChanged', 'WorkspaceActiveWindowChanged'].includes(kind)) {
-    if (topology === null) fail(`${kind} before a full workspace snapshot`);
+    if (topology === null || !topology.connected) fail(`${kind} before a full workspace snapshot`);
     const id = workspaceIdText(kind === 'WorkspaceActiveWindowChanged' ? body?.workspace_id : body?.id);
     const target = topology.workspaces.find((row) => row.id === id);
     if (!target) fail(`${kind} names unknown workspace ${id}`);

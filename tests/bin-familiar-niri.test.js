@@ -166,3 +166,71 @@ else process.exit(9);
   const [args] = (await readFile(sent, 'utf8')).trim().split('\n').map((line) => JSON.parse(line));
   assert.deepEqual(args.slice(args.indexOf('--tag')), ['--tag', 'forest/ginger']);
 });
+
+test('watch reconnects when niri event-stream exits with EOF and stays alive without crashing', { timeout: 10_000 }, async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'familiar-niri-reconnect-'));
+  const state = join(dir, 'state');
+  const config = join(dir, 'config');
+  const fakeBin = join(dir, 'bin');
+  const counter = join(dir, 'streams.txt');
+  await mkdir(state); await mkdir(config); await mkdir(fakeBin);
+  await writeFile(join(fakeBin, 'noctalia'), `#!${process.execPath}
+process.stdout.write('on\\n');
+`, { mode: 0o755 });
+  await writeFile(join(fakeBin, 'niri'), `#!${process.execPath}
+import { appendFileSync, readFileSync } from 'node:fs';
+if (process.argv.includes('windows')) {
+  process.stdout.write('[]');
+} else {
+  appendFileSync(${JSON.stringify(counter)}, '1\\n');
+  const n = readFileSync(${JSON.stringify(counter)}, 'utf8').trim().split('\\n').length;
+  const ws = (id, focused) => ({ id, idx: id, name: null, output: 'DP-1', is_urgent: false,
+    is_active: focused, is_focused: focused, active_window_id: null });
+  if (n === 1) {
+    process.stdout.write(JSON.stringify({ WorkspacesChanged: { workspaces: [ws(1, true), ws(2, false)] } }) + '\\n');
+    setTimeout(() => process.exit(1), 50);
+  } else {
+    process.stdout.write(JSON.stringify({ WorkspacesChanged: { workspaces: [ws(1, false), ws(2, true)] } }) + '\\n');
+    setInterval(() => {}, 1000);
+  }
+}
+`, { mode: 0o755 });
+  const child = spawn(process.execPath, [bin, 'watch'], { detached: true,
+    env: { HOME: dir, FAMILIAR_STATE_DIR: state, FAMILIAR_CONFIG_DIR: config, PATH: fakeBin },
+    stdio: ['ignore', 'pipe', 'pipe'] });
+  let stderr = '';
+  child.stderr.on('data', (chunk) => { stderr += chunk; });
+  const closed = once(child, 'close');
+  const stop = () => {
+    try { process.kill(-child.pid, 'SIGTERM'); } catch (error) { if (error.code !== 'ESRCH') throw error; }
+  };
+  t.after(async () => {
+    stop();
+    await closed;
+    await rm(dir, { recursive: true, force: true });
+  });
+  const deadline = Date.now() + 5000;
+  let feed = null;
+  while (Date.now() < deadline) {
+    assert.equal(child.exitCode, null, `coordinator exited unexpectedly: ${stderr}`);
+    try {
+      const parsed = JSON.parse(await readFile(join(state, 'niri-workspaces.json'), 'utf8'));
+      if (parsed.connected && parsed.workspaces.find((w) => w.is_focused)?.id === '2') {
+        feed = parsed;
+        break;
+      }
+    } catch (error) {
+      if (error.code !== 'ENOENT' && !(error instanceof SyntaxError)) throw error;
+    }
+    await delay(25);
+  }
+  assert.ok(feed, `timed out waiting for reconnected feed: ${stderr}`);
+  assert.equal(child.exitCode, null);
+  assert.match(stderr, /reconnecting/);
+  assert.match(stderr, /event stream reconnected/);
+  const health = JSON.parse(await readFile(join(state, 'attention-health.json'), 'utf8'));
+  assert.deepEqual(health.crashedAt, []);
+  stop();
+  const [code] = await closed;
+  assert.equal(code, 0, stderr);
+});

@@ -171,8 +171,14 @@ which only the singleton coordinator maintains.
   up to 1 s for the child's `close` (a child still alive then is killed and the end is
   a failure, exit 1). If the child died by a SIGTERM or SIGINT the coordinator did not
   send, it waits up to 1 s for its own SIGTERM or SIGINT: one that arrives is a clean
-  stop (exit 0); none arriving (only the child was signalled), or any other end of the
-  stream, exits 1 and supervision restarts it.
+  stop (exit 0), and none arriving (only the child was signalled) exits 1. When the
+  child exits normally or with an exit code (such as Niri dropping an event-stream
+  client that read too slowly during a stall), the coordinator marks the workspace feed
+  disconnected and reconnects in process with bounded backoff (100 ms, 250 ms, 500 ms,
+  1 s), resyncing once the new stream delivers a full workspace snapshot and resetting
+  the retry budget after 5 s connected. Exhausting those attempts, or any other end of
+  the stream (spawn error, another signal, or a protocol error such as a delta before
+  a full snapshot), exits 1 and supervision restarts it.
 - `familiar-niri sync` neither reads nor writes the health record.
 
 Readers derive `crashes`: the number of `crashedAt` entries with `0 <= now - t <= 10

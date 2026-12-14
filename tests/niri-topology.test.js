@@ -64,6 +64,20 @@ test('a delta before a full snapshot or naming an unknown row is refused, never 
   assert.throws(() => reduceTopology(seed(), { WorkspaceActiveWindowChanged: { workspace_id: 99, active_window_id: 1 } }, opts()), /unknown workspace/);
 });
 
+test('a delta on a disconnected topology is refused until a full snapshot reconnects it', () => {
+  const disconnected = { ...seed(), connected: false };
+  assert.throws(() => reduceTopology(disconnected, { WorkspaceActivated: { id: 10, focused: true } }, opts(2000)), /before a full workspace snapshot/);
+  const reconnected = reduceTopology(disconnected, { WorkspacesChanged: { workspaces: [
+    ws(10, 1, 'DP-1', { is_active: true, is_focused: true, active_window_id: 5 }),
+    ws(11, 2, 'DP-1', { name: 'code' }),
+    ws(20, 1, 'HDMI-A-1', { is_active: true }),
+    ws(21, 2, 'HDMI-A-1', { active_window_id: 9 }),
+  ] } }, opts(2000));
+  assert.equal(reconnected.connected, true);
+  assert.equal(reconnected.revision, disconnected.revision + 1);
+  assert.equal(reconnected.writtenAt, 2000);
+});
+
 test('unsafe or malformed workspace IDs are rejected rather than rounded', () => {
   for (const id of [2 ** 53, -1, 1.5, '10']) {
     assert.throws(() => reduceTopology(null, { WorkspacesChanged: { workspaces: [ws(id, 1, 'DP-1')] } }, opts()), /workspace id/);

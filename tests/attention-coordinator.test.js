@@ -180,12 +180,14 @@ async function harness(t, { dnd = () => 'off', send = async () => {}, windows = 
     return withLock(path, fn, options);
   };
   let stderr = '';
+  const queuedStreams = [];
   const deps = {
     paths, execFile, watch, clock, signals, writeAtomic, lockWith,
     stderr: { write: (text) => { stderr += text; } },
     relay: { ancestors: chainsFor },
     eventStream: () => {
       calls.eventStreams += 1;
+      if (queuedStreams.length > 0) h.stream = queuedStreams.shift();
       return h.stream;
     },
     loadContext: async () => ({ themes: preloadedThemes({ [themePack.id]: themePack }), tone: { mode: 'dark', satScale: 1 }, motionPolicy: 'full' }),
@@ -230,6 +232,10 @@ async function harness(t, { dnd = () => 'off', send = async () => {}, windows = 
     state: () => readAttention(paths),
     // The next run, as a new coordinator instance in the same state directory.
     restart: ({ instanceId }) => begin({ instanceId }),
+    queueStream(stream = fakeStream()) {
+      queuedStreams.push(stream);
+      return stream;
+    },
     // The next health write waits until the returned function is called.
     holdHealthWrite() {
       let release;
@@ -382,6 +388,133 @@ test('a workspace delta before the full snapshot fails the stream rather than gu
   const running = h.start();
   h.stream.push({ WorkspaceActivated: { id: 2, focused: true } });
   assert.equal(await h.exit(running), 1);
+  assert.match(h.stderr(), /before a full workspace snapshot/);
+});
+
+test('a closed event stream reconnects in process, resyncs, and records no crash', async (t) => {
+  const h = await harness(t, { windows: onWorkspace({ 101: 2 }) });
+  await h.boot();
+  await h.capture('codex', 'PermissionRequest', { session: 'a' }, 101);
+  h.touch('attention.json');
+  await h.until(async () => episodeOf(await h.state(), 'codex:a').delivery.toast.status === 'delivered', 'initial toast');
+  assert.equal(episodeOf(await h.state(), 'codex:a').seen, false);
+  const feedBefore = JSON.parse(await readFile(niriWorkspacesPath(h.paths), 'utf8'));
+  const windowsBefore = h.calls.windows;
+
+  const next = h.queueStream();
+  h.stream.end();
+  await h.until(async () => JSON.parse(await readFile(niriWorkspacesPath(h.paths), 'utf8')).connected === false, 'disconnected feed');
+  assert.equal(h.watcher().closed, false);
+
+  await h.clock.advance(100);
+  assert.equal(h.calls.eventStreams, 2);
+  assert.equal(h.stream, next);
+
+  // User moved focus to workspace 2 during the stall; the reconnect snapshot reports it.
+  next.push({ WorkspacesChanged: { workspaces: [
+    ws(1, 1, 'DP-1'), ws(2, 2, 'DP-1', { is_active: true, is_focused: true }), ws(3, 3, 'DP-1'),
+  ] } });
+  await h.until(async () => JSON.parse(await readFile(niriWorkspacesPath(h.paths), 'utf8')).connected === true, 'reconnected feed');
+  await h.clock.advance(200);
+  await h.quiesce();
+
+  const feedAfter = JSON.parse(await readFile(niriWorkspacesPath(h.paths), 'utf8'));
+  assert.equal(feedAfter.connected, true);
+  assert.ok(feedAfter.revision > feedBefore.revision);
+  assert.ok(h.calls.windows > windowsBefore, 'reconnect triggers a resync');
+  assert.equal(episodeOf(await h.state(), 'codex:a').seen, true, 'focus acquired during stall marks unseen episode seen');
+  assert.equal(h.stderr().split('recover:').length - 1, 1, 'no restart recovery ran');
+  assert.match(h.stderr(), /reconnecting/);
+  assert.match(h.stderr(), /event stream reconnected/);
+  const health = await readHealthFile(h);
+  assert.equal(health.stopped, false);
+  assert.deepEqual(health.crashedAt, []);
+  assert.equal(await h.stop(), 0);
+  assert.equal((await readHealthFile(h)).stopped, true);
+});
+
+test('a stream that reconnects after a transient failure resets its budget once stable', async (t) => {
+  const h = await harness(t);
+  await h.boot();
+
+  const dead1 = fakeStream();
+  dead1.end();
+  h.queueStream(dead1);
+  const stableStream = h.queueStream();
+  h.stream.end();
+  await h.settle();
+  await h.clock.advance(100);
+  assert.equal(h.calls.eventStreams, 2);
+  await h.clock.advance(250);
+  assert.equal(h.calls.eventStreams, 3);
+  assert.equal(h.stream, stableStream);
+  stableStream.push({ WorkspacesChanged: { workspaces: WORKSPACES } });
+  await h.until(async () => JSON.parse(await readFile(niriWorkspacesPath(h.paths), 'utf8')).connected === true, 'first reconnect');
+
+  // Stay connected long enough to be considered stable, resetting the retry budget.
+  await h.clock.advance(5000);
+  for (let i = 0; i < 3; i++) {
+    const dead = fakeStream();
+    dead.end();
+    h.queueStream(dead);
+  }
+  const finalStream = h.queueStream();
+  stableStream.end();
+  await h.settle();
+  for (const delay of [100, 250, 500, 1000]) await h.clock.advance(delay);
+  assert.equal(h.calls.eventStreams, 7);
+  assert.equal(h.stream, finalStream);
+  assert.equal(h.watcher().closed, false);
+  finalStream.push({ WorkspacesChanged: { workspaces: WORKSPACES } });
+  await h.until(async () => JSON.parse(await readFile(niriWorkspacesPath(h.paths), 'utf8')).connected === true, 'second reconnect');
+  assert.equal(await h.stop(), 0);
+});
+
+test('repeated rapid disconnects without stabilizing exhaust reconnects and exit 1', async (t) => {
+  const h = await harness(t);
+  await h.boot();
+  const replacements = Array.from({ length: 4 }, () => h.queueStream());
+  h.stream.end();
+  await h.settle();
+  const delays = [100, 250, 500, 1000];
+  for (let i = 0; i < replacements.length; i++) {
+    await h.clock.advance(delays[i]);
+    replacements[i].push({ WorkspacesChanged: { workspaces: WORKSPACES } });
+    await h.clock.advance(50);
+    replacements[i].end();
+    await h.settle();
+  }
+  assert.equal(await h.exit(), 1);
+  assert.equal(h.calls.eventStreams, 5);
+  assert.equal(JSON.parse(await readFile(niriWorkspacesPath(h.paths), 'utf8')).connected, false);
+  assert.match(h.stderr(), /reconnect failed/);
+  assert.equal(h.clock.pending(), 0);
+});
+
+test('TERM during a reconnect backoff stops cleanly with exit 0 and no pending timers', async (t) => {
+  const h = await harness(t);
+  await h.boot();
+  h.stream.end();
+  await h.settle();
+  await h.clock.advance(50);
+  assert.equal(h.calls.eventStreams, 1);
+  assert.equal(await h.stop(), 0);
+  assert.equal(h.calls.eventStreams, 1);
+  assert.equal((await readHealthFile(h)).stopped, true);
+  assert.equal(h.clock.pending(), 0);
+  assert.equal(h.signals.count(), 0);
+});
+
+test('a workspace delta on a reconnected stream before WorkspacesChanged fails the stream', async (t) => {
+  const h = await harness(t);
+  await h.boot();
+  const next = h.queueStream();
+  h.stream.end();
+  await h.settle();
+  await h.clock.advance(100);
+  assert.equal(h.calls.eventStreams, 2);
+  next.push({ WorkspaceActivated: { id: 2, focused: true } });
+  assert.equal(await h.exit(), 1);
   assert.match(h.stderr(), /before a full workspace snapshot/);
 });
 

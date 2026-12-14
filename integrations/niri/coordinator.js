@@ -28,9 +28,13 @@ const HEARTBEAT_MS = 2000;
 const WINDOWS_TIMEOUT_MS = 2000;
 // After the event stream's lines end: how long its child may take to report its close,
 // and, when a signal the coordinator did not send killed it, how long the coordinator's
-// own stop signal may take to follow (a group stop signals both at once).
+// own stop signal may take to follow (a group stop signals both at once). When the
+// stream closes on EOF (such as Niri dropping a stalled client), reconnect in process
+// with bounded backoff; the budget resets once a stream stays connected long enough.
 const STREAM_CLOSE_MS = 1000;
 const STOP_SIGNAL_MS = 1000;
+const STREAM_RECONNECT_DELAYS_MS = [100, 250, 500, 1000];
+const STREAM_STABLE_MS = 5000;
 
 const SUMMARY = {
   'needs-input': 'Agent needs input',
@@ -52,6 +56,13 @@ const attribution = (desktop) => JSON.stringify({
 });
 const unclassified = (state) => Object.values(state.episodes).some((episode) => !episode.closed
   && episode.delivery.popup.status === 'pending' && episode.delivery.toast.status === 'pending');
+const unseenOnFocused = (state, desktop) => {
+  if (desktop.status !== 'known') return false;
+  const focused = desktop.workspaces.find((workspace) => workspace.is_focused)?.id ?? null;
+  if (focused === null) return false;
+  return Object.values(state.episodes).some((episode) => !episode.closed && !episode.seen && !episode.dismissed
+    && episode.rootKey !== null && desktop.origins[episode.rootKey]?.workspaceId === focused);
+};
 
 // Generic text only: kinds, counts, project labels and the workspace label. A toast
 // about exactly one episode also carries that agent's close-up for the episode's state,
@@ -127,7 +138,9 @@ function attentionPass({ paths, execFile, lockWith, loadContext, loadConfig, rel
       state, windows, workspaces, presentations, dnd, popupKinds, instanceId, now: clock.now(), ancestors: relay.ancestors,
     });
     const projected = desktopFor(view);
-    if (attribution(view.desktop) !== attribution(projected) || (projected.status === 'known' && unclassified(view))) {
+    if (attribution(view.desktop) !== attribution(projected)
+      || (projected.status === 'known' && unclassified(view))
+      || unseenOnFocused(view, projected)) {
       // Re-projected from the locked state, so a source captured meanwhile is
       // classified with its own origin rather than as unmapped.
       await mutate(async (state) => reduceAttention(state, desktopFor(state)));
@@ -325,81 +338,125 @@ async function lifetime({
     }, FRESHNESS_MS);
     run(resync);
 
-    const stream = eventStream();
-    const shouldResync = createResyncFilter();
-    // Set once the coordinator closes the stream itself, so a signal it sent is never
-    // taken for a stop from outside.
+    let stream = null;
+    // Set once the coordinator closes the active stream itself, so a signal it sent is
+    // never taken for a stop from outside.
     let closedStream = false;
     const closeStream = () => {
+      if (stream === null) return;
       closedStream = true;
       stream.close();
     };
     let streamTimer = null;
-    const consumed = (async () => {
-      for await (const line of stream.lines) {
-        if (exitCode !== null) return null;
-        let event;
-        try {
-          event = JSON.parse(line);
-        } catch {
-          continue; // a non-JSON banner line
-        }
-        try {
-          const next = reduceTopology(topology, event, { now: clock.now(), instanceId, epoch });
-          if (next !== topology) {
-            topology = next;
-            feed.publish(topology);
-          }
-        } catch (error) {
-          return { failure: error.message };
-        }
-        const activated = event.WorkspaceActivated;
-        if (activated?.focused === true) {
-          focusChain = focusChain.then(() => onFocus(String(activated.id))).catch((error) => log(`focus: ${error.message}`));
-        }
-        if (shouldResync(event)) schedule();
-      }
-      return { failure: null };
-    })();
-    // The lines end before the child's `close` reports how it ended. A child killed by a
-    // SIGTERM or SIGINT the coordinator did not send is most likely a group stop whose
-    // signal to this process is still on its way: that stop is clean. Every other end
-    // is a failure, left to supervision.
-    const streamEnded = async () => {
-      const how = await Promise.race([stream.ended, new Promise((resolve) => {
-        streamTimer = clock.setTimeout(() => resolve(null), STREAM_CLOSE_MS);
-      })]);
-      clock.clearTimeout(streamTimer);
-      streamTimer = null;
+    let reconnectAttempts = 0;
+    let connectedAt = null;
+
+    const openStream = () => {
       if (exitCode !== null) return;
-      if (how === null) {
-        log(`niri event stream closed but its process was still running after ${STREAM_CLOSE_MS} ms`);
-        closeStream();
-        stop(1);
-        return;
-      }
-      const { code, signal } = how;
-      if (!closedStream && (signal === 'SIGTERM' || signal === 'SIGINT')) {
-        streamTimer = clock.setTimeout(() => {
-          streamTimer = null;
-          log(`niri event stream killed by ${signal}, and no stop signal followed within ${STOP_SIGNAL_MS} ms`);
+      const current = eventStream();
+      stream = current;
+      closedStream = false;
+      const shouldResync = createResyncFilter();
+
+      // The lines end before the child's `close` reports how it ended. A child killed by
+      // a SIGTERM or SIGINT the coordinator did not send is most likely a group stop
+      // whose signal to this process is still on its way: that stop is clean. An EOF
+      // exit (such as Niri disconnecting a slow client during a stall) reconnects in
+      // process with bounded backoff, leaving repeated failures and every other end to
+      // supervision.
+      const streamEnded = async () => {
+        const how = await Promise.race([current.ended, new Promise((resolve) => {
+          streamTimer = clock.setTimeout(() => resolve(null), STREAM_CLOSE_MS);
+        })]);
+        clock.clearTimeout(streamTimer);
+        streamTimer = null;
+        if (exitCode !== null) return;
+        if (how === null) {
+          log(`niri event stream closed but its process was still running after ${STREAM_CLOSE_MS} ms`);
+          closeStream();
           stop(1);
-        }, STOP_SIGNAL_MS);
-        return;
-      }
-      const end = signal !== null ? `killed by ${signal}` : code !== null ? `exit code ${code}` : 'spawn error';
-      log(`niri event stream closed (${end})`);
-      stop(1);
-    };
-    consumed.then((result) => {
-      if (result === null || exitCode !== null) return;
-      if (result.failure !== null) {
-        log(result.failure);
+          return;
+        }
+        if (stream === current) stream = null;
+        const { code, signal } = how;
+        if (!closedStream && (signal === 'SIGTERM' || signal === 'SIGINT')) {
+          streamTimer = clock.setTimeout(() => {
+            streamTimer = null;
+            log(`niri event stream killed by ${signal}, and no stop signal followed within ${STOP_SIGNAL_MS} ms`);
+            stop(1);
+          }, STOP_SIGNAL_MS);
+          return;
+        }
+        const end = signal !== null ? `killed by ${signal}` : code !== null ? `exit code ${code}` : 'spawn error';
+        if (signal === null && code !== null) {
+          if (connectedAt !== null && clock.now() - connectedAt >= STREAM_STABLE_MS) reconnectAttempts = 0;
+          connectedAt = null;
+          if (reconnectAttempts < STREAM_RECONNECT_DELAYS_MS.length) {
+            const delay = STREAM_RECONNECT_DELAYS_MS[reconnectAttempts];
+            reconnectAttempts += 1;
+            if (topology !== null && topology.connected) {
+              topology = { ...topology, connected: false, writtenAt: clock.now() };
+              feed.publish(topology);
+            }
+            log(`niri event stream closed (${end}); reconnecting in ${delay} ms (attempt ${reconnectAttempts}/${STREAM_RECONNECT_DELAYS_MS.length})`);
+            streamTimer = clock.setTimeout(() => {
+              streamTimer = null;
+              openStream();
+            }, delay);
+            return;
+          }
+          log(`niri event stream closed (${end}); reconnect failed after ${reconnectAttempts} attempts`);
+          stop(1);
+          return;
+        }
+        log(`niri event stream closed (${end})`);
         stop(1);
-        return;
-      }
-      streamEnded();
-    });
+      };
+
+      const consumed = (async () => {
+        for await (const line of current.lines) {
+          if (exitCode !== null) return null;
+          let event;
+          try {
+            event = JSON.parse(line);
+          } catch {
+            continue; // a non-JSON banner line
+          }
+          try {
+            const wasConnected = topology?.connected === true;
+            const next = reduceTopology(topology, event, { now: clock.now(), instanceId, epoch });
+            if (next !== topology) {
+              topology = next;
+              feed.publish(topology);
+            }
+            if (!wasConnected && topology?.connected === true) {
+              connectedAt = clock.now();
+              if (reconnectAttempts > 0) log('niri event stream reconnected');
+            }
+          } catch (error) {
+            return { failure: error.message };
+          }
+          const activated = event.WorkspaceActivated;
+          if (activated?.focused === true) {
+            focusChain = focusChain.then(() => onFocus(String(activated.id))).catch((error) => log(`focus: ${error.message}`));
+          }
+          if (shouldResync(event)) schedule();
+        }
+        return { failure: null };
+      })();
+
+      consumed.then((result) => {
+        if (result === null || exitCode !== null) return;
+        if (result.failure !== null) {
+          log(result.failure);
+          stop(1);
+          return;
+        }
+        streamEnded();
+      });
+    };
+
+    openStream();
 
     await done;
     clock.clearInterval(heartbeat);
