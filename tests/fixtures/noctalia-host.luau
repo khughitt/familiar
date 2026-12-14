@@ -141,7 +141,7 @@ end
 
 local UI = {}
 for _, kind in { "column", "row", "box", "label", "glyph", "image", "separator", "spacer", "progress",
-    "button", "graph", "markdown", "slider", "toggle", "dragSource", "dropZone" } do
+    "button", "graph", "markdown", "slider", "toggle", "dragSource", "dropZone", "scroll" } do
     UI[kind] = uiNode(kind)
 end
 

@@ -29,7 +29,9 @@ local function render()
     local attention: any = noctalia.state.get("familiar/attention")
     local navigation: any = noctalia.state.get("familiar/navigation")
     local now = noctalia.nowMs()
-    local children = { ui.label({ key = "title", text = "Agent alerts", fontWeight = "bold" }) }
+    -- The title stays put; the sections scroll, since the host fixes the panel's height
+    -- and a few workspaces with alerts already outgrow it.
+    local children = {}
     local view = attention and attention.view
     local healthy = attention ~= nil and attention.health.status == "healthy"
     if not healthy or view == nil then
@@ -49,9 +51,12 @@ local function render()
             for _, id in unmapped.diagnosticIds do table.insert(ids, id) end
             table.insert(children, section("unmapped", "No known workspace", lines, ids))
         end
-        if #children == 1 then table.insert(children, ui.label({ key = "empty", text = "No current alerts" })) end
+        if #children == 0 then table.insert(children, ui.label({ key = "empty", text = "No current alerts" })) end
     end
-    panel.render(ui.column({ key = "alerts", gap = 8, padding = 12 }, children))
+    panel.render(ui.column({ key = "alerts", gap = 8, padding = 12 }, {
+        ui.label({ key = "title", text = "Agent alerts", fontWeight = "bold" }),
+        ui.scroll({ key = "sections", gap = 8, flexGrow = 1 }, children),
+    }))
 end
 
 function onOpen(_context: string, _extra: string)

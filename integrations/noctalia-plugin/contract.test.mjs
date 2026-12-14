@@ -358,6 +358,33 @@ test('right click dismisses exactly the captured IDs; a newer request on that wo
   assert.deepEqual(result.current.argv.slice(3).sort(), [capturedId, newId].sort());
 });
 
+test('the Alerts panel scrolls its sections under a fixed title, so every workspace stays reachable', () => {
+  const { t } = attentionScene();
+  const [result] = out(luau(`
+    Host.processHandler = function(argv) return { exitCode = 0, stdout = "" } end
+    Host.service()
+    Host.advance(3000)
+    local panel = Host.openPanel()
+    Host.advance(1000)
+    local function keysUnder(node, into)
+      for _, child in node.children do
+        if child.props.key then table.insert(into, child.props.key) end
+        keysUnder(child, into)
+      end
+      return into
+    end
+    local root = panel.tree
+    local scroll = root.children[2]
+    local direct = {}
+    for _, child in root.children do table.insert(direct, child.type .. ":" .. tostring(child.props.key)) end
+    emit({ direct = direct, grow = scroll and scroll.props.flexGrow, inScroll = keysUnder(scroll or { children = {} }, {}) })
+  `, steady(t.state)));
+  assert.deepEqual(result.direct, ['label:title', 'scroll:sections']);
+  assert.equal(result.grow, 1);
+  const sections = result.inScroll.filter((key) => key.startsWith('section-')).sort();
+  assert.deepEqual(sections, ['section-11', 'section-21']);
+});
+
 test('the Alerts panel dismisses per workspace when right click is intercepted', () => {
   const { t } = attentionScene();
   const [result] = out(luau(`

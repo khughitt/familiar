@@ -198,7 +198,8 @@ own output:
 - Left click runs `familiar niri focus ID` with the pill's stable ID (never an index);
   right click dismisses exactly the alerts that pill showed when it was drawn; middle
   click stays Noctalia's settings gesture. The ⚑ button opens the Alerts panel, which
-  dismisses per workspace even if right click is bound elsewhere.
+  dismisses per workspace even if right click is bound elsewhere. Its sections scroll
+  under a fixed title, since Noctalia fixes the panel's height.
 - Familiar markers (identity outline, kind glyph, count, tooltip) are drawn only while
   the heartbeat is healthy and navigation comes from the feed. Both are judged against
   this boot, whose ID the plugin reads once at start with `cat`: Noctalia 5.7's file
