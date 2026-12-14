@@ -757,6 +757,41 @@ test('heartbeat and feed renames never trigger a resync, and a rename burst coal
   await h.stop();
 });
 
+test('a terminal retitling itself many times a second neither starves nor triggers a pass', async (t) => {
+  const h = await harness(t, { windows: onWorkspace({ 101: 2 }) });
+  await h.boot();
+  const terminal = (title) => ({ id: 100, pid: 100, workspace_id: 2, title });
+  h.stream.push({ WindowsChanged: { windows: [terminal('idle')] } });
+  await h.clock.advance(200);
+  await h.quiesce();
+  const before = h.calls.windows;
+  await h.capture('codex', 'PermissionRequest', { session: 'a' }, 101);
+  h.touch('attention.json');
+  // An animated agent title: a retitle every 25 ms, for a second.
+  for (let i = 0; i < 40; i++) {
+    h.stream.push({ WindowOpenedOrChanged: { window: terminal(`spinner ${i}`) } });
+    await h.clock.advance(25);
+  }
+  await h.quiesce();
+  assert.equal(h.calls.toasts.length, 1);
+  assert.equal(h.calls.windows, before + 1);
+  await h.stop();
+});
+
+test('a steady stream of real triggers still runs a pass within the maximum wait', async (t) => {
+  const h = await harness(t);
+  await h.boot();
+  const before = h.calls.windows;
+  // A trigger every 50 ms, inside the 100 ms debounce, for a second.
+  for (let i = 0; i < 20; i++) {
+    h.touch('sessions.json');
+    await h.clock.advance(50);
+  }
+  await h.quiesce();
+  assert.equal(h.calls.windows >= before + 2, true, `passes during the stream: ${h.calls.windows - before}`);
+  await h.stop();
+});
+
 // --- crash history ---------------------------------------------------------------------------
 
 const readHealthFile = async (h) => JSON.parse(await readFile(h.paths.attentionHealthPath, 'utf8'));

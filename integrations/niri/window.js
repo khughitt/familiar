@@ -23,12 +23,35 @@ export function mapSessionsToWindows(sessions, windows, { ancestors = procAncest
   return map;
 }
 
-// niri's event stream tags each event with a single top-level key. Any Window*
-// or Workspace* event can change which workspace a window sits on — including
-// the plain move that `WindowOpenedOrChanged` reports — so all of them
-// invalidate the map. Resyncing is one `niri msg` round trip; it keeps workspace
-// awareness current after a terminal moves.
-export function shouldResync(event) {
-  const kind = Object.keys(event ?? {})[0] ?? '';
-  return kind.startsWith('Window') || kind.startsWith('Workspace');
+// niri's event stream tags each event with a single top-level key. Attribution reads
+// only which windows exist, their pids and their workspaces, and the workspace rows, so
+// only an event that can change one of those invalidates the map: a terminal moved to
+// another workspace (the plain move `WindowOpenedOrChanged` reports), a window opened
+// or closed, any Workspace* event. A window that only retitles itself is skipped: an
+// agent's animated terminal title does that tens of times a second, and resyncing on
+// each would keep the debounce from ever running a pass. Focus, urgency and layout
+// events change nothing attribution reads. One filter per event stream: it learns the
+// windows from the stream's own snapshot.
+export function createResyncFilter() {
+  const placement = new Map();
+  const placed = (window) => `${window.pid}:${window.workspace_id}`;
+  return (event) => {
+    const kind = Object.keys(event ?? {})[0] ?? '';
+    if (kind === 'WindowsChanged') {
+      placement.clear();
+      for (const window of event.WindowsChanged.windows) placement.set(window.id, placed(window));
+      return true;
+    }
+    if (kind === 'WindowOpenedOrChanged') {
+      const { window } = event.WindowOpenedOrChanged;
+      if (placement.get(window.id) === placed(window)) return false;
+      placement.set(window.id, placed(window));
+      return true;
+    }
+    if (kind === 'WindowClosed') {
+      placement.delete(event.WindowClosed.id);
+      return true;
+    }
+    return kind.startsWith('Workspace');
+  };
 }

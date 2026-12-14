@@ -18,9 +18,11 @@ import { popupKindsOf } from '../../src/config.js';
 import { readDnd, sendToast } from '../noctalia/adapter.js';
 import { projectDesktop, resolvePresentations } from './attention.js';
 import { createLatestWriter, niriWorkspacesPath, reduceTopology } from './topology.js';
-import { shouldResync } from './window.js';
+import { createResyncFilter } from './window.js';
 
 const DEBOUNCE_MS = 100;
+// However steady the triggers, a scheduled pass runs within this long of the first.
+const DEBOUNCE_MAX_MS = 500;
 const FRESHNESS_MS = 1000;
 const HEARTBEAT_MS = 2000;
 const WINDOWS_TIMEOUT_MS = 2000;
@@ -273,17 +275,23 @@ async function lifetime({
 
     let chain = Promise.resolve();
     let pending = null;
+    let pendingSince = null;
     const run = (task) => {
       chain = chain.then(task).catch((error) => log(`attention: ${error.message}`));
       return chain;
     };
+    // Trailing debounce, capped: each trigger pushes the pass back by DEBOUNCE_MS, but
+    // never past DEBOUNCE_MAX_MS after the first trigger it is still waiting on.
     function schedule() {
       if (exitCode !== null) return;
+      const now = clock.now();
+      pendingSince ??= now;
       clock.clearTimeout(pending);
       pending = clock.setTimeout(() => {
         pending = null;
+        pendingSince = null;
         run(resync);
-      }, DEBOUNCE_MS);
+      }, Math.min(DEBOUNCE_MS, pendingSince + DEBOUNCE_MAX_MS - now));
     }
 
     // A visit marks seen only what it found unseen there, rechecked under the lock; with
@@ -318,6 +326,7 @@ async function lifetime({
     run(resync);
 
     const stream = eventStream();
+    const shouldResync = createResyncFilter();
     // Set once the coordinator closes the stream itself, so a signal it sent is never
     // taken for a stop from outside.
     let closedStream = false;

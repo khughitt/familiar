@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mapSessionsToWindows, niriWindowsPath, shouldResync } from '../integrations/niri/window.js';
+import { mapSessionsToWindows, niriWindowsPath, createResyncFilter } from '../integrations/niri/window.js';
 
 // The agent runs inside a terminal; niri knows the terminal's pid, not the
 // agent's. Walking the agent's ancestors until one matches a window pid is the
@@ -42,15 +42,24 @@ test('the workspace map path stays at the Niri integration seam', () => {
   assert.equal(niriWindowsPath({ stateDir: '/state' }), '/state/niri-windows.json');
 });
 
-test('the map is NOT fixed for the life of a session — every window/workspace event invalidates it', () => {
+test('every placement change invalidates the map; a retitle or focus change does not', () => {
   // A terminal moved to another workspace is the common case, and the one that
   // leaves workspace awareness pointing at the prior workspace.
-  assert.equal(shouldResync({ WindowOpenedOrChanged: { window: {} } }), true);
+  const shouldResync = createResyncFilter();
+  const win = (extra = {}) => ({ id: 7, pid: 70, workspace_id: 2, title: 'a', ...extra });
+  assert.equal(shouldResync({ WindowsChanged: { windows: [win()] } }), true);
+  assert.equal(shouldResync({ WindowOpenedOrChanged: { window: win({ title: 'b' }) } }), false);
+  assert.equal(shouldResync({ WindowOpenedOrChanged: { window: win({ workspace_id: 3, title: 'b' }) } }), true);
+  assert.equal(shouldResync({ WindowOpenedOrChanged: { window: win({ workspace_id: 3, title: 'c' }) } }), false);
+  assert.equal(shouldResync({ WindowOpenedOrChanged: { window: win({ id: 8, pid: 80 }) } }), true);
   assert.equal(shouldResync({ WindowClosed: { id: 7 } }), true);
-  assert.equal(shouldResync({ WindowsChanged: { windows: [] } }), true);
+  assert.equal(shouldResync({ WindowOpenedOrChanged: { window: win({ workspace_id: 3 }) } }), true);
   assert.equal(shouldResync({ WorkspaceActivated: { id: 2 } }), true);
   assert.equal(shouldResync({ WorkspacesChanged: { workspaces: [] } }), true);
 
+  assert.equal(shouldResync({ WindowFocusChanged: { id: 7 } }), false);
+  assert.equal(shouldResync({ WindowUrgencyChanged: { id: 7, urgent: true } }), false);
+  assert.equal(shouldResync({ WindowLayoutsChanged: { changes: [] } }), false);
   assert.equal(shouldResync({ KeyboardLayoutsChanged: {} }), false);
   assert.equal(shouldResync({}), false);
 });

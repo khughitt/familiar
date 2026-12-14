@@ -119,7 +119,12 @@ refuses to start). It keeps three paths apart so none can stall another:
   exactly these keys: `schema`, `instanceId`, `epoch`, `owner`, `writtenAt`, `stopped`
   and `crashedAt`. Schema 1 is invalid for every reader. See "Crash history" below.
 - **Attention**: debounced passes that take the presentation lock only when attribution
-  changed or an episode awaits classification, with all IPC outside the lock. Focus
+  changed or an episode awaits classification, with all IPC outside the lock. A pass runs
+  100 ms after its last trigger, and never later than 500 ms after its first. Triggers
+  are the state files the observer writes and the Niri events that can move
+  attribution: a window opened, closed or moved to another workspace, and any
+  workspace event. A terminal retitling itself (an agent's animated title does so many
+  times a second), focus, urgency and layout changes are not triggers. Focus
   changes take the lock only to mark unseen episodes on the newly focused workspace.
 
 DND is polled with the heartbeat. `familiar-niri sync` runs one pass of the same work
