@@ -54,12 +54,14 @@ local healthRecord: any = nil
 local healthInvalid = false
 -- Heavy work under way, by name and start. Work still here was aborted: it is done again,
 -- but only after a pause, since the load that aborted it probably lasts, and four tries
--- span 15 s while five overruns in a minute stop the service.
+-- span 15 s while five overruns in a minute stop the service. The workspace feed is trusted
+-- for only two seconds, and is small enough to try again sooner.
 local RETRY_MS = 5000
+local FEED_RETRY_MS = 500
 local started: { [string]: number } = {}
-local function begin(work: string): boolean
+local function begin(work: string, pause: number): boolean
     local now = noctalia.nowMs()
-    if started[work] ~= nil and math.abs(now - started[work]) < RETRY_MS then return false end
+    if started[work] ~= nil and math.abs(now - started[work]) < pause then return false end
     started[work] = now
     return true
 end
@@ -111,7 +113,7 @@ local function publishAttention(health: any)
         and sent.health.crashes == health.crashes and sent.health.unstable == health.unstable then
         return
     end
-    if not begin("publish attention") then return end
+    if not begin("publish attention", RETRY_MS) then return end
     local value = { view = view, viewError = viewError, configError = configError, health = health }
     noctalia.state.set(ATTENTION, value)
     sentAttention = value
@@ -124,7 +126,8 @@ local function read(name: string, file: string, handle: (string?) -> ())
     if stateDir == nil or reading[name] then return end
     reading[name] = noctalia.readFileAsync(stateDir .. file, function(data: string?, _err: string?)
         reading[name] = false
-        if data == bytes[name] or not begin("read " .. name) then return end
+        if data == bytes[name] then return end
+        if not begin("read " .. name, if name == "topology" then FEED_RETRY_MS else RETRY_MS) then return end
         handle(data)
         bytes[name] = data
         finish("read " .. name)

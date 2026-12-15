@@ -260,8 +260,8 @@ plugin both avoids it and recovers from it:
 
 - A service tick that finds nothing new serialises nothing. The attention view is
   published only when its file, its health or a fault changed. Work an aborted callback
-  left unfinished is done again after 5 s, not at once: five overruns in a minute stop
-  the service.
+  left unfinished is done again after 5 s (500 ms for the workspace feed), not at once:
+  five overruns in a minute stop the service.
 - The service publishes a sign of life each second, after a finished tick. A widget that
   has run 6 s without one (time suspended does not count) shows "Agent alerts stopped —
   the service will be reloaded", withdraws attribution and marks navigation unavailable.

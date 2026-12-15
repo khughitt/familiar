@@ -1301,6 +1301,29 @@ for (const name of ['decode " .. Host.files["' + STATE + '/attention.json"] .. "
   });
 }
 
+// The feed is trusted for two seconds, so its retry cannot wait as long as the view's.
+test('an overrun reading the workspace feed does not drop attribution, and a burst of them stays under the limit', () => {
+  const { t } = attentionScene();
+  const run = (times) => out(luau(`
+    local service = Host.service()
+    local b = Host.widget("HDMI-A-1")
+    Host.advance(3990)
+    local path = "${STATE}/niri-workspaces.json"
+    for _, event in D.events do
+      if event.path == path and event.at == ${T0 + 4000} then service:overrunIn("decode " .. event.bytes, ${times}) end
+    end
+    local withdrawn = 0
+    for _ = 1, 300 do
+      Host.advance(10)
+      if b:find("status-nav") ~= nil or not string.find(b:find("ws-21").props.tooltip, "Approval requested", 1, true) then withdrawn += 1 end
+    end
+    emit({ overruns = service.overruns, withdrawn = withdrawn })
+  `, steady(t.state)))[0];
+  assert.deepEqual(run(1), { overruns: 1, withdrawn: 0 });
+  const burst = run(1000);
+  assert.ok(burst.overruns >= 2 && burst.overruns < 5, `${burst.overruns} overruns`);
+});
+
 test('a stopped service is named, its last state is not vouched for, and the host is asked to reload it', () => {
   const { t } = attentionScene();
   const [result] = out(luau(`
@@ -1402,10 +1425,14 @@ test('the Alerts panel does not present a stopped service\'s last view as curren
     service:autoDisable()
     Host.advance(10000)
     local status = panel:find("status")
-    emit({ live = live, stopped = panel:keys("section-"), text = status and status.props.text })
+    local stopped, text = panel:keys("section-"), status and status.props.text
+    Host.now -= 60000 -- the clock is set back
+    panel:call("update")
+    emit({ live = live, stopped = stopped, text = text, setBack = panel:keys("section-") })
   `, steady(t.state)));
   assert.equal(result.live.length, 2);
   assert.deepEqual(result.stopped, {}); // an empty list, as the fixture encodes it
+  assert.deepEqual(result.setBack, {});
   assert.equal(result.text, 'Agent alerts stopped — the service will be reloaded');
 });
 
