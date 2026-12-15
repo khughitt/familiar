@@ -316,6 +316,61 @@ test('an agy in-flight hold outlasts unrelated observations and ends at its row\
   assert.equal(only(t.episodesOf('agy:g')).kind, 'completion');
 });
 
+// Claude Code starts another turn when a background shell or monitor ends, so a Stop that
+// leaves one running has not finished the work; relay's row reads done all the same.
+const inFlight = (...types) => types.map((type, i) => ({ id: `t${i}`, type, status: 'running', description: 'work' }));
+
+test('a Claude Stop with a shell or monitor still running opens no completion until one ends with none', () => {
+  for (const type of ['shell', 'monitor']) {
+    const { t, send } = scenario();
+    send('claude-code', 'UserPromptSubmit', { session: 'c' });
+    send('claude-code', 'Stop', { session: 'c', background: inFlight(type) });
+    send('claude-code', 'Notification:idle_prompt', { session: 'c' });
+    assert.equal(t.episodesOf('claude-code:c').length, 0, type);
+    send('claude-code', 'Stop', { session: 'c', background: [] }); // a wake answered without a tool
+    assert.equal(only(t.episodesOf('claude-code:c')).kind, 'completion', type);
+  }
+});
+
+test('a Claude shell wait holds without its envelope, and across a restart', () => {
+  const { t, r, send } = scenario();
+  send('claude-code', 'UserPromptSubmit', { session: 'c' });
+  r.apply(nativeEvent('claude-code', 'Stop', { session: 'c', background: inFlight('shell') }));
+  t.observe(r.rows());
+  t.restart();
+  t.observe(r.rows());
+  assert.equal(t.episodesOf('claude-code:c').length, 0);
+});
+
+test('a delayed Claude shell-wait envelope does not hide the Stop that ended the work', () => {
+  const { t, r, send } = scenario();
+  send('claude-code', 'UserPromptSubmit', { session: 'c' });
+  const waiting = nativeEvent('claude-code', 'Stop', { session: 'c', background: inFlight('shell') });
+  const ended = nativeEvent('claude-code', 'Stop', { session: 'c', background: [] });
+  r.apply(waiting);
+  r.apply(ended);
+  t.observe(r.rows(), waiting, t.revision + 1, { snapshotAhead: 1 });
+  t.observe(r.rows(), ended, t.revision);
+  assert.equal(only(t.episodesOf('claude-code:c')).kind, 'completion');
+});
+
+test('a shell still running does not hide a Claude approval or error', () => {
+  for (const [native, kind] of [['Notification:permission_prompt', 'needs-approval'], ['StopFailure', 'error']]) {
+    const { t, send } = scenario();
+    send('claude-code', 'UserPromptSubmit', { session: 'c' });
+    send('claude-code', 'Stop', { session: 'c', background: inFlight('shell') });
+    send('claude-code', native, { session: 'c' });
+    assert.equal(only(t.episodesOf('claude-code:c')).kind, kind);
+  }
+});
+
+test('a Claude Stop whose background report is unreadable still completes the turn', () => {
+  const { t, send } = scenario();
+  send('claude-code', 'UserPromptSubmit', { session: 'c' });
+  send('claude-code', 'Stop', { session: 'c', background: 'unreadable' });
+  assert.equal(only(t.episodesOf('claude-code:c')).kind, 'completion');
+});
+
 test('a repeated Stop from a harness that reports working is not a second completion', () => {
   const { t, send } = scenario();
   send('claude-code', 'UserPromptSubmit', { session: 'c' });

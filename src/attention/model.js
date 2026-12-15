@@ -6,6 +6,7 @@
 import { createHash } from 'node:crypto';
 import { adapterFor } from 'relay';
 import { HARNESSES } from '../bus/harnesses.js';
+import { readShellWait, stateWithShells } from '../bus/shell-wait.js';
 import { EPISODE_KINDS } from './kinds.js';
 
 export class AttentionSchemaError extends Error {
@@ -318,7 +319,7 @@ function observe(state, input) {
   state.registry = snapshot === null ? { generation: null, revision: null }
     : { generation: snapshot.generation, revision: snapshot.revision };
 
-  const rows = snapshot === null ? [] : Object.values(snapshot.agents);
+  const rows = snapshot === null ? [] : Object.values(snapshot.agents).map(readShellWait);
   const keyed = rows.map((row) => [sourceKeyFor(state, snapshot.generation, row), row]);
   const keyOfAgent = new Map(keyed.map(([key, row]) => [row.id, key]));
   for (const key of Object.keys(state.sources)) if (!keyOfAgent.has(state.sources[key].agentId) || keyOfAgent.get(state.sources[key].agentId) !== key) endSource(ctx, key);
@@ -361,7 +362,8 @@ function observe(state, input) {
           // A Stop's first fire (stop_hook_active false) ends a turn of its own; a re-fire
           // after a Stop hook's block continues the same one.
           const newTurn = TURN_START_UNREPORTED.has(event.harness) && event.kind === 'turn-end' && event.stopHookActive === false;
-          transition(ctx, key, adapter.reduceState(level, source.state, { background }), current, { newTurn });
+          const reduced = adapter.reduceState(level, source.state, { background });
+          transition(ctx, key, stateWithShells(reduced, background), current, { newTurn });
         }
       }
       source.frontier = revision;

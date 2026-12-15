@@ -377,18 +377,18 @@ test('projection keeps checkout labels and repository anchors for path and remot
 });
 
 for (const { name, steps } of [
-  { name: 'a snapshot holding relay\'s shell-background-reduced state projects to idle', steps: [
-    { nativeEvent: 'Stop', types: ['shell'], state: 'done' },
+  { name: 'a Stop with a shell running and its idle prompt both project idle', steps: [
+    { nativeEvent: 'Stop', types: ['shell'], state: 'idle' },
     { nativeEvent: 'Notification:idle_prompt', state: 'idle' },
   ] },
   { name: 'an agent Stop projects working and its agent-only idle prompt projects needs-input', steps: [
     { nativeEvent: 'Stop', types: ['subagent'], state: 'working' },
     { nativeEvent: 'Notification:idle_prompt', state: 'needs-input' },
   ] },
-  { name: 'mixed work then shell-only Stop and idle prompt project working, done and idle', steps: [
+  { name: 'mixed work, a shell-only Stop and a Stop with nothing running project working, idle and done', steps: [
     { nativeEvent: 'Stop', types: ['subagent', 'shell'], state: 'working' },
-    { nativeEvent: 'Stop', types: ['shell'], state: 'done' },
-    { nativeEvent: 'Notification:idle_prompt', state: 'idle' },
+    { nativeEvent: 'Stop', types: ['shell'], state: 'idle' },
+    { nativeEvent: 'Stop', types: [], state: 'done' },
   ] },
 ]) test(name, async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'familiar-background-projection-'));
