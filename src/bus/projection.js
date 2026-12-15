@@ -1,4 +1,5 @@
 import { sameBasis } from './sessions.js';
+import { readShellWait } from './shell-wait.js';
 
 const sameTerminal = (a, b) => a.pid === b.pid && a.starttime === b.starttime;
 // The status line's agent token: a root row's own background count, when relay reports one.
@@ -13,7 +14,7 @@ const endedRecord = (record, seq) => ({
 });
 
 export function foldRootStates(rows) {
-  const folded = new Map(rows.filter((row) => row.scope !== 'worker').map((row) => [row.id, { ...row }]));
+  const folded = new Map(rows.filter((row) => row.scope !== 'worker').map((row) => [row.id, readShellWait(row)]));
   for (const worker of rows.filter((row) => row.scope === 'worker')) {
     const root = folded.get(worker.root);
     if (root && worker.updatedAt > root.updatedAt) {

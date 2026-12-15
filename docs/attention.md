@@ -46,6 +46,11 @@ generation. Kinds are `needs-input`, `needs-approval`, `error` and `completion`.
   Stop that ends the chain (`fullyIdle` true, or not reported) opens the one completion.
   When the registry has moved past that Stop by the time familiar reads it, the row may
   already be a later Stop, so no hold is set and the row is read as it stands.
+- Claude Code starts another turn by itself when a background shell or monitor ends. A
+  Stop that leaves one running reads as `idle` in the attention state, the pet and the
+  identity feed, and opens nothing; the Stop with nothing left running opens the one
+  completion. Claude does not say whether a shell will ever end, so a question asked
+  beside a running server is not announced either. Approvals and errors are unaffected.
 - Completed-turn history outlives the marker: passive idle (OpenCode's
   `done → idle → idle`) and a late Claude idle prompt keep the same episode, its
   dispositions and its delivery decisions, so neither can announce the turn twice.
