@@ -34,7 +34,11 @@ local function render()
     local children = {}
     local view = attention and attention.view
     local healthy = attention ~= nil and attention.health.status == "healthy"
-    if not healthy or view == nil then
+    -- The service publishes a sign of life; the widget is what reloads a stopped one.
+    local alive: any = noctalia.state.get(P.SERVICE_ALIVE)
+    if alive ~= nil and now - alive >= P.SERVICE_SILENT_MS then
+        table.insert(children, ui.label({ key = "status", text = P.SERVICE_STOPPED_LABEL }))
+    elseif not healthy or view == nil then
         table.insert(children, ui.label({ key = "status", text = (attention and (attention.configError or attention.viewError)) or P.DISCONNECTED_LABEL }))
     else
         local rows = (navigation and navigation.rows) or {}

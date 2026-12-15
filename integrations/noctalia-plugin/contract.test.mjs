@@ -1195,7 +1195,8 @@ test('motion cadences: a finite arrival, a 200 ms pulse until seen, and static o
 });
 
 // The widget's own timer is what is counted; once the service has published, its 50 ms
-// polling changes nothing the widget draws, so it is stopped to keep the run short.
+// polling changes nothing the widget draws, so only its sign of life is kept, to keep the
+// run short.
 test('a static hour costs 1800 widget updates', () => {
   const t = traceAttention({ start: T0 - 100_000 });
   t.observe([]);
@@ -1205,6 +1206,11 @@ test('a static hour costs 1800 widget updates', () => {
     local b = Host.widget("HDMI-A-1")
     Host.advance(1000)
     service.alive = false
+    local function beat()
+      service.env.noctalia.state.set("familiar/alive", Host.now)
+      Host.at(1000, beat)
+    end
+    beat()
     local start = b.updates
     Host.advance(3600000)
     emit({ staticHour = b.updates - start, interval = b.interval })
@@ -1228,6 +1234,179 @@ test('reduced or off motion, DND and an unhealthy coordinator are static', () =>
     `, steady(state)));
     assert.equal(result.interval, 2000, JSON.stringify(change));
   }
+});
+
+// --- a service the host stopped ------------------------------------------------------------------
+
+// Every callback has 25 ms of CPU in Noctalia, and three overruns in a row stop the service
+// for good, so a tick that finds nothing new must not serialise anything.
+test('a quiet desktop encodes no attention and republishes nothing', () => {
+  const { t } = attentionScene();
+  const [result] = out(luau(`
+    local service = Host.service()
+    Host.advance(3000)
+    local encodes, attention, navigation = service.encodes, service.sets["familiar/attention"], service.sets["familiar/navigation"]
+    Host.advance(10000)
+    emit({ encodes = service.encodes - encodes, attention = service.sets["familiar/attention"] - attention,
+      navigation = service.sets["familiar/navigation"] - navigation })
+  `, steady(t.state)));
+  // The feed is rewritten every second; its rows, not the view, are compared by content.
+  assert.ok(result.encodes <= 10, `${result.encodes} encodes in 200 ticks`);
+  assert.equal(result.attention, 0);
+  assert.equal(result.navigation, 0);
+});
+
+// An overrun aborts the callback where it stands. What it was doing must be done again,
+// not counted as done; but under a burst of host load the same work overruns again, and
+// five overruns in a minute stop the service, so it is not repeated at once.
+for (const name of ['decode " .. Host.files["' + STATE + '/attention.json"] .. "', 'set familiar/attention']) {
+  const what = name.split(' ')[0];
+  const scene = () => {
+    const { t, send } = attentionScene();
+    const before = structuredClone(t.state);
+    send('codex', 'PermissionRequest', { session: 'd' });
+    t.desktop({ focused: '10', origins: { 'codex:a': '21', 'claude-code:b': '11', 'codex:c': '11', 'codex:d': '20' } });
+    const desk = steady(before);
+    desk.events.push({ at: T0 + 4100, file: 'attention.json', value: t.state });
+    return desk;
+  };
+  test(`an overrun in ${what} loses no update`, () => {
+    const [result] = out(luau(`
+      local service = Host.service()
+      local b = Host.widget("HDMI-A-1")
+      Host.advance(4105)
+      local early = b:find("ws-20").props.tooltip
+      service:overrunIn("${name}")
+      Host.advance(6000)
+      emit({ early = early, late = b:find("ws-20").props.tooltip, overruns = service.overruns, logs = #Host.logs })
+    `, scene()));
+    assert.equal(result.early.includes('Approval requested'), false);
+    assert.deepEqual([result.overruns, result.logs], [1, 1]);
+    assert.match(result.late, /Approval requested/);
+  });
+  test(`an overrun in ${what} that repeats for 15 s stays under the host's limit`, () => {
+    const [result] = out(luau(`
+      local service = Host.service()
+      local b = Host.widget("HDMI-A-1")
+      Host.advance(4105)
+      service:overrunIn("${name}", 1000)
+      Host.advance(15000)
+      local overruns = service.overruns
+      service.overrun = nil
+      Host.advance(6000)
+      emit({ overruns = overruns, late = b:find("ws-20").props.tooltip })
+    `, scene()));
+    assert.ok(result.overruns >= 2 && result.overruns < 5, `${result.overruns} overruns`);
+    assert.match(result.late, /Approval requested/);
+  });
+}
+
+test('a stopped service is named, its last state is not vouched for, and the host is asked to reload it', () => {
+  const { t } = attentionScene();
+  const [result] = out(luau(`
+    local service = Host.service()
+    Host.processHandler = function(argv)
+      if argv[1] == "touch" then Host.at(50, function() service = Host.service() end) end
+      return { exitCode = 0, stdout = "" }
+    end
+    local b = Host.widget("HDMI-A-1")
+    Host.advance(5000)
+    local function shown()
+      local health, nav = b:find("status-health"), b:find("status-nav")
+      return { health = health and health.props.tooltip, nav = nav and nav.props.tooltip, enabled = b:find("ws-21").props.enabled,
+        attributed = string.find(b:find("ws-21").props.tooltip, "Approval requested", 1, true) ~= nil }
+    end
+    local live = shown()
+    service:autoDisable()
+    local stoppedAt = Host.now
+    local mark = #Host.processes
+    repeat Host.advance(10) until #Host.processes > mark or Host.now > stoppedAt + 60000
+    local detected, command = Host.now - stoppedAt, Host.processes[mark + 1]
+    local stopped = shown()
+    Host.advance(1000)
+    emit({ live = live, detected = detected, command = command, stopped = stopped, recovered = shown(),
+      touches = #Host.ran("touch") })
+  `, steady(t.state)));
+  const live = { enabled: true, attributed: true };
+  assert.deepEqual(result.live, live);
+  // Writing service.luau is what makes Noctalia reload the entry.
+  assert.deepEqual(result.command?.argv, ['touch', '/plugins/familiar/service.luau']);
+  assert.ok(result.detected > 4000 && result.detected <= 10_000, `${result.detected} ms to notice`);
+  assert.deepEqual(result.stopped, { health: 'Agent alerts stopped — the service will be reloaded', nav: 'Workspace navigation unavailable', enabled: false, attributed: false });
+  assert.deepEqual(result.recovered, live);
+  assert.equal(result.touches, 1);
+});
+
+test('a service that was only held up is trusted again at its next sign of life', () => {
+  const { t } = attentionScene();
+  const [result] = out(luau(`
+    Host.processHandler = function(argv) return { exitCode = 0, stdout = "" } end
+    local service = Host.service()
+    local b = Host.widget("HDMI-A-1")
+    Host.advance(5030) -- between reads, which a stall delays but does not lose
+    service.alive = false
+    repeat Host.advance(10) until b:find("status-health") ~= nil or Host.now > ${T0} + 60000
+    local held = b:find("status-health") ~= nil
+    service.alive = true
+    service:schedule()
+    Host.advance(100)
+    emit({ held = held, after = b:find("status-health") ~= nil, enabled = b:find("ws-21").props.enabled })
+  `, steady(t.state)));
+  assert.deepEqual(result, { held: true, after: false, enabled: true });
+});
+
+test('reloads that do not help back off, and every bar shares them', () => {
+  const { t } = attentionScene();
+  const [result] = out(luau(`
+    local service = Host.service()
+    Host.processHandler = function(argv) return { exitCode = 0, stdout = "" } end
+    Host.widget("HDMI-A-1")
+    Host.widget("DP-1")
+    Host.advance(3000)
+    service:autoDisable()
+    Host.advance(3600000)
+    local at = {}
+    for _, record in Host.ran("touch") do table.insert(at, record.at) end
+    emit({ at = at })
+  `, steady(t.state, 3000)));
+  assert.ok(Array.isArray(result.at), 'the service was never reloaded');
+  const gaps = result.at.slice(1).map((at, i) => Math.round((at - result.at[i]) / 60_000));
+  assert.deepEqual(gaps, [1, 5, 15, 15, 15]);
+});
+
+test('time the desktop spent suspended is not silence', () => {
+  const { t } = attentionScene();
+  const scene = steady(t.state, 5000);
+  for (let at = T0 + 8 * 3600_000; at <= T0 + 8 * 3600_000 + 20_000; at += 1000) {
+    scene.events.push({ at, file: 'niri-workspaces.json', value: topologyAt(at) }, { at, file: 'attention-health.json', value: healthAt(at) });
+  }
+  const [result] = out(luau(`
+    Host.processHandler = function(argv) return { exitCode = 0, stdout = "" } end
+    Host.service()
+    Host.widget("HDMI-A-1")
+    Host.advance(5000)
+    Host.suspend(8 * 3600000 - 5000)
+    Host.advance(15000)
+    emit({ touches = #Host.ran("touch") })
+  `, scene));
+  assert.equal(result.touches, 0);
+});
+
+test('the Alerts panel does not present a stopped service\'s last view as current', () => {
+  const { t } = attentionScene();
+  const [result] = out(luau(`
+    local service = Host.service()
+    Host.advance(3000)
+    local panel = Host.openPanel()
+    local live = panel:keys("section-")
+    service:autoDisable()
+    Host.advance(10000)
+    local status = panel:find("status")
+    emit({ live = live, stopped = panel:keys("section-"), text = status and status.props.text })
+  `, steady(t.state)));
+  assert.equal(result.live.length, 2);
+  assert.deepEqual(result.stopped, {}); // an empty list, as the fixture encodes it
+  assert.equal(result.text, 'Agent alerts stopped — the service will be reloaded');
 });
 
 test('a workspace event reaches widget state within 100 ms through the real writer and worst-phase polling', async () => {

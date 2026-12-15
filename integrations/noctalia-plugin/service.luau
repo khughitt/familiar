@@ -6,6 +6,10 @@
 -- what the widgets and the panel draw through noctalia.state, only when it changed, and
 -- sends the one health notice a disconnection or an unstable episode earns (checking DND
 -- itself first).
+--
+-- Noctalia 5.7 aborts a callback at 25 ms of CPU and, after three in a row (or five in a
+-- minute), stops the service for good. So a tick that finds nothing new serialises nothing,
+-- aborted work is done again (not at once), and a sign of life lets the widgets see a stop.
 
 local P = require("./presentation.luau")
 
@@ -48,15 +52,31 @@ local view: any = nil
 local viewError: string? = nil
 local healthRecord: any = nil
 local healthInvalid = false
+-- Heavy work under way, by name and start. Work still here was aborted: it is done again,
+-- but only after a pause, since the load that aborted it probably lasts, and four tries
+-- span 15 s while five overruns in a minute stop the service.
+local RETRY_MS = 5000
+local started: { [string]: number } = {}
+local function begin(work: string): boolean
+    local now = noctalia.nowMs()
+    if started[work] ~= nil and math.abs(now - started[work]) < RETRY_MS then return false end
+    started[work] = now
+    return true
+end
+local function finish(work: string)
+    started[work] = nil
+end
+
 local tick = 0
-local published: { [string]: string } = {}
+local beatAt = -math.huge
 
 -- The read-only fallback: generation changes whenever the feed becomes trusted again,
 -- so a reply that started before cannot overwrite it.
 local fallback = { inflight = false, startedAt = -math.huge, rows = nil :: any, at = -math.huge, failed = false }
 local feedGeneration = 0
 local feedTrusted = false
-local lastRows: any = nil
+local NO_ROWS = {}
+local lastRows: any = NO_ROWS
 
 local disconnected = false
 local unhealthySince: number? = nil
@@ -71,11 +91,31 @@ local unstableGeneration = 0
 -- Shared by both notices: at most one a minute, whichever asks.
 local noticeAt = -math.huge
 
-local function publish(key: string, value: any)
+-- The rows are a new table at every feed write (each second), so once their identity has
+-- changed they are compared by content: a dozen small rows, never the attention view.
+local sentNavigation = { mode = "", rows = nil :: any, encoded = "" }
+local function publishNavigation(mode: string, rows: any)
+    if sentNavigation.mode == mode and sentNavigation.rows == rows then return end
+    local value = { mode = mode, rows = rows }
     local encoded = noctalia.json.encode(value)
-    if published[key] == encoded then return end
-    published[key] = encoded
-    noctalia.state.set(key, value)
+    if encoded ~= sentNavigation.encoded then noctalia.state.set(NAVIGATION, value) end
+    sentNavigation = { mode = mode, rows = rows, encoded = encoded }
+end
+
+-- `view` is a new table only when attention.json's bytes changed; the rest are scalars.
+local sentAttention: any = nil
+local function publishAttention(health: any)
+    local sent = sentAttention
+    if sent ~= nil and sent.view == view and sent.viewError == viewError and sent.configError == configError
+        and sent.health.status == health.status and sent.health.disconnected == health.disconnected
+        and sent.health.crashes == health.crashes and sent.health.unstable == health.unstable then
+        return
+    end
+    if not begin("publish attention") then return end
+    local value = { view = view, viewError = viewError, configError = configError, health = health }
+    noctalia.state.set(ATTENTION, value)
+    sentAttention = value
+    finish("publish attention")
 end
 
 local evaluate: () -> ()
@@ -84,9 +124,10 @@ local function read(name: string, file: string, handle: (string?) -> ())
     if stateDir == nil or reading[name] then return end
     reading[name] = noctalia.readFileAsync(stateDir .. file, function(data: string?, _err: string?)
         reading[name] = false
-        if data == bytes[name] then return end
-        bytes[name] = data
+        if data == bytes[name] or not begin("read " .. name) then return end
         handle(data)
+        bytes[name] = data
+        finish("read " .. name)
         evaluate()
     end)
 end
@@ -170,22 +211,22 @@ function evaluate()
     local live = { now = now, bootId = bootId, desktopSession = desktopSession }
 
     local trust = P.topologyTrust(topology, live)
-    local navigation
+    local mode, rows
     if trust == "trusted" then
         if not feedTrusted then feedGeneration += 1 end
         feedTrusted = true
         lastRows = topology.workspaces
-        navigation = { mode = "feed", rows = topology.workspaces }
+        mode, rows = "feed", topology.workspaces
     else
         feedTrusted = false
         startFallback(now)
         if fallback.rows ~= nil and not fallback.failed and now - fallback.at <= FALLBACK_CURRENT_MS then
-            navigation = { mode = "fallback", rows = fallback.rows }
+            mode, rows = "fallback", fallback.rows
         else
-            navigation = { mode = "unavailable", rows = lastRows or {} }
+            mode, rows = "unavailable", lastRows
         end
     end
-    publish(NAVIGATION, navigation)
+    publishNavigation(mode, rows)
 
     local options: any = { now = now, bootId = bootId, desktopSession = desktopSession }
     if view ~= nil and view.desktop.instanceId ~= nil then options.instanceId = view.desktop.instanceId end
@@ -214,10 +255,7 @@ function evaluate()
     -- A reading that cannot state two crashes (another epoch's record, or none) shows no
     -- count it does not have; one that lasts becomes a disconnection, which hides it anyway.
     unstable = unstableEpisode and atThreshold
-    publish(ATTENTION, {
-        view = view, viewError = viewError, configError = configError,
-        health = { status = status, disconnected = down, crashes = crashes, unstable = unstable },
-    })
+    publishAttention({ status = status, disconnected = down, crashes = crashes, unstable = unstable })
 end
 
 function update()
@@ -228,6 +266,12 @@ function update()
         read("health", "/attention-health.json", onHealth)
     end
     evaluate()
+    -- Last, so that it vouches for a tick that finished.
+    local now = noctalia.nowMs()
+    if math.abs(now - beatAt) >= P.SERVICE_BEAT_MS then
+        noctalia.state.set(P.SERVICE_ALIVE, now)
+        beatAt = now
+    end
 end
 
 -- The boot this desktop runs in, read once with `cat`: Noctalia 5.7's readFileAsync asks

@@ -44,6 +44,11 @@ test('an unseen request overnight costs at most five widget updates a second', (
     local b = Host.widget("HDMI-A-1")
     Host.advance(1000)
     service.alive = false
+    local function beat()
+      service.env.noctalia.state.set("familiar/alive", Host.now)
+      Host.at(1000, beat)
+    end
+    beat()
     Host.compareRenders = false
     local start = b.updates
     Host.advance(8 * 3600000)

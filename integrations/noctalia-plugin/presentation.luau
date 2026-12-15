@@ -17,6 +17,7 @@ P.CLAUDE_HINT = "Claude sub-agents share one session here: another sub-agent's a
 P.WITHHELD_LABEL = "Completion withheld — worker status unconfirmed"
 P.DIAGNOSTIC_HINT = "Dismissing only hides this notice: the completion gate stays closed until the worker reports or the session ends, and a completion withheld meanwhile is not shown later"
 P.DND_UNKNOWN_LABEL = "Do Not Disturb status unknown — toasts and popups are not shown, and are not replayed later"
+P.SERVICE_STOPPED_LABEL = "Agent alerts stopped — the service will be reloaded"
 P.UNSTABLE_NOTICE = "Agent alerts unstable — the coordinator keeps crashing"
 
 P.HEALTH_STALE_MS = 10000
@@ -26,6 +27,10 @@ P.CRASH_HISTORY_MAX = 8
 P.UNSTABLE_CRASHES = 2
 P.HEALTH_GRACE_MS = 10000
 P.TOPOLOGY_STALE_MS = 2000
+-- The service's sign of life, and how long without one means Noctalia has stopped it.
+P.SERVICE_ALIVE = "familiar/alive"
+P.SERVICE_BEAT_MS = 1000
+P.SERVICE_SILENT_MS = 6000
 P.ARRIVAL_MS = 300
 P.PULSE_PERIOD_MS = 4000
 P.ARRIVAL_INTERVAL_MS = 16
@@ -136,6 +141,22 @@ end
 function P.unstableLabel(crashes: number): string
     local n = if crashes >= P.CRASH_HISTORY_MAX then tostring(P.CRASH_HISTORY_MAX) .. " or more" else tostring(crashes)
     return "Agent alerts unstable — the coordinator crashed " .. n .. " times in 10 minutes; alerts arriving at each crash may be lost"
+end
+
+-- How long after its nth reload a service that is still silent is reloaded again: a burst
+-- of host load passes, a service that cannot run should not toast every minute.
+local RELOAD_SPACING_MS = { 60000, 300000, 900000 }
+
+-- Whether to reload the service now, given the last reload any bar asked for ({ at, count },
+-- nil when none): the record to share if so, else nil. Reloads long past are forgotten.
+function P.nextReload(last: any, now: number): any
+    if last == nil then return { at = now, count = 1 } end
+    local since = now - last.at
+    local longest = RELOAD_SPACING_MS[#RELOAD_SPACING_MS]
+    -- A clock set back leaves `at` in the future; that reload cannot be timed, so it is past.
+    if since < 0 or since > 2 * longest then return { at = now, count = 1 } end
+    if since < RELOAD_SPACING_MS[math.min(last.count, #RELOAD_SPACING_MS)] then return nil end
+    return { at = now, count = last.count + 1 }
 end
 
 -- The attention view as `familiar attention status` prints it, read strictly: an

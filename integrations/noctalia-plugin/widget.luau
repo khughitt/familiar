@@ -4,7 +4,8 @@
 -- showed when it was drawn; middle click stays Noctalia's settings gesture. The Alerts
 -- button opens the panel, which can dismiss even if right click is bound elsewhere.
 -- Attribution is drawn only while both the coordinator and the workspace feed are
--- trusted; navigation keeps working from the service's own Niri fallback otherwise.
+-- trusted; navigation keeps working from the service's own Niri fallback otherwise. Should
+-- Noctalia stop the service, the widget says so and has it reloaded.
 
 local P = require("./presentation.luau")
 
@@ -16,6 +17,10 @@ local cadence = 0
 -- Episodes this widget found when it first saw attention are history: no arrival.
 local known: { [string]: boolean }? = nil
 local arrivals: { [string]: number } = {}
+-- How long this widget has run without the service's sign of life. Each draw adds the time
+-- since the last, up to a static tick: a suspended desktop is not a silent service.
+local silentMs = 0
+local drawnAt = noctalia.nowMs()
 
 local function withAlpha(color: string, alpha: number): string
     local a = math.clamp(alpha, 0, 1)
@@ -40,6 +45,17 @@ local function dismiss(ids: { string })
     local argv = { "familiar", "attention", "dismiss" }
     for _, id in ids do table.insert(argv, id) end
     noctalia.runAsync(argv, report("dismiss"), 2000)
+end
+
+-- Noctalia reloads an entry whose file was written, so `touch` without changing it; not
+-- `touch -c`, which never opens the file. The last reload is shared: one for all bars.
+local RELOAD = "familiar/reload"
+local function reloadService(now: number)
+    local reload = P.nextReload(noctalia.state.get(RELOAD), now)
+    if reload == nil then return end
+    noctalia.state.set(RELOAD, reload)
+    noctalia.log("familiar: the attention service stopped; reloading it (attempt " .. reload.count .. ")")
+    noctalia.runAsync({ "touch", noctalia.pluginDir() .. "/service.luau" }, report("reload the attention service"), 2000)
 end
 
 local function noteArrivals(view: any, now: number)
@@ -97,6 +113,7 @@ local cache: any = { at = -math.huge }
 
 local function derived(now: number, view: any, trusted: boolean, mode: string): (any, any)
     if cache.navigation ~= navigation or cache.attention ~= attention or cache.output ~= output
+        or cache.trusted ~= trusted or cache.mode ~= mode
         or now - cache.at >= P.STATIC_INTERVAL_MS then
         cache.pills = P.pillsFor(if trusted then view else nil, { workspaces = if navigation then navigation.rows else {} }, output, {
             now = now, attribution = trusted, navigable = mode ~= "unavailable", stale = mode == "unavailable",
@@ -108,15 +125,21 @@ local function derived(now: number, view: any, trusted: boolean, mode: string): 
             end
         end
         cache.navigation, cache.attention, cache.output, cache.at = navigation, attention, output, now
+        cache.trusted, cache.mode = trusted, mode
     end
     return cache.pills, cache.unseen
 end
 
 local function draw()
     local now = noctalia.nowMs()
+    silentMs += math.clamp(now - drawnAt, 0, P.STATIC_INTERVAL_MS)
+    drawnAt = now
+    -- What a stopped service last published, its own health included, is history.
+    local stopped = silentMs >= P.SERVICE_SILENT_MS
+    if stopped then reloadService(now) end
     local view = attention and attention.view
-    local mode = if navigation then navigation.mode else "unavailable"
-    local healthy = attention ~= nil and attention.health ~= nil and attention.health.status == "healthy"
+    local mode = if navigation and not stopped then navigation.mode else "unavailable"
+    local healthy = not stopped and attention ~= nil and attention.health ~= nil and attention.health.status == "healthy"
     local trusted = healthy and view ~= nil and mode == "feed"
     noteArrivals(view, now)
     local pills, unseen = derived(now, view, trusted, mode)
@@ -138,8 +161,10 @@ local function draw()
     -- A fault or a disconnection replaces the warnings below it; an unstable coordinator
     -- and an unknown DND status are separate warnings, shown side by side.
     local fault = attention and (attention.configError or attention.viewError)
-    local blocked = fault or (attention ~= nil and attention.health.disconnected)
-    if fault then
+    local blocked = stopped or fault or (attention ~= nil and attention.health.disconnected)
+    if stopped then
+        table.insert(children, statusNode("status-health", "⚠", "error", P.SERVICE_STOPPED_LABEL))
+    elseif fault then
         table.insert(children, statusNode("status-health", "⚠", "error", fault))
     elseif attention ~= nil and attention.health.disconnected then
         table.insert(children, statusNode("status-health", "⚠", "error", P.DISCONNECTED_LABEL))
@@ -183,6 +208,9 @@ function update()
     draw()
 end
 
+noctalia.state.watch(P.SERVICE_ALIVE, function()
+    silentMs, drawnAt = 0, noctalia.nowMs()
+end)
 noctalia.state.watch("familiar/navigation", function(value: any)
     navigation = value
     draw()

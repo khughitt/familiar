@@ -251,6 +251,30 @@ own output:
   updates) for an unseen request; otherwise static at 2 s updates. Reduced or off
   policy, DND, or an untrusted coordinator mean static distinctions only.
 
+### When Noctalia stops the service
+
+Noctalia 5.7 aborts a plugin callback at 25 ms of CPU and, after three in a row or five in
+a minute, stops that entry until it is reloaded. Its only sign is a toast; the other
+entries keep drawing what it last published. Host load can do this to light work, so the
+plugin both avoids it and recovers from it:
+
+- A service tick that finds nothing new serialises nothing. The attention view is
+  published only when its file, its health or a fault changed. Work an aborted callback
+  left unfinished is done again after 5 s, not at once: five overruns in a minute stop
+  the service.
+- The service publishes a sign of life each second, after a finished tick. A widget that
+  has run 6 s without one (time suspended does not count) shows "Agent alerts stopped —
+  the service will be reloaded", withdraws attribution and marks navigation unavailable.
+  The Alerts panel says the same.
+- The widget then has Noctalia reload the service by running `touch` on the plugin's
+  `service.luau`: Noctalia reloads an entry whose file was written. The content does not
+  change. Noctalia announces the reload in a toast, and the widget logs it. If the service
+  stays silent, it is reloaded again after 1, 5 and then every 15 minutes, counted once
+  across bars.
+
+Nothing watches the widget in the same way. If Noctalia stops a widget entry, run `touch`
+on `integrations/noctalia-plugin/widget.luau` to reload it.
+
 The plugin's Luau contract tests need the pinned Luau runtime: `node scripts/fetch-luau.mjs`.
 
 ## Limits

@@ -110,14 +110,27 @@ function Host.advance(ms: number)
     Host.now = target
 end
 
+-- The desktop sleeps: the clock moves on while nothing runs, and everything due meanwhile
+-- is delivered, late, at the wake.
+function Host.suspend(ms: number)
+    Host.now += ms
+    for _, item in queue do item.at = math.max(item.at, Host.now) end
+end
+
 -- ---------------------------------------------------------------- the desktop around the host
 
 Host.files = {}          -- path -> bytes (absent: cannot open)
 Host.decoded = {}        -- exact bytes -> literal value
 Host.env = {}            -- getenv
+Host.pluginDir = "/plugins/familiar"
 Host.readDelay = 10
 Host.watchDelay = 0      -- modeled delay before a state change reaches a watching widget
 Host.processes = {}      -- every argv the plugin ran, in order, except file reads
+function Host.ran(program: string): { any }
+    local found = {}
+    for _, record in Host.processes do if record.argv[1] == program then table.insert(found, record) end end
+    return found
+end
 Host.fileReads = {}      -- every `cat <path>` the plugin ran, answered from Host.files
 Host.processHandler = function(_argv: { string }): any
     return { exitCode = 127, stdout = "", stderr = "not found" }
@@ -150,7 +163,7 @@ function Host.vm(name: string, entry: string, options: any?): any
     local vm = setmetatable({
         name = name, entry = entry, kind = opts.kind, output = opts.output, vertical = opts.vertical == true,
         interval = opts.interval or 250, updates = 0, updateTimes = {}, renders = 0, tree = nil,
-        reads = 0, running = 0, modules = {}, alive = true, generation = 1, timerGeneration = 0,
+        reads = 0, running = 0, encodes = 0, sets = {}, overruns = 0, modules = {}, alive = true, generation = 1, timerGeneration = 0,
         snapshot = true,
     }, VM)
     local env = setmetatable({}, { __index = getfenv(0) })
@@ -196,12 +209,51 @@ function VM:require(path: string): any
     return value
 end
 
+-- Noctalia stops a runtime for good after three consecutive callbacks over its CPU budget:
+-- it drops every later event, says so only in a toast, and the other entries keep what it
+-- last published. Only a reload (here, a new `Host.service()`) brings it back.
+function VM:autoDisable()
+    self.alive = false
+end
+
+-- Callbacks that run out of CPU budget: the host raises an error at the next VM
+-- instruction, here out of the next `times` calls to `name` ("encode", "decode <bytes>" or
+-- "set <key>"). `overruns` counts them.
+local OVERRUN = "script callback exceeded its CPU budget"
+function VM:overrunIn(name: string, times: number?)
+    self.overrun = { name = name, left = times or 1 }
+end
+
+local function overrunning(vm: any, name: string)
+    local overrun = vm.overrun
+    if overrun == nil or overrun.name ~= name then return end
+    overrun.left -= 1
+    if overrun.left == 0 then vm.overrun = nil end
+    vm.overruns += 1
+    error(OVERRUN)
+end
+
 -- A callback with the call's snapshot (bar output and orientation). Return values ignored.
 function VM:call(name: string, ...: any)
     local fn = rawget(self.env, name)
     if type(fn) ~= "function" or not self.alive then return end
     self.snapshot = true
-    fn(...)
+    self:guarded(fn, ...)
+end
+
+-- A failed callback is logged and the runtime goes on; only an overrun a test asked for is
+-- expected, so any other error still fails the run.
+function VM:guarded(fn: any, ...: any)
+    local expected = self.overrun ~= nil
+    if not expected then
+        fn(...)
+        return
+    end
+    local ok, err = pcall(fn, ...)
+    if not ok then
+        assert(string.find(tostring(err), OVERRUN, 1, true) ~= nil, err)
+        table.insert(Host.logs, self.name .. ": " .. tostring(err))
+    end
 end
 
 -- An asynchronous delivery: a later turn, with a default snapshot.
@@ -210,7 +262,7 @@ function VM:later(delay: number, fn: () -> ())
     Host.at(delay, function()
         if not self.alive or self.generation ~= generation then return end
         self.snapshot = false
-        fn()
+        self:guarded(fn)
         self.snapshot = true
     end)
 end
@@ -288,6 +340,7 @@ function Host.noctaliaFor(vm: any): any
     local n = {}
     n.log = function(message: string) table.insert(Host.logs, vm.name .. ": " .. tostring(message)) end
     n.nowMs = function(): number return Host.now end
+    n.pluginDir = function(): string return Host.pluginDir end
     n.getenv = function(name: string): string? return Host.env[name] end
     n.notify = function(title: string, body: string?) table.insert(Host.notifications, { at = Host.now, title = title, body = body }) end
     n.focusedOutputName = function(): string? return if vm.kind == "widget" then Host.focusedOutput else nil end
@@ -300,14 +353,21 @@ function Host.noctaliaFor(vm: any): any
     end
     n.json = {
         decode = function(text: string): (any, string?)
+            overrunning(vm, "decode " .. text)
             local value = Host.decoded[text]
             if value == nil then return nil, "invalid json" end
             return roundTrip(value), nil
         end,
-        encode = function(value: any): string return encode(value) end,
+        encode = function(value: any): string
+            overrunning(vm, "encode")
+            vm.encodes += 1
+            return encode(value)
+        end,
     }
     n.state = {
         set = function(key: string, value: any)
+            overrunning(vm, "set " .. key)
+            vm.sets[key] = (vm.sets[key] or 0) + 1
             Host.state[key] = roundTrip(value)
             for _, watcher in watchers[key] or {} do
                 watcher.vm:later(Host.watchDelay, function() watcher.fn(roundTrip(Host.state[key])) end)
