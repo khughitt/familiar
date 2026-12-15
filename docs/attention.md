@@ -84,6 +84,14 @@ surface plays it, and finally `delivered`, `failed`, `suppressed`, `interrupted`
   Completions are `low` urgency and only toast when they finished on an unfocused,
   known workspace; requests and errors are `normal`, and a request with no known
   workspace may still toast.
+- The adapter requires a category of the form `x-familiar.v1.<kind>.<workspace>.<colour>`.
+  Single episodes use their kind. Groups use `group-completion` when all finished
+  and `group-attention` otherwise. Only live members count at delivery. When they
+  share one current workspace, its stable decimal ID goes in the category and
+  its name or index in the body. Otherwise these read `none` and `workspace unknown`.
+  Independently, a shared project base supplies six lowercase RGB digits without a
+  hash. A mixed or unknown base gives `none`. Filter by app name `familiar`.
+  The tag carries no prompt, action or animation preference.
 - A toast about exactly one episode whose agent has an identity carries that member's
   close-up as Noctalia's `icon`: `<asset-root>/profile/<pose>.png`, where the pose is
   the episode's own kind (`needs-input`, `needs-approval`, `error`, or `done` for a

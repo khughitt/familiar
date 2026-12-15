@@ -74,10 +74,22 @@ function toastFor(state, ids) {
   const summary = episodes.length === 1 ? SUMMARY[episodes[0].kind]
     : onlyCompletions ? `${episodes.length} agent turns finished` : `${episodes.length} agents need attention`;
   const projects = [...new Set(episodes.map((episode) => state.desktop.enrichment[episode.id]?.project ?? 'agent session'))];
-  const origin = episodes[0].rootKey === null ? undefined : state.desktop.origins[episodes[0].rootKey];
-  const workspace = origin && state.desktop.workspaces.find((row) => row.id === origin.workspaceId);
+  // Attribution may change between reservation and the last send in a burst.
+  const targets = episodes.map(({ rootKey }) => rootKey === null ? undefined : state.desktop.origins[rootKey]?.workspaceId);
+  const shared = targets[0];
+  const workspace = typeof shared === 'string' && /^(0|[1-9][0-9]*)$/.test(shared)
+    && Number.isSafeInteger(Number(shared)) && targets.every((id) => id === shared)
+    && state.desktop.workspaces.find((row) => row.id === shared);
+  const colors = episodes.map(({ id }) => {
+    const color = state.desktop.enrichment[id]?.color;
+    return typeof color === 'string' ? color.toLowerCase() : null;
+  });
+  const base = colors[0];
+  const color = base && /^#[0-9a-f]{6}$/.test(base) && colors.every((value) => value === base) ? base.slice(1) : 'none';
+  const kind = episodes.length === 1 ? episodes[0].kind : onlyCompletions ? 'group-completion' : 'group-attention';
+  const category = 'x-familiar.v1.' + kind + '.' + (workspace ? workspace.id : 'none') + '.' + color;
   const where = workspace ? `workspace ${workspace.name ?? workspace.idx}` : 'workspace unknown';
-  const payload = { app_name: 'familiar', summary, body: `${projects.join(', ')} · ${where}`, urgency: onlyCompletions ? 'low' : 'normal' };
+  const payload = { app_name: 'familiar', summary, body: `${projects.join(', ')} · ${where}`, urgency: onlyCompletions ? 'low' : 'normal', category };
   const closeUp = episodes.length === 1 ? state.desktop.enrichment[episodes[0].id]?.closeUp : null;
   return typeof closeUp === 'string' ? { ...payload, icon: closeUp } : payload;
 }
@@ -103,7 +115,12 @@ function attentionPass({ paths, execFile, lockWith, loadContext, loadConfig, rel
     return [];
   });
 
+  // The event stream runs independently. A queued pass cannot refresh the
+  // snapshot used by a burst already in progress.
+  let placementsChanged = false;
+  const invalidate = () => { placementsChanged = true; };
   const resync = async () => {
+    placementsChanged = false;
     if (stopped()) return;
     let windows = [];
     try {
@@ -171,14 +188,21 @@ function attentionPass({ paths, execFile, lockWith, loadContext, loadConfig, rel
       type: 'finish', surface: 'toast', token, outcome, ids, now: clock.now(),
     }));
     for (const ids of groups.values()) {
-      const current = await readAttention(paths);
-      const live = ids.filter((id) => {
-        const episode = current.episodes[id];
-        return episode && !episode.closed && !episode.dismissed && episode.delivery.toast.token === token;
-      });
-      const dropped = ids.filter((id) => !live.includes(id));
-      if (dropped.length) await settle(dropped, 'suppressed');
+      let current;
+      let live = ids;
+      while (live.length) {
+        current = await readAttention(paths);
+        const dropped = live.filter((id) => {
+          const episode = current.episodes[id];
+          return !episode || episode.closed || episode.dismissed || episode.delivery.toast.token !== token;
+        });
+        if (!dropped.length) break;
+        live = live.filter((id) => !dropped.includes(id));
+        // A second dismissal can win this lock. Re-read before starting IPC.
+        await settle(dropped, 'suppressed');
+      }
       if (live.length === 0) continue;
+      if (placementsChanged || !topology()?.connected) current.desktop.origins = {};
       let outcome = 'delivered';
       try {
         await sendToast({ payload: toastFor(current, live), execFile });
@@ -196,7 +220,7 @@ function attentionPass({ paths, execFile, lockWith, loadContext, loadConfig, rel
     return answer !== dnd;
   };
 
-  return { resync, dndChanged, readPopupKinds };
+  return { resync, dndChanged, readPopupKinds, invalidate };
 }
 
 // Whatever an earlier instance reserved may or may not have been shown, and what it
@@ -440,7 +464,10 @@ async function lifetime({
           if (activated?.focused === true) {
             focusChain = focusChain.then(() => onFocus(String(activated.id))).catch((error) => log(`focus: ${error.message}`));
           }
-          if (shouldResync(event)) schedule();
+          if (shouldResync(event)) {
+            pass.invalidate();
+            schedule();
+          }
         }
         return { failure: null };
       })();

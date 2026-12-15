@@ -322,6 +322,10 @@ test('unknown DND, a missing worker stop and a crash mid-send never replay; heal
   w.setDesktop({ toastDelayMs: 4000 });
   await w.hook('codex', 'PermissionRequest', { session: 'e' }, w.t2);
   await w.until(async () => w.toasts().length === 1, 'the send to start');
+  assert.deepEqual(w.toasts()[0], {
+    app_name: 'familiar', summary: 'Approval requested — response unconfirmed',
+    body: 'agent session · workspace 2', urgency: 'normal', category: 'x-familiar.v1.needs-approval.11.none',
+  });
   await w.stopCoordinator('SIGKILL');
   w.setDesktop({ toastDelayMs: 0 });
   await w.startCoordinator();

@@ -36,7 +36,7 @@ test('every other DND answer is unknown, never silently off', async () => {
 
 test('a toast is one generic notification-show argument vector', async () => {
   const { calls, execFile } = fakeExec('');
-  const payload = { app_name: 'familiar', summary: 'Agent needs approval', body: 'repo · workspace 2', urgency: 'normal' };
+  const payload = { app_name: 'familiar', category: 'x-familiar.v1.needs-input.42.a1b2c3', summary: 'Agent needs approval', body: 'repo · workspace 2', urgency: 'normal' };
   await sendToast({ payload, execFile });
   const notifyArgv = calls[0].args;
   assert.equal(calls[0].file, 'noctalia');
@@ -48,7 +48,7 @@ test('a toast is one generic notification-show argument vector', async () => {
 });
 
 test('a toast refuses critical urgency, foreign app names and unknown fields', async () => {
-  const base = { app_name: 'familiar', summary: 's', body: 'b', urgency: 'low' };
+  const base = { app_name: 'familiar', category: 'x-familiar.v1.needs-input.42.a1b2c3', summary: 's', body: 'b', urgency: 'low' };
   for (const payload of [{ ...base, urgency: 'critical' }, { ...base, app_name: 'other' }, { ...base, actions: ['approve'] }, { ...base, summary: '' }]) {
     await assert.rejects(sendToast({ payload, execFile: fakeExec('').execFile }), /toast/);
   }
@@ -56,13 +56,13 @@ test('a toast refuses critical urgency, foreign app names and unknown fields', a
 
 test('a toast may carry an absolute local icon path, passed through unchanged', async () => {
   const { calls, execFile } = fakeExec('');
-  const payload = { app_name: 'familiar', summary: 'Agent needs input', body: 'repo · workspace 2', urgency: 'normal', icon: '/themes/cats/sprites/ginger/profile/needs-input.png' };
+  const payload = { app_name: 'familiar', category: 'x-familiar.v1.needs-input.42.a1b2c3', summary: 'Agent needs input', body: 'repo · workspace 2', urgency: 'normal', icon: '/themes/cats/sprites/ginger/profile/needs-input.png' };
   await sendToast({ payload, execFile });
   assert.deepEqual(JSON.parse(calls[0].args[2]), payload);
 });
 
 test('a toast icon must be an absolute local path, and no other extra key is accepted', async () => {
-  const base = { app_name: 'familiar', summary: 's', body: 'b', urgency: 'low' };
+  const base = { app_name: 'familiar', category: 'x-familiar.v1.needs-input.42.a1b2c3', summary: 's', body: 'b', urgency: 'low' };
   const refused = [
     { ...base, icon: 'profile/done.png' }, { ...base, icon: '' }, { ...base, icon: 42 }, { ...base, icon: null },
     { ...base, icon: 'file:///themes/done.png' }, { ...base, icon: 'https://example.invalid/done.png' },
@@ -74,6 +74,17 @@ test('a toast icon must be an absolute local path, and no other extra key is acc
 });
 
 test('a failed or timed-out send rejects', async () => {
-  const payload = { app_name: 'familiar', summary: 's', body: 'b', urgency: 'low' };
+  const payload = { app_name: 'familiar', category: 'x-familiar.v1.needs-input.42.a1b2c3', summary: 's', body: 'b', urgency: 'low' };
   await assert.rejects(sendToast({ payload, execFile: fakeExec(Object.assign(new Error('timed out'), { killed: true })).execFile }), /noctalia: notification-show failed/);
+});
+
+test('category is required and limited to the canonical state, stable ID and RGB', async () => {
+  const { calls, execFile } = fakeExec('');
+  const base = { app_name: 'familiar', summary: 's', body: 'b', urgency: 'normal' };
+  await assert.rejects(sendToast({ payload: base, execFile }), /invalid toast/);
+  for (const part of ['error.01.none', 'error.9007199254740992.none', 'error.none.ABCDEF', 'done.none.none',
+    'needs-input.none.none.motion', 'completion.-1.none', 'group-attention.none.abc']) {
+    await assert.rejects(sendToast({ payload: { ...base, category: 'x-familiar.v1.' + part }, execFile }), /invalid toast/);
+  }
+  assert.equal(calls.length, 0);
 });

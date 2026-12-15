@@ -248,9 +248,9 @@ async function harness(t, { dnd = () => 'off', send = async () => {}, windows = 
     },
     // Start (or, given an instance ID, restart), seed the topology, and wait for the
     // run's first resync to settle.
-    async boot({ instanceId } = {}) {
+    async boot({ instanceId, workspaces = WORKSPACES } = {}) {
       if (instanceId === undefined) start(); else h.restart({ instanceId });
-      h.stream.push({ WorkspacesChanged: { workspaces: WORKSPACES } });
+      h.stream.push({ WorkspacesChanged: { workspaces } });
       await until(async () => runWindows > 0, 'the first resync');
       await clock.advance(200);
       await h.quiesce();
@@ -562,6 +562,7 @@ test('a new request is reserved before its one toast, which is never sent again'
   assert.deepEqual(notifyArgv.slice(0, 2), ['msg', 'notification-show']);
   const payload = JSON.parse(notifyArgv[2]);
   assert.equal(payload.app_name, 'familiar');
+  assert.equal(payload.category, 'x-familiar.v1.needs-approval.2.none');
   assert.deepEqual([payload.summary, payload.urgency], ['Approval requested — response unconfirmed', 'normal']);
   assert.match(payload.body, /workspace 2/);
   assert.equal(reservationWasPersistedBeforeExec, true);
@@ -691,7 +692,7 @@ const writeIdentities = (h, sessions) => writeJsonAtomic(h.paths.intentPath, Obj
   sessionId: session, state: 'working', identity: { theme: 'fixture', member: 'pip', label: 'Pip', project: 'repo', slot: 0 },
   color: { base: '#a1b2c3' }, motionPolicy: 'full',
 } }])));
-const GENERIC_KEYS = ['app_name', 'body', 'summary', 'urgency'];
+const GENERIC_KEYS = ['app_name', 'body', 'category', 'summary', 'urgency'];
 
 test('a toast about one identified agent carries its close-up; a grouped toast carries none', async (t) => {
   const { themePack, profileDir } = await identified(t);
@@ -708,6 +709,8 @@ test('a toast about one identified agent carries its close-up; a grouped toast c
   const payloads = h.calls.toasts.map((args) => JSON.parse(args[2]));
   const single = payloads.find((payload) => payload.summary === 'Agent needs input');
   const grouped = payloads.find((payload) => payload.summary === '2 agents need attention');
+  assert.equal(single.category, 'x-familiar.v1.needs-input.2.a1b2c3');
+  assert.equal(grouped.category, 'x-familiar.v1.group-attention.3.a1b2c3');
   assert.equal(single.icon, join(profileDir, 'needs-input.png'));
   assert.deepEqual(Object.keys(grouped).sort(), GENERIC_KEYS);
   await h.stop();
@@ -724,6 +727,7 @@ test('a completion toast carries the done close-up', async (t) => {
   h.touch('attention.json');
   await h.until(async () => h.calls.toasts.length === 1, 'one toast');
   const payload = JSON.parse(h.calls.toasts[0][2]);
+  assert.equal(payload.category, 'x-familiar.v1.completion.2.a1b2c3');
   assert.deepEqual([payload.summary, payload.icon], ['Agent finished its turn', join(profileDir, 'done.png')]);
   await h.stop();
 });
@@ -1182,3 +1186,80 @@ test('an unknown DND is reported when it starts, not on every pass', async (t) =
   assert.equal(h.stderr().split('do not disturb status unavailable').length - 1, 1, h.stderr());
   await h.stop();
 });
+
+test('approval keeps generic text and stable ID without a profile', async (t) => {
+  const { themePack } = await identified(t, { profile: false });
+  const h = await harness(t, { themePack, windows: onWorkspace({ 101: 42 }) });
+  await mkdir(dirname(h.paths.intentPath), { recursive: true });
+  await writeIdentities(h, ['a']);
+  await h.boot({ workspaces: [WORKSPACES[0], ws(42, 2, 'DP-1')] });
+  await h.capture('codex', 'PermissionRequest', { session: 'a' }, 101);
+  h.touch('attention.json');
+  await h.until(async () => h.calls.toasts.length === 1, 'approval');
+  await h.stop();
+  const fixture = readFileSync(new URL('./fixtures/ohai-approval.json', import.meta.url), 'utf8');
+  assert.equal(h.calls.toasts[0][2], fixture.trimEnd());
+});
+
+for (const [change, expected] of [
+    ['removed', 'group-attention.3.a1b2c3'], ['moved', 'group-attention.none.a1b2c3'],
+    ['mixed', 'group-attention.3.none'], ['single', 'needs-approval.3.a1b2c3'],
+    ['finished', 'group-completion.3.a1b2c3'], ['invalid', 'group-attention.3.none'],
+    ['vanished', 'group-attention.none.a1b2c3'], ['race', 'needs-approval.3.a1b2c3'],
+]) {
+  test('live members at delivery - ' + change, async (t) => {
+    const { themePack, profileDir } = await identified(t);
+    const targets = { 101: 2, 201: 3, 301: 3, 401: 3 };
+    let race = false;
+    const h = await harness(t, {
+      themePack, windows: onWorkspace(targets),
+      send: async () => {
+        if (h.calls.toasts.length !== 1) return;
+        await mutateAttention({ paths: h.paths }, async (state) => {
+          const c = episodeOf(state, 'codex:c');
+          const d = episodeOf(state, 'codex:d');
+          if (change === 'moved') {
+            targets[301] = 2;
+            h.stream.push({ WindowOpenedOrChanged: { window: { id: 102, pid: 300, workspace_id: 2 } } });
+          }
+          if (change === 'vanished') h.stream.push({ WorkspacesChanged: { workspaces: WORKSPACES.slice(0, 2) } });
+          if (change === 'invalid') state.desktop.enrichment[d.id].color = 42;
+          if (change === 'race') race = true;
+          if (change === 'mixed' || change === 'removed') state.desktop.enrichment[d.id].color = '#ffffff';
+          const ids = change === 'single' ? [c.id, d.id] : ['removed', 'race'].includes(change) ? [d.id] : [];
+          return ids.length ? reduceAttention(state, { type: 'dismiss', ids, now: h.clock.now() }) : { state };
+        });
+      },
+    });
+    await mkdir(dirname(h.paths.intentPath), { recursive: true });
+    const lock = h.deps.lockWith;
+    h.deps.lockWith = async (path, fn, options) => {
+      if (race && path === h.paths.presentationLockPath && episodeOf(await h.state(), 'opencode:a').delivery.toast.status === 'delivered') {
+        race = false;
+        await mutateAttention({ paths: h.paths }, async (state) => reduceAttention(state, {
+          type: 'dismiss', ids: [episodeOf(state, 'codex:c').id], now: h.clock.now(),
+        }));
+      }
+      return lock(path, fn, options);
+    };
+    await writeIdentities(h, ['b', 'c', 'd']);
+    await h.boot();
+    await h.capture('opencode', 'session.error', { session: 'a' }, 101);
+    for (const [session, pid] of [['b', 201], ['c', 301], ['d', 401]]) {
+      if (change === 'finished') await h.capture('codex', 'UserPromptSubmit', { session }, pid);
+      await h.capture('codex', change === 'finished' ? 'Stop' : 'PermissionRequest', { session }, pid);
+    }
+    h.touch('attention.json');
+    await h.until(async () => ['delivered','failed'].includes(episodeOf(await h.state(), 'codex:b').delivery.toast.status), change);
+    await h.stop();
+    const [error, payload] = h.calls.toasts.map((args) => JSON.parse(args[2]));
+    assert.equal(error.category, 'x-familiar.v1.error.2.none');
+    assert.ok(payload, change);
+    assert.equal(payload.category, 'x-familiar.v1.' + expected, change);
+    if (change === 'race') assert.equal(episodeOf(await h.state(), 'codex:c').delivery.toast.status, 'suppressed');
+    assert.equal(payload.body, 'repo · workspace ' + (['moved', 'vanished'].includes(change) ? 'unknown' : '3'));
+    assert.equal(payload.icon, ['single', 'race'].includes(change) ? join(profileDir, 'needs-approval.png') : undefined);
+    assert.equal(payload.urgency, change === 'finished' ? 'low' : 'normal');
+    if (change === 'removed') assert.equal(payload.summary, '2 agents need attention');
+  });
+}

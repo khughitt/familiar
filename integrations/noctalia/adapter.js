@@ -19,18 +19,24 @@ export async function readDnd({ execFile, timeoutMs = TIMEOUT_MS }) {
   return answer;
 }
 
+function validCategory(value) {
+  if (typeof value !== 'string') return false;
+  const match = /^x-familiar\.v1\.(?:needs-input|needs-approval|error|completion|group-attention|group-completion)\.(none|0|[1-9][0-9]{0,15})\.(?:none|[0-9a-f]{6})$/.exec(value);
+  return match !== null && (match[1] === 'none' || Number.isSafeInteger(Number(match[1])));
+}
+
 // Generic text only: the caller builds summary and body from counts and labels, never
 // from prompts, commands or approval contents. No action that answers anything. The one
 // optional key is `icon`, an absolute local path (never a URL: nothing is fetched).
 export async function sendToast({ payload, execFile, timeoutMs = TIMEOUT_MS }) {
-  const keys = ['app_name', 'summary', 'body', 'urgency'];
+  const keys = ['app_name', 'summary', 'body', 'urgency', 'category'];
   const icon = payload !== null && typeof payload === 'object' && Object.hasOwn(payload, 'icon');
   const valid = payload !== null && typeof payload === 'object'
     && (!icon || (typeof payload.icon === 'string' && isAbsolute(payload.icon)))
     && Object.keys(payload).length === keys.length + (icon ? 1 : 0)
     && keys.every((key) => Object.hasOwn(payload, key)) && payload.app_name === 'familiar'
     && typeof payload.summary === 'string' && payload.summary !== '' && typeof payload.body === 'string'
-    && URGENCIES.includes(payload.urgency);
+    && validCategory(payload.category) && URGENCIES.includes(payload.urgency);
   if (!valid) throw new Error('noctalia: invalid toast payload');
   try {
     await execFile('noctalia', ['msg', 'notification-show', JSON.stringify(payload)], { timeout: timeoutMs, maxBuffer: 4096 });
