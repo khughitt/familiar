@@ -47,8 +47,15 @@ Tint uses OSC 11 (background) and OSC 12 (cursor), terminated with ST, not BEL.
 BEL is reserved for an actual bell: needs-input, needs-approval and error ring;
 other presentation states do not. An event that leaves the presented state unchanged
 writes neither tint nor bell. Normal session-end reset emits both OSC 111
-and OSC 112. A reap reconciles files without terminal bytes, so an abandoned
-terminal can stay tinted until a later live event or manual terminal reset.
+and OSC 112. When an agent dies without a session end, the next `familiar reap` or
+observer reconcile writes the same reset through the session's recorded holder: the
+agent's direct parent process, when that parent has a terminal. It does so only while
+the holder is the same live process and serves no live session. With no holder
+recorded, the holder gone or another live session on it, nothing is written, and the
+terminal can stay tinted until a later live event or a manual terminal reset. An agent
+started from a shell has the shell as its holder. One started through a wrapper has the
+wrapper, so a wrapper that exits with the agent leaves no reset, even though the shell
+survives. A reap writes no other terminal bytes. See [orphan-reset.js](../src/observe/orphan-reset.js).
 Familiar does not own the terminal title.
 
 ## Capabilities
@@ -116,7 +123,10 @@ For physical acceptance, record exact OS/Node/agent/terminal versions and a sepa
 human observation of position, tint and bell. Keep a second terminal open throughout:
 it must not change, which shows that writes reached the launched window alone. Exercise
 launch/idle, work, input/approval where exposed, done/error, clean session-end reset and
-abnormal-death reap. A file-only reap must leave the terminal as it was, tint included.
+abnormal-death reap. When the session's recorded holder (see [Transport](#transport))
+survives and serves no other live session, the reap must reset tint and cursor without
+a bell. When the holder is gone, as when a wrapper exits with the agent, or still serves
+a live session, the reap must leave the terminal as it was, tint included.
 Record unavailable states as limitations rather than marking undriven states passed.
 Drive a graphics-disabled negative control by removing capability markers: no pet and no
 stray escape text may appear, while valid TTY tint/bell still follows its contract.

@@ -482,17 +482,20 @@ Keep pack receipts, code/dependencies, configuration and backups through accepta
 ## Platform setup
 
 Harness setup above applies to Linux and macOS. Optional reap jobs reconcile dead
-sessions without emitting terminal bytes; a subsequent live event handles delivery.
+sessions. They also reset the tint and cursor an agent left behind when the process
+that started it, such as the shell, is still alive and serves no live session. An agent
+started through a wrapper that exits with it gets no reset.
+[Transport](terminal-rendering.md#transport) gives the conditions. A reap does not
+repaint live sessions; a live session's terminal changes at its next state change.
 
 ## macOS reap
 
 An agent that exits without `SessionEnd` can leave state behind. `familiar reap`
 prunes relay's dead records and reconciles Familiar's presentation files even
-when nothing is pruned. Timer recovery updates files and never emits terminal
-bytes; a later live observer event handles terminal delivery. Keep the reap job
-when cutting over hooks to relay. First run
-`command -v node` and record its absolute output. To reap abandoned sessions
-every minute, replace both absolute paths below—the Node executable and this
+when nothing is pruned. It also resets an abandoned terminal's tint under the
+conditions in [Platform setup](#platform-setup). Keep the reap job when cutting over
+hooks to relay. First run `command -v node` and record its absolute output. To reap
+abandoned sessions every minute, replace both absolute paths below—the Node executable and this
 checkout's `bin/familiar`—then save the file as
 `~/Library/LaunchAgents/dev.familiar.reap.plist`:
 
@@ -586,9 +589,9 @@ The adapter reads Noctalia's dark/light setting and writes Familiar's scheme fil
 
 Run `familiar reap` periodically with a user systemd timer, including after the
 relay cutover. It prunes relay's dead records and reconciles presentation files
-even when nothing is pruned. Recovery updates files and never emits terminal
-bytes. Replace only the
-binary path in this service file:
+even when nothing is pruned. It also resets an abandoned terminal's tint under the
+conditions in [Platform setup](#platform-setup). Replace only the binary path in this
+service file:
 
 ```ini
 # ~/.config/systemd/user/familiar-reap.service
