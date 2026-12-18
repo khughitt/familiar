@@ -482,10 +482,11 @@ Keep pack receipts, code/dependencies, configuration and backups through accepta
 ## Platform setup
 
 Harness setup above applies to Linux and macOS. Optional reap jobs reconcile dead
-sessions and reset the tint and cursor an agent left behind when its shell is still
-alive and serves no live session. [Transport](terminal-rendering.md#transport) gives
-the conditions. A reap writes nothing to a live session's terminal; that session's
-next event does.
+sessions. They also reset the tint and cursor an agent left behind when the process
+that started it, such as the shell, is still alive and serves no live session. An agent
+started through a wrapper that exits with it gets no reset.
+[Transport](terminal-rendering.md#transport) gives the conditions. A reap does not
+repaint live sessions; a live session's terminal changes at its next state change.
 
 ## macOS reap
 
