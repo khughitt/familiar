@@ -16,11 +16,11 @@ that registry and publishes presentation intent; renderers own the space they dr
 | Claude Code | Familiar statusline prints owned cells; the observer replaces the image underneath. |
 | agy | The same statusline arrangement; agy configuration is managed outside Familiar's installer. |
 | Codex | Native pet renderer; Familiar installs sheets and maintains eligible project selections. |
-| OpenCode | Relay server plugin supplies events; Familiar TUI plugin renders intent in its sidebar box. |
-| pi | Familiar's pi extension replaces pi's footer with the statusline's lines; no pet until relay has a pi adapter. |
+| pi | Familiar's pi extension replaces pi's footer with the statusline's lines; no pet until pi's events reach Familiar. |
 | Niri moments | Quickshell reserves eligible episodes from attention.json on the focused output. |
 | Noctalia pills | Plugin reads attention.json and niri-workspaces.json, with trusted health. |
 | Niri window signals | familiar-niri watch maps intent to each terminal's niri-material signal slot. |
+| Remote question cards | A host adapter reads current agent metadata and optional PNG bytes through the [identity feed](identity-feed.md). |
 
 Themes supply six full-colour state images and a member row count. Cast roles and
 an optional world resolve through [family, role and world](configuration.md#family-role-and-world).
@@ -39,10 +39,7 @@ Current [capability policy](terminal-rendering.md#capabilities) uses Kitty anima
 and Ghostty static graphics, with separate retransmission and visual-acceptance limits.
 Intel Macs, macOS 13 and other terminal combinations remain unclaimed.
 
-OpenCode's own renderer remains provisional: that gate found a pose-change fault
-and a missing approval mapping. Both fixes landed afterward but have not been
-retested on physical hardware. Hook-side tint/bell passed the old gate. Fixtures
-and current CI establish portable rules, not physical rendering or gestures.
+Fixtures and current CI establish portable rules, not physical rendering or gestures.
 Use the [terminal acceptance checklist](terminal-rendering.md#acceptance) before
 relying on an unclaimed combination. Dated raw measurements remain private evidence.
 
@@ -66,7 +63,7 @@ the probe selected. [Transport and failures](terminal-rendering.md) gives the ru
 
 ### Render cache
 
-Each session's line is cached under `$FAMILIAR_STATE_DIR/statusline-render/`.
+Claude Code's configured refresh interval is 5 seconds. Each session's line is cached under `$FAMILIAR_STATE_DIR/statusline-render/`.
 The key covers payload HUD fields, git, the claimed/retained task and stage, the
 session bus row (including agent count/family/role), config, scheme, identities,
 every installed user/shipped theme.yaml and the transmit ledger. A changed theme
@@ -82,22 +79,28 @@ The task stage is a recorded flow gate, task status or park, not a verification 
 the current tree. Agent counts are relay's reported work refreshed on Stop, not
 proof of a wait. Done/parked tasks stay visible until another claim or session reap.
 The stage reader predicts tasks' private park-store path. After a tasks upgrade,
-the separate installed-tool maintenance check `node test/host/tasks-park-store.mjs`
+the separate installed-tool maintenance check `node tests/host/tasks-park-store.mjs`
 compares that prediction to the installed binary. This is not a portable suite run.
 Each poll, cached or otherwise, starts a stale stage-cache refresher when needed.
 
 agy uses Claude-shaped stdin with product antigravity and its conversation id;
-relay uses that id prefixed agy:. Until an id exists there are no image cells,
-only the uncoloured HUD. Its custom line's ESC colour-reset rewriting leaves the
+relay uses that id prefixed agy:. agy creates the conversation, and so the id,
+only when the first prompt is sent: until then there are no image cells, only the
+uncoloured HUD, and the pet first appears once agy starts answering. Observed in
+kitty and Ghostty with agy 1.5.19. Its custom line's ESC colour-reset rewriting leaves the
 placeholder cells intact. On Linux the observer and statusline settle open agy's
 stdin as a terminal device for writing, since agy redirects stdout and stderr to
-its log. agy under tmux, overlays and resize is not yet observed.
+its log. agy detects alternate-screen support in kitty and Ghostty and runs its
+TUI there (the earlier scrollback returns on quit), so the provisional SessionStart
+settle applies to agy too. The pose changes with the session's state in both
+terminals. agy under tmux, overlays and resize is not yet observed.
 
 ## Statusline diagnostics
 
 A cold macOS `git symbolic-ref` can exceed the 250 ms branch-field budget and show
 a short commit id instead of a branch; it corrects itself once git is warm.
-A missing bus identity still gives an uncoloured HUD. A malformed theme/world is
+A missing bus identity still gives an uncoloured HUD. A named model uses HQ's
+model identity colour when the payload identifies it and the HUD is styled. A malformed theme/world is
 reported as a visual fault rather than guessed away. Diagnose config and theme
 installation before assuming a frontend problem.
 
@@ -115,7 +118,7 @@ Trusted project `<project>/.codex/config.toml` can override the user config. Fam
 stable `custom:familiar-<theme>--<member>` ids, separating theme/member to avoid
 collisions. The compiler stamps the sheet hash; convergence refuses missing,
 incomplete or differently compiled pets, and tracked/unmanaged project configs.
-Old single-theme ids need the explicit [managed-file remedy](install.md#codex-pets).
+An exact single-theme managed file is still Familiar's and is rewritten ([single-theme ids](install.md#codex-pets)).
 
 On relay session-start, an unroled session converges its repository's managed
 selection to the resolved theme/member. A session with FAMILIAR_ROLE leaves that
@@ -130,20 +133,17 @@ for attribution/convergence; native drawing does not depend on Familiar's observ
 
 ## OpenCode
 
-Relay's server plugin publishes lifecycle state; Familiar's TUI plugin reads
-intent.json. Its sidebar rectangle owns normal image placements, reasserted in
-the OpenTUI post-process frame callback. Timers only queue changes; they never
-stream alongside the frontend. Combining-diacritic placeholders are not portable
-through that layout path. TUI API integration is version-coupled; an isolated
-fixture does not replace real-OpenCode acceptance. Install server then renderer;
-JSONC/unverifiable entries require the [documented manual edits](install.md#opencode).
+Familiar has no OpenCode renderer. It still accepts relay's OpenCode events and rows,
+so a registry holding one stays readable and its session counts in attention and the
+desktop surfaces. Timely alerts need a relay subscriber that runs `familiar observe` on
+those events; without one, an OpenCode row is read only when something else observes.
 
 ## pi
 
 `integrations/pi/` is a pi extension that replaces pi's footer with the lines
-`familiar statusline` prints for a Claude-shaped payload: session id `pi:<id>`,
-pi's working directory, the model as pi's footer names it (id, then the thinking
-level for a reasoning model) and pi's context usage. pi redraws its footer every
+`familiar statusline` prints for a Claude-shaped payload: product `pi`, pi's bare
+session id, pi's working directory, the model as pi's footer names it (id, then the
+thinking level for a reasoning model) and pi's context usage. pi redraws its footer every
 frame, so the extension keeps the last lines and reruns familiar on pi's events
 (agent and turn boundaries, tool results, model or thinking changes, compaction,
 `/tree` moves, a git branch change) and every 10 seconds. Only terminal (`tui`)
@@ -154,12 +154,15 @@ sessions get the footer; RPC, JSON and print modes never run familiar. A run pas
 the footer stops the refreshes. Other extensions' `setStatus` texts follow on one
 sanitised line, as in pi's own footer.
 
-Relay has no pi adapter yet, so no bus record carries a pi
-session: the HUD is uncoloured, its state slot reads as absent and there is no
-image. pi's renderer already counts placeholder cells one column each, so a pet
-needs the adapter, not a new rendering path. `tasks` does not record pi sessions
-as `pi:<id>` claims either, so the task segment stays empty under pi. `familiar
-reap` removes pi sessions' render-cache entries, since none is on the bus.
+Familiar accepts relay's pi rows (agent id `pi:<id>`, bus key `<id>`) and transmits the
+pose for them; pi's renderer counts placeholder cells one column each. None arrives
+until relay's pi extension is linked on the host. Before linking it, move every relay
+hook on that host to 0.7.0 or later and restart `familiar-niri watch` if it started on
+older code: an older relay refuses a registry holding a pi row. Until then the HUD is
+uncoloured, its state slot reads as absent and there is no image, and `familiar reap`
+removes pi sessions' render-cache entries. The claim lookup asks `tasks` for `pi:<id>`;
+`tasks` records that claim only for a session with a relay row, so until then the task
+segment stays empty.
 Checked live against pi 1.1.0; [install](install.md#pi).
 
 ## Desktop
@@ -179,8 +182,6 @@ are Linux-only. Native urgency is separate from Familiar's attention markers.
 
 Graphics placements provide no Familiar hit-testing or independent mouse input.
 Claude and Codex own stdin; Familiar does not enable mouse capture there.
-OpenCode also owns frontend input; new interaction would require a separate
-feature through its APIs, not a Kitty-image click handler.
 
 ## Scope
 

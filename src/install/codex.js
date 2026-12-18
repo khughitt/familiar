@@ -6,6 +6,7 @@ import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { gitContext, projectKeyFor, displayProject } from '../bus/identity.js';
 import { resolveIdentity } from '../bus/resolve.js';
+import { pinPath } from '../bus/pins.js';
 import { lookupProjectColor as defaultLookupProjectColor, NO_PROJECT } from '../bus/project-color.js';
 import { lookupFamily as defaultLookupFamily } from '../bus/family.js';
 import { ID_RE } from '../bus/id.js';
@@ -13,24 +14,28 @@ import { petId } from '../render/codex/pets.js';
 import { writeAtomicSync } from './atomic.js';
 
 const MANAGED_HEADER = '# Managed by Familiar. Run `familiar install pets --sync-projects` to update.';
-// The per-theme text only: `custom:familiar-<theme>--<member>`, each half an id. A
-// managed file naming a single-theme id (`custom:familiar-<member>`) is therefore a
-// conflict like any unmanaged file, refused by path; no v1 shape is recognised (see
-// docs/install.md#codex-pets). Each half is ID_RE itself, anchors stripped, so this text and petId accept the
-// same ids and cannot drift apart.
+// The per-theme text: `custom:familiar-<theme>--<member>`, each half an id. Each half is
+// ID_RE itself, anchors stripped, so this text and petId accept the same ids and cannot
+// drift apart; since an id never holds `--`, the split is unambiguous.
 const ID = ID_RE.source.replace(/^\^(.*)\$$/, '$1');
 if (ID === ID_RE.source) throw new Error('codex: ID_RE must be anchored with ^ and $');
+const HEADER = MANAGED_HEADER.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export const MANAGED_CONFIG = new RegExp(
-  `^${MANAGED_HEADER.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\n` +
-  `\\[tui\\]\\npet = "custom:familiar-${ID}--${ID}"\\n$`,
+  `^${HEADER}\\n\\[tui\\]\\npet = "custom:familiar-${ID}--${ID}"\\n$`,
 );
+// The single-theme text Familiar wrote before pet ids named their theme:
+// `custom:familiar-<member>`. Familiar never writes it now, but every byte of it is
+// Familiar's own, so it is still managed and is rewritten to the per-theme text. Only the
+// exact three lines qualify; a file with anything added or changed is the user's.
+const SINGLE_THEME_CONFIG = new RegExp(
+  `^${HEADER}\\n\\[tui\\]\\npet = "custom:familiar-${ID}"\\n$`,
+);
+export const isManagedConfig = (text) => MANAGED_CONFIG.test(text) || SINGLE_THEME_CONFIG.test(text);
 export const EXCLUDE = '.codex/config.toml';
 
-const codexHome = () => resolve(process.env.CODEX_HOME ?? join(homedir(), '.codex'));
-
-const pinPath = (path) => path.startsWith('~/')
-  ? resolve(homedir(), path.slice(2))
-  : resolve(path);
+// The Codex home this environment selects, absolute even when CODEX_HOME is relative.
+/** @param {NodeJS.ProcessEnv} [env] */
+export const codexHomePath = (env = process.env) => resolve(env.CODEX_HOME ?? join(homedir(), '.codex'));
 
 function git(root, args) {
   const result = spawnSync('git', ['-C', root, ...args], {
@@ -46,6 +51,9 @@ function tracked(root, path = EXCLUDE) {
   if (result.status === 1) return false;
   throw new Error(`git ls-files failed in ${root}: ${result.stderr.trim()}`);
 }
+// Whether Git tracks the repository's project config (or the `.codex` marker), which makes
+// it the user's to set.
+export const trackedConfig = (root, path = EXCLUDE) => tracked(root, path);
 
 function excludePath(root) {
   const result = git(root, ['rev-parse', '--git-path', 'info/exclude']);
@@ -57,7 +65,7 @@ function excludePath(root) {
 
 const readIfPresent = (path) => existsSync(path) ? readFileSync(path, 'utf8') : null;
 
-export const lstatIfPresent = (path) => {
+const lstatIfPresent = (path) => {
   try { return lstatSync(path); }
   catch (error) {
     if (error.code === 'ENOENT') return null;
@@ -65,21 +73,35 @@ export const lstatIfPresent = (path) => {
   }
 };
 
-function assertConfigTarget(root, target, allowEmptyMarker = false) {
-  const configDir = join(root, '.codex');
-  const dir = lstatIfPresent(configDir);
-  if (dir?.isSymbolicLink()) throw new Error(`refusing symlinked Codex config directory ${configDir}`);
-  const emptyMarker = Boolean(dir?.isFile() && dir.size === 0);
-  if (dir && !dir.isDirectory() && !(allowEmptyMarker && emptyMarker)) {
-    throw new Error(`Codex config path is not a directory: ${configDir}`);
-  }
+export const notADirectory = (root) => `Codex config path is not a directory: ${join(root, '.codex')}`;
 
-  if (!emptyMarker) {
-    const file = lstatIfPresent(target);
-    if (file?.isSymbolicLink()) throw new Error(`refusing symlinked project config ${target}`);
-    if (file && !file.isFile()) throw new Error(`Codex project config is not a regular file: ${target}`);
-  }
-  return emptyMarker;
+// THE ONE READ OF A PROJECT'S CODEX CONFIG, for the planner, convergence and whoami. Each
+// path is lstat'd before it is opened, so a symlink is never followed and a FIFO, whose
+// read would block for ever, is never opened. It spawns no process: whether Git tracks what
+// is found is the caller's question, asked only where the answer matters.
+//
+// `text` is the config's, or null when there is none to read. `refusal` is why Familiar will
+// not touch the path. `emptyMarker` is the zero-byte `.codex` FILE, which the planner
+// migrates into a directory, or refuses as `notADirectory` when Git tracks it.
+// An I/O error throws: a hook reports it as an outcome, a foreground command as its failure.
+/**
+ * @param {string} root
+ * @returns {{text: string | null, refusal: string | null, emptyMarker: boolean}}
+ */
+export function inspectCodexConfig(root) {
+  const none = { text: null, refusal: null, emptyMarker: false };
+  const configDir = join(root, '.codex');
+  const target = join(root, EXCLUDE);
+  const dir = lstatIfPresent(configDir);
+  if (dir === null) return none;
+  if (dir.isSymbolicLink()) return { ...none, refusal: `refusing symlinked Codex config directory ${configDir}` };
+  if (dir.isFile() && dir.size === 0) return { ...none, emptyMarker: true };
+  if (!dir.isDirectory()) return { ...none, refusal: notADirectory(root) };
+  const file = lstatIfPresent(target);
+  if (file === null) return none;
+  if (file.isSymbolicLink()) return { ...none, refusal: `refusing symlinked project config ${target}` };
+  if (!file.isFile()) return { ...none, refusal: `Codex project config is not a regular file: ${target}` };
+  return { ...none, text: readFileSync(target, 'utf8') };
 }
 
 function assertExcludeTarget(path) {
@@ -108,6 +130,16 @@ export const configText = (member) => `${MANAGED_HEADER}\n${selectionText(member
 //
 // `member` is a `{ themeId, memberId }` pair, and so is the `member` every outcome
 // carries: two live themes may name a member alike, and the pet id keys on both.
+/**
+ * @param {object} options
+ * @param {string} options.path
+ * @param {boolean} options.pinned
+ * @param {any} options.catalog
+ * @param {any} options.themes
+ * @param {{themeId: string, memberId: string} | null} [options.member]
+ * @param {typeof defaultLookupProjectColor} [options.lookupProjectColor]
+ * @param {typeof defaultLookupFamily} [options.lookupFamily]
+ */
 export async function planCodexProjectForPath({
   path, pinned, catalog, themes, member: givenMember = null,
   lookupProjectColor = defaultLookupProjectColor, lookupFamily = defaultLookupFamily,
@@ -123,15 +155,18 @@ export async function planCodexProjectForPath({
   if (!pinned && !repoRoot) return { skip: { path, reason: 'not a Git repository' }, warnings: [] };
 
   const root = repoRoot ?? path;
-  if (!pinned && join(root, EXCLUDE) === join(codexHome(), 'config.toml')) {
+  if (!pinned && join(root, EXCLUDE) === join(codexHomePath(), 'config.toml')) {
     return { skip: { path: root, reason: 'its Codex config is the user-wide one' }, warnings: [] };
   }
 
   const target = join(root, EXCLUDE);
   const isTracked = repoRoot ? tracked(root) : false;
-  const replaceEmptyMarker = !isTracked && assertConfigTarget(
-    root, target, !repoRoot || !tracked(root, '.codex'),
-  );
+  // A tracked config is the user's: it is never inspected, only named back to them below.
+  const { text: current, refusal, emptyMarker } = isTracked
+    ? { text: null, refusal: null, emptyMarker: false }
+    : inspectCodexConfig(root);
+  if (refusal) throw new Error(refusal);
+  if (emptyMarker && repoRoot && tracked(root, '.codex')) throw new Error(notADirectory(root));
 
   // A SUPPLIED MEMBER IS THE ANSWER, NOT A HINT. The hook has already resolved
   // identity for this session and has already checked THAT member's assets. If
@@ -159,8 +194,7 @@ export async function planCodexProjectForPath({
     return { target, member, warnings, manual: { path: target, setting: selectionText(member) } };
   }
 
-  const current = readIfPresent(target);
-  if (current !== null && !MANAGED_CONFIG.test(current)) {
+  if (current !== null && !isManagedConfig(current)) {
     return { target, member, warnings, conflict: target };
   }
 
@@ -180,7 +214,7 @@ export async function planCodexProjectForPath({
       path: target,
       before: current,
       text: configText(member),
-      replaceEmptyMarker,
+      replaceEmptyMarker: emptyMarker,
       gitBacked: Boolean(repoRoot),
     },
     exclude,
@@ -193,6 +227,14 @@ export async function planCodexProjectForPath({
 // nothing on exactly the machines that have never selected one. The current project is
 // therefore a target too, and takes the same route as a pin: same refusals, same conflict
 // rules, same exclusion. Pins are processed first, so an explicit pin still wins.
+/**
+ * @param {object} options
+ * @param {any} options.catalog
+ * @param {any} options.themes
+ * @param {string | null} [options.cwd]
+ * @param {typeof defaultLookupProjectColor} [options.lookupProjectColor]
+ * @param {typeof defaultLookupFamily} [options.lookupFamily]
+ */
 export async function planCodexProjectSync({
   catalog, themes, cwd = null,
   lookupProjectColor = defaultLookupProjectColor, lookupFamily = defaultLookupFamily,
@@ -217,7 +259,7 @@ export async function planCodexProjectSync({
       path, pinned, catalog, themes, lookupProjectColor, lookupFamily,
     });
 
-    if (planned.missing) { missing.push(planned.missing); continue; }
+    if ('missing' in planned) { missing.push(planned.missing); continue; }
     for (const warning of planned.warnings) warnings.add(warning);
     if (planned.skip) { if (!pinned) unpinnedSkip = planned.skip; continue; }
 
@@ -248,11 +290,9 @@ export function applyCodexProjectSync(plan) {
     if (gitBacked && (tracked(root) || (replaceEmptyMarker && tracked(root, '.codex')))) {
       throw new Error(`project config changed after preflight: ${path}`);
     }
-    const currentEmptyMarker = assertConfigTarget(root, path, true);
-    if (currentEmptyMarker !== replaceEmptyMarker) {
-      throw new Error(`project config changed after preflight: ${path}`);
-    }
-    if (readIfPresent(path) !== before) {
+    const { text, refusal, emptyMarker } = inspectCodexConfig(root);
+    if (refusal) throw new Error(refusal);
+    if (emptyMarker !== replaceEmptyMarker || text !== before) {
       throw new Error(`project config changed after preflight: ${path}`);
     }
   };

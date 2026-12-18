@@ -2,11 +2,12 @@ import {
   existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmdirSync, rmSync,
   unlinkSync,
 } from 'node:fs';
+import { homedir as osHomedir } from 'node:os';
 import { join } from 'node:path';
 import { assertId, validateThemePack } from 'familiar-theme';
 import { withLock } from '../bus/lock.js';
 import { acquireSource, classifySource } from './acquire.js';
-import { receiptPath, writeReceipt } from './receipt.js';
+import { homeRelative, receiptPath, writeReceipt } from './receipt.js';
 
 export const STAGING_DIR_NAME = '.staging';
 // Where `theme add --replace` keeps the theme it is replacing until the new one is in
@@ -16,6 +17,13 @@ export const BACKUP_DIR_NAME = '.replace-backup';
 // A backup's layout: <userThemesDir>/.replace-backup/<id>-<ISO instant>/{pack,receipt.json}.
 const BACKUP_PACK = 'pack';
 const BACKUP_RECEIPT = 'receipt.json';
+
+const message = (error) => (error instanceof Error ? error.message : String(error));
+
+function withCleanupError(error, cleanupError) {
+  if (error === null) return cleanupError;
+  return new AggregateError([error, cleanupError], `${message(error)}. ${cleanupError.message}`, { cause: error });
+}
 
 export function lockPathFor(paths) {
   return join(paths.userThemesDir, '.theme-add.lock');
@@ -128,7 +136,6 @@ function removeBackupRoot(paths) {
 // old theme, and only a person may restore or delete it. A failed removal of the
 // emptied directory leaves the theme restored and says so.
 function restore(backup, { paths, rename, rm, promoted, cause }) {
-  const message = (error) => (error instanceof Error ? error.message : String(error));
   // What is still in the backup, so a failure names exactly the moves left to make.
   const left = { pack: backup.pack, receipt: backup.receipt };
   try {
@@ -167,6 +174,24 @@ function restore(backup, { paths, rename, rm, promoted, cause }) {
   }
 }
 
+/**
+ * The last eight options are seams for tests.
+ *
+ * @param {object} options
+ * @param {ReturnType<typeof import('../bus/paths.js').paths>} options.paths
+ * @param {string} options.source
+ * @param {boolean} [options.replace]
+ * @param {string} [options.caFile]
+ * @param {number} [options.timeoutMs]
+ * @param {number} [options.growthLimitBytes]
+ * @param {object} [options.lockOpts]
+ * @param {typeof validateThemePack} [options.validate]
+ * @param {typeof writeReceipt} [options.writeReceiptFn]
+ * @param {typeof renameSync} [options.rename]
+ * @param {typeof rmSync} [options.rm]
+ * @param {() => Date} [options.now]
+ * @param {string} [options.homedir]
+ */
 export async function addTheme({
   paths,
   source,
@@ -180,8 +205,9 @@ export async function addTheme({
   rename = renameSync,
   rm = rmSync,
   now = () => new Date(),
+  homedir = osHomedir(),
 }) {
-  const classified = classifySource(source);
+  const classified = classifySource(source, { homedir });
   return underInstallLock(paths, 'theme add', lockOpts, async () => {
     const stagingRoot = join(paths.userThemesDir, STAGING_DIR_NAME);
     const stagingStat = lstatOrNull(stagingRoot);
@@ -195,12 +221,19 @@ export async function addTheme({
     }
 
     const runDir = mkdtempSync(join(stagingRoot, 'run-'));
+    /** @type {{id: string, dir: string, members: number, provenance: Awaited<ReturnType<typeof acquireSource>>['provenance'], cleanupError: Error | null} | null} */
+    let installed = null;
+    /** @type {unknown} */
+    let installError = null;
     try {
-      const { provenance, packDir } = await acquireSource(classified, runDir, {
+      const { provenance: acquired, packDir } = await acquireSource(classified, runDir, {
         caFile,
         timeoutMs,
         growthLimitBytes,
       });
+      const provenance = acquired.kind === 'local'
+        ? { kind: 'local', path: homeRelative(acquired.path, homedir) }
+        : acquired;
       const pack = await validate(packDir);
       const target = join(paths.userThemesDir, pack.id);
       const receiptFile = receiptPath(paths, pack.id);
@@ -236,29 +269,34 @@ export async function addTheme({
         // write fails stays installed and unreceipted, never falsely receipted.
         if (backup === null) throw cause;
         restore(backup, { paths, rename, rm, promoted, cause });
-        const message = cause instanceof Error ? cause.message : String(cause);
-        throw new Error(`theme add: ${message} — theme '${pack.id}' is restored as it was`, { cause });
+        throw new Error(`theme add: ${message(cause)} — theme '${pack.id}' is restored as it was`, { cause });
       }
-      // Only now, with the new pack in and receipted, is the old one disposable. A
-      // backup that will not go is still an error, but one that says the replace worked.
+      // Cleanup can fail after the pack and receipt land. Keep the installed result
+      // so the CLI can report the new pack and the cleanup error together.
+      installed = { id: pack.id, dir: target, members: pack.members.size, provenance, cleanupError: null };
       if (backup !== null) {
         try {
           rm(backup.dir, { recursive: true });
           removeBackupRoot(paths);
         } catch (cause) {
-          const message = cause instanceof Error ? cause.message : String(cause);
-          throw new Error(
-            `theme '${pack.id}' installed; could not remove the replacement backup at ${backup.dir}: ${message}`,
+          installed.cleanupError = new Error(
+            `theme '${pack.id}' installed; could not remove the replacement backup at ${backup.dir}: ${message(cause)}`,
             { cause },
           );
         }
       }
-      return { id: pack.id, dir: target, members: pack.members.size, provenance };
-    } finally {
-      // After promotion the run holds only the discarded clone, if any; before
-      // it, everything. Either way nothing in it outlives this add, and nothing
-      // irreplaceable is ever in it: a replacement's backup lives outside staging.
-      rmSync(runDir, { recursive: true, force: true });
+    } catch (cause) {
+      installError = cause;
     }
+
+    try {
+      rmSync(runDir, { recursive: true, force: true });
+    } catch (cause) {
+      const error = new Error(`could not remove theme staging at ${runDir}: ${message(cause)}`, { cause });
+      if (installed === null) installError = withCleanupError(installError, error);
+      else installed.cleanupError = withCleanupError(installed.cleanupError, error);
+    }
+    if (installed === null) throw installError;
+    return installed;
   });
 }

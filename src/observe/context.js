@@ -10,6 +10,7 @@ import { preflightKittyPrograms } from '../render/term/kitty-animation.js';
 // the only place that knows where files live. No pack is loaded here: several themes
 // are live at once (one per project family), and each pass loads only the themes its
 // records name, through `themes.load`.
+/** @param {{paths?: ReturnType<typeof resolvePaths>, config?: Awaited<ReturnType<typeof loadConfig>>}} [options] */
 export async function loadContext({ paths = resolvePaths(), config } = {}) {
   const [loaded, tone] = await Promise.all([
     config ?? loadConfig({ paths }),
@@ -36,9 +37,9 @@ export function assertPackMatchesDirectory(pack, id) {
 export function themeSet({ paths, config: { themeId, families }, loadPack = loadThemePack }) {
   // id -> { ready, pack } or { ready, fault }, the second key set when `ready` settles.
   const entries = new Map();
-  const loadOne = async (id) => {
+  const loadOne = async (id, options) => {
     try {
-      const pack = await loadPack(themeDirFor(paths, id));
+      const pack = await loadPack(themeDirFor(paths, id), options);
       assertPackMatchesDirectory(pack, id);
       return { pack };
     } catch (error) {
@@ -48,11 +49,12 @@ export function themeSet({ paths, config: { themeId, families }, loadPack = load
   return {
     themeId,
     families,
-    async load(ids) {
+    /** @param {string[]} ids @param {Parameters<typeof loadThemePack>[1]} [options] */
+    async load(ids, options = undefined) {
       for (const id of ids) {
         if (entries.has(id)) continue;
         const entry = {};
-        entry.ready = loadOne(id).then((outcome) => Object.assign(entry, outcome));
+        entry.ready = loadOne(id, options).then((outcome) => Object.assign(entry, outcome));
         entries.set(id, entry);
       }
       await Promise.all(ids.map((id) => entries.get(id).ready));
@@ -213,18 +215,19 @@ export function visualResolver(ctx) {
   const prepare = makePrepareSprites(ctx);
   return async (sessions) => {
     const { identities, spriteFor, animationFor, worldFor, faults } = await prepare(sessions);
-    const intent = {};
+    const intentEntries = [];
     for (const [sid, record] of Object.entries(sessions)) {
       if (faults.has(sid)) continue;
       try {
-        Object.assign(intent, resolveAll({
+        const resolved = resolveAll({
           agents: { [sid]: record }, identities, spriteFor, animationFor, worldFor,
           tone: ctx.tone, motionPolicy: ctx.motionPolicy,
-        }));
+        });
+        intentEntries.push([sid, resolved[sid]]);
       } catch (error) {
         faults.set(sid, error.message);
       }
     }
-    return { intent, faults };
+    return { intent: Object.fromEntries(intentEntries), faults };
   };
 }

@@ -178,10 +178,9 @@ export async function withLock(lockPath, fn, opts = {}) {
     //
     // WHAT IS ACTUALLY IN THE CRITICAL SECTION (src/observe/run.js, project):
     // the identity resolve, the ASSET RESOLVE (familiar-theme's assetsFor),
-    // and two atomic writes. `git` is the one thing deliberately kept out — it
-    // spawns up to two subprocesses on every single tool call, and serializing
-    // every hook on the machine behind a process spawn is a real cost for no
-    // protection, since it reads no shared state.
+    // and the atomic writes of the sequence counter, sessions and intent.
+    // Git identity discovery stays outside the lock
+    // because it reads no shared bus state and can wait on several subprocesses.
     //
     // THIS USED TO SAY "THE SPRITE BAKE", and budgeted the lock against a warm
     // cache, a cold cache and a content hash per member. There is no bake and no

@@ -1,6 +1,6 @@
 // THE HUD: four fixed slots beside the familiar, as a PURE function.
 //
-// Pure is not an aesthetic choice here. It is what lets test/hud.test.js sweep every state,
+// Pure is not an aesthetic choice here. It is what lets tests/hud.test.js sweep every state,
 // every tone and every theme height with no filesystem and no git -- and that sweep is the
 // only thing standing between this file and the failure modes below.
 //
@@ -16,6 +16,7 @@
 // newline inside an element. So sanitize() runs on the way in, unconditionally.
 import { sanitize, width, fg, BOLD, RESET } from './sgr.js';
 import { ABSENT } from './absent.js';
+import { modelColour } from './model-colour.js';
 
 export const RULE = '▎';    // ▎ the gutter
 export { ABSENT };          // — this slot's data does not exist (absent.js)
@@ -104,7 +105,7 @@ function penFor(color, urgency) {
   };
 }
 
-function slotBuilders(pen, fields, state) {
+function slotBuilders(pen, fields, state, color) {
   const project = sanitize(fields.project) || ABSENT;
   const branch = sanitize(fields.branch);
   const model = sanitize(fields.model);
@@ -133,7 +134,12 @@ function slotBuilders(pen, fields, state) {
       return `${pen.rule} ${head}  ${pen.dim(`${BRANCH} ${truncMiddle(branch, branchCap)}`)}`;
     },
 
-    model: () => `${pen.rule} ${pen.dim(model ? truncEnd(model, CAPS.model) : ABSENT)}`,
+    model: () => {
+      if (!model) return `${pen.rule} ${pen.dim(ABSENT)}`;
+      const label = truncEnd(model, CAPS.model);
+      const shade = color ? modelColour(fields.modelId ?? model) : null;
+      return `${pen.rule} ${shade ? fg(shade) + label + RESET : label}`;
+    },
 
     context: () => {
       const pct = fields.usedPercent;
@@ -170,7 +176,7 @@ function slotBuilders(pen, fields, state) {
 
 export function hudLines({ intent, fields, rows = 4 }) {
   const pen = penFor(intent?.color ?? null, intent?.urgency ?? null);
-  const build = slotBuilders(pen, fields, intent?.state ?? null);
+  const build = slotBuilders(pen, fields, intent?.state ?? null, Boolean(intent?.color));
 
   const keep = new Set(SLOTS);
   for (const name of DROP_ORDER) {

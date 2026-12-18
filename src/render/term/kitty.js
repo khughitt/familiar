@@ -7,7 +7,7 @@
 //
 // This is a TERMINAL fact, not a compositor fact -- the same category as "does this
 // terminal honour OSC 11". It names no window manager and no bar, so the seam
-// (test/seam.test.js) is untouched.
+// (tests/seam.test.js) is untouched.
 
 const CHUNK = 4096;   // the protocol's maximum payload per escape
 

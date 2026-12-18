@@ -2,7 +2,8 @@
 
 Type: guide; document types 1.
 
-Requires Node.js 22+ and Git 2.31+. Art installs separately. See
+Requires Node.js 22+. Git-backed project identity requires Git 2.31+.
+Art installs separately. See
 [configuration](configuration.md), [surface support](surfaces.md) and the
 [desktop operations guide](runbooks/desktop-attention.md).
 
@@ -43,6 +44,14 @@ command in it.
 and atomically installs it under `~/.config/familiar/themes/<id>`. Checkout docs,
 workspaces and build output are excluded. A second add refuses unless replacing.
 
+Each install writes a receipt under `~/.config/familiar/theme-receipts/<id>.json`
+recording its source: the URL and commit for HTTPS, the directory path for a local
+source. A local directory under the home directory is recorded as `~/<rest>`, so a
+receipt in a versioned config directory names no one machine's home. An absolute or
+`~/` argument is recorded as given rather than where a link under it points; a relative
+one resolves against the physical working directory, past any link. A directory outside home is recorded absolute.
+`theme add` accepts a `~/` path itself, so the recorded form works quoted or not.
+
 ## Themes
 
 ```sh
@@ -73,6 +82,12 @@ the backup and, when no other backup remains, the `.replace-backup` directory it
 is removed and the old pack and receipt are moved back; the error names the cause.
 `theme add` and `theme remove` share one lock, so neither runs while another is
 under way.
+
+After the pack and receipt land, `theme add` lists any Codex homes with compiled
+pets for that theme. This covers replacements and a plain add after removal.
+The command checks `~/.codex`, `~/.codex-work` and the invoking `CODEX_HOME`
+when set. A home that cannot be inspected produces a warning on stderr while
+the command checks the other homes.
 
 ## Theme recovery
 
@@ -124,6 +139,19 @@ Two other errors leave a backup directory that is not a rollback:
   its source rather than following the steps above: those steps would leave the new
   receipt in place when the old theme had none.
 
+The command still prints its installed result and Codex rebuild list when cleanup
+fails after the pack and receipt land. It reports the cleanup error on stderr and
+exits nonzero. In JSON mode, the stdout result includes `codexHomesToRefresh`,
+an array of home paths that can be empty.
+
+After an abrupt interruption, keep copies of the active pack, receipt, and any
+backup entries before moving them. The commands above apply when the rollback
+error identifies which moves are still needed. A receipt-only backup after an
+interruption may be an old orphan receipt while the active directory holds the
+new pack. Restore a receipt only after establishing that it describes the pack
+being restored. If the pair is uncertain, set the preserved copies aside and
+reinstall from a known source so the new receipt describes the installed pack.
+
 With `FAMILIAR_CONFIG_DIR` set, every `~/.config/familiar` above is that directory.
 
 ## Relay and harness setup
@@ -142,7 +170,6 @@ Before every edit, retain exact bytes, permissions and whether the target existe
 retain its postimage too. An absent preimage is restored by removing only the
 created file. Stop on drift rather than overwrite subsequent changes. Include
 subscribers and any launcher/service changes. Keep artifacts for the rollback window.
-The examples below use plain JSON; JSONC manual edits need the same exact snapshots.
 
 Use the relay CLI installed above and follow the hook installation and rollback guide of
 that same release (`docs/runbooks/hook-install-rollback.md` at its tag in
@@ -152,11 +179,16 @@ https://github.com/khughitt/relay), including the platform evidence gates. Gener
 "$FAMILIAR_BIN" setup relay
 ```
 
-Review stdout and save the schema-3 document at `$SUBSCRIBERS`. Its `searchPath` is a
-proposal: the first directory on your PATH that `familiar` is installed in (or this
-checkout's `bin/` when there is none), the directory of the node that ran the command, and
-the system directories. Relay runs whatever those directories hold, from every working
-directory, so list only directories you trust and keep them in that order. Merge any other
+Review stdout and save the schema-3 document at `$SUBSCRIBERS`. Every relay that reads
+it must be 0.7.0 or later: an older relay refuses the file, which fails every guarded
+event for every harness. Its `searchPath` is a proposal: the first directory on your PATH
+that `familiar` is installed in (or this checkout's `bin/` when there is none), the
+directory of the node that ran the command, and the system directories. Relay runs
+whatever those directories hold, from every working directory, so list only directories
+you trust and keep them in that order. The document includes an agy observer. agy's hooks
+give relay a 30-second default; installing agy's PreToolUse hook with `--outer-ms 10000`
+or less, or adding a before-tool guard with a `timeoutMs` over 7750 beside Familiar's
+observer, overruns the subscriber budget and refuses every agy tool call. Merge any other
 subscribers after migrating their entries to schema 3, and add the directories of their
 commands, interpreters and helpers to the list. Keep the parent directory
 privately owned with mode 0700 and the file mode 0600. Each Claude and Codex
@@ -271,19 +303,24 @@ theme, and says so. Re-run `familiar install pets` after switching themes or
 adding a family. A configured theme that is not installed, or whose pack does not
 load, fails the command by name before any pet is written.
 
+`familiar whoami` shows what Codex will draw in a repository, on its `codex` line
+(`codex` in `--json`), without writing anything. The line names the selected pet, or
+says why the selection differs from the repository's familiar: the pet is not
+compiled, the config is tracked or not Familiar's (the same refusal convergence
+gives), there is no selection yet, a managed selection is stale, or the
+repository's project config is the user-wide one. Under
+`FAMILIAR_ROLE` it still compares the repository's face, the member with no role.
+
 Each pet is named for its theme and member, `familiar-<theme>--<member>`, so two
 themes holding a member of the same id each keep their own pet. A project's
 selection is the repository's face: the member its family's theme gives it with no
 role. A Codex session started with `FAMILIAR_ROLE` set leaves the selection as it is
 and says so in one line, so a per-launch role is never written into the repository.
 
-**Single-theme pet ids.** Familiar recognises a managed `<project>/.codex/config.toml` only
-when it names a per-theme id. A managed file that names a single-theme id
-`custom:familiar-<member>` is therefore not Familiar's: `install pets --sync-projects`
-refuses it by path, and convergence reports it, with the same
-`refusing unmanaged project config <path>` message it gives a config you wrote
-yourself. So check each refused file before removing it. Remove it only when it holds
-exactly these three lines, with a `pet` value that has no `--` after `familiar-`:
+**Single-theme pet ids.** Older builds wrote a managed `<project>/.codex/config.toml`
+naming a single-theme id, `custom:familiar-<member>`. Familiar still treats that file as
+its own when it holds exactly these three lines, with a `pet` value that has no `--`
+after `familiar-`:
 
 ```toml
 # Managed by Familiar. Run `familiar install pets --sync-projects` to update.
@@ -291,11 +328,12 @@ exactly these three lines, with a `pet` value that has no `--` after `familiar-`
 pet = "custom:familiar-<member>"
 ```
 
-Any other refused file is yours: leave it, and set its `pet` yourself if you want a
-Familiar pet there. After removing the managed ones, run
-`familiar install pets --sync-projects` again to write the per-theme selection.
+Session-start convergence and `install pets --sync-projects` rewrite it to the
+per-theme selection, so the next Codex launch shows the member `familiar whoami`
+names. A file with anything added or changed is yours: both refuse it with
+`refusing unmanaged project config <path>` and leave it as it is.
 Pet directories under `~/.codex/pets/` named `familiar-<member>`, with no `--` in
-the name, are never selected and can be deleted. Keep every
+the name, are never selected once their projects converge and can be deleted. Keep every
 `familiar-<theme>--<member>` directory: those are the current pets.
 
 Familiar creates managed project `<project>/.codex/config.toml` files and excludes them
@@ -307,6 +345,13 @@ worktrees are not discovered. It never overwrites an existing tracked config; re
 its printed setting instead. It refuses an existing unmanaged untracked config,
 and it leaves the user-wide `~/.codex/config.toml` alone.
 To install pets without synchronizing projects, run `familiar install pets`.
+
+After installing new art, run `familiar install pets` with `CODEX_HOME` set to
+each home listed by `theme add`. The command rebuilds pets for configured themes.
+The rebuild notice appears at install time. Codex can keep drawing the old
+compiled art until the rebuild because the existing stamp checks the pet's
+completeness and identity. If a replacement removed a member, its compiled
+directory is obsolete and the rebuild leaves that directory in place.
 
 Choose a user-wide default in `~/.codex/config.toml`:
 
@@ -320,70 +365,6 @@ member (`familiar projects <dir>...` draws several at once, each sprite over its
 name, and says whether the project colour, a pin or the project's hash chose
 each slot), then set `pet = "custom:familiar-<theme>--<member>"` in that trusted project's `<project>/.codex/config.toml`.
 Restart an existing Codex session after syncing.
-
-## OpenCode
-
-Use relay 0.3.0 for the OpenCode server plugin. Relay 0.5.0 gives the plugin
-5 seconds and leaves 84 ms to run an observer after its reserves. Familiar's
-1-second OpenCode observer exceeds that budget.
-
-The OpenCode server plugin reads the default
-`${XDG_CONFIG_HOME:-$HOME/.config}/relay/subscribers.json` at runtime. Retain or
-add the following entry under the schema-1 document's `subscribers` array, replacing
-the example executable with the absolute path to your Familiar launcher.
-
-```json
-{
-  "name": "familiar-opencode",
-  "role": "observer",
-  "harnesses": ["opencode"],
-  "kinds": ["session-start", "activity", "idle", "needs-approval", "turn-error", "session-end"],
-  "argv": ["/absolute/path/to/familiar", "observe"],
-  "timeoutMs": 1000
-}
-```
-
-Relay installs the server plugin; Familiar installs the sprite renderer. Plan the relay change, review it, and
-apply it before installing the sprite. Save relay's exact postimage before
-Familiar removes the old server entry; rollback needs those bytes. With plain
-`$OPENCODE_DIR/opencode.json` and `$OPENCODE_DIR/tui.json` (no `.jsonc` siblings), run:
-
-```sh
-OPENCODE_RELAY_BIN=/absolute/path/to/relay-0.3.0/bin/relay.js
-OPENCODE_SUBSCRIBERS="${XDG_CONFIG_HOME:-$HOME/.config}/relay/subscribers.json"
-OPENCODE_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/opencode"
-mkdir -p "$OPENCODE_DIR"
-if test -e "$OPENCODE_DIR/tui.json"; then
-  cp -p "$OPENCODE_DIR/tui.json" "$INSTALL_BACKUP/tui.before-familiar"
-else
-  touch "$INSTALL_BACKUP/tui.before-familiar.absent"
-fi
-"$OPENCODE_RELAY_BIN" install --harness opencode --subscribers "$OPENCODE_SUBSCRIBERS" \
-  --config-dir "$OPENCODE_DIR" --json
-# After reviewing the plan:
-"$OPENCODE_RELAY_BIN" install --harness opencode --subscribers "$OPENCODE_SUBSCRIBERS" \
-  --config-dir "$OPENCODE_DIR" \
-  --apply --artifact "$INSTALL_BACKUP/opencode-install.json"
-cp -p "$OPENCODE_DIR/opencode.json" "$INSTALL_BACKUP/opencode.after-relay"
-"$FAMILIAR_BIN" install opencode --config-dir "$OPENCODE_DIR"
-# After a successful install (or completing its manual edits):
-cp -p "$OPENCODE_DIR/opencode.json" "$INSTALL_BACKUP/opencode.after-familiar"
-cp -p "$OPENCODE_DIR/tui.json" "$INSTALL_BACKUP/tui.after-familiar"
-```
-
-Create the OpenCode config directory first if it is absent. Relay preserves
-JSONC comments and existing server plugin entries. Familiar registers only the
-sprite renderer in `$OPENCODE_DIR/tui.json` and removes its old server plugin from
-`$OPENCODE_DIR/opencode.json` when its ownership is verifiable; it preserves unrelated entries.
-
-If you keep `tui.jsonc`, Familiar prints the renderer entry to add by hand and
-exits nonzero until that manual work is done. An old Familiar server plugin in
-`opencode.jsonc`, or one whose ownership cannot be verified, also needs manual
-removal. If both `.json` and `.jsonc` versions exist, resolve the ambiguity first.
-A malformed configuration prevents any Familiar writes.
-
-Restart OpenCode after installation. For server-side errors, inspect relay's
-`~/.local/state/relay/opencode-plugin.log` (or the log under `RELAY_STATE_DIR`).
 
 ## pi
 
@@ -411,32 +392,6 @@ install stopped partway, inspect its artifact and actual files first; do not run
 steps for edits that never happened. Preserve any subsequent user edits separately
 and reconcile them before restoring snapshots.
 
-For the plain JSON OpenCode sequence above, the following block first verifies
-that neither file changed since Familiar's install. It then undoes Familiar's
-server/TUI changes, verifies relay's exact postimage, and rolls relay back:
-
-```sh
-(
-  set -e
-  cmp "$OPENCODE_DIR/opencode.json" "$INSTALL_BACKUP/opencode.after-familiar"
-  cmp "$OPENCODE_DIR/tui.json" "$INSTALL_BACKUP/tui.after-familiar"
-  cp -p "$INSTALL_BACKUP/opencode.after-relay" "$OPENCODE_DIR/opencode.json"
-  if test -e "$INSTALL_BACKUP/tui.before-familiar.absent"; then
-    rm "$OPENCODE_DIR/tui.json"
-  else
-    cp -p "$INSTALL_BACKUP/tui.before-familiar" "$OPENCODE_DIR/tui.json"
-  fi
-  cmp "$OPENCODE_DIR/opencode.json" "$INSTALL_BACKUP/opencode.after-relay"
-  "$OPENCODE_RELAY_BIN" rollback --artifact "$INSTALL_BACKUP/opencode-install.json"
-)
-```
-
-Calling relay rollback directly after `familiar install opencode` can fail with
-a preimage-drift refusal (the current CLI prints `relay: relay operation failed`):
-Familiar removed the old plugin from relay's saved postimage. Do not edit the
-artifact or bypass that check. For JSONC, restore the exact saved post-relay `.jsonc` bytes before relay rollback, and restore the TUI file's own
-preimage; regenerating equivalent JSON is insufficient.
-
 For Codex, `"$RELAY_BIN" rollback --artifact "$INSTALL_BACKUP/codex-install.json"`
 restores the old hook commands. For Claude, the status line was changed **before**
 relay, so reverse relay first, then the status line:
@@ -463,8 +418,17 @@ status lines or services. Never bypass its drift refusal.
 
 ## Upgrade
 
-Only existing installs using pre-relay hooks or spec-version 1 themes need this
-section. A fresh installation follows the steps above.
+Only existing installs using pre-relay hooks, spec-version 1 themes or the OpenCode
+renderer need this section. A fresh installation follows the steps above.
+
+Familiar no longer ships an OpenCode renderer. If `familiar install opencode` ran on a
+host, first remove the plugin entry ending in `integrations/opencode/sprite-plugin.tsx`
+from OpenCode's `tui.json` or `tui.jsonc`: the global one, and any under a project's
+`.opencode/` or another directory the installer was pointed at. The `familiar-opencode`
+entry in relay's `subscribers.json` runs `familiar observe`, which still works. Keep it
+for timely desktop alerts from OpenCode sessions, or remove it to stop them.
+After updating, delete the `familiar-opencode` link `npm link` made, which npm leaves
+dangling: `rm "$(npm prefix -g)/bin/familiar-opencode"`.
 
 Retain a working old Familiar checkout and dependencies, old plugin imports, theme
 pack, receipt and exact configuration preimages before changing code. Resolve every
@@ -479,7 +443,7 @@ Retain the old compatible build, pack and receipt; replace the pack with a valid
 version 2 pack with exactly one `default` role holder. Keep the build/pack mismatch
 window short with harnesses stopped. Install dependencies before launching the new
 build, update configured theme/family ids, compile and reselect Codex pets, and restart
-loaded OpenCode and desktop consumers. [Desktop restart order](runbooks/desktop-attention.md#restart-and-upgrade)
+loaded desktop consumers. [Desktop restart order](runbooks/desktop-attention.md#restart-and-upgrade)
 covers the coordinator, shell and popup. Check each configured theme before resuming.
 
 To roll back a v2 theme upgrade, stop harnesses/jobs and retain every replacement
@@ -581,10 +545,12 @@ Optionally start the focused-output moments:
 spawn-sh-at-startup "qs -d -p /path/to/familiar/integrations/niri-desktop"
 ```
 
-The popup plays one short, click-through moment per agent request, error or finished
-turn that the coordinator made eligible, on the focused output. It reserves each moment
-through `familiar attention popup`, so `familiar` must be on its `PATH`, as must `qs`.
-Set `motion: full`, `reduced`, or `off` in `~/.config/familiar/config.yaml`.
+The popup plays one short, click-through moment per episode the coordinator made
+eligible, on the focused output. It is off until `~/.config/familiar/config.yaml` turns
+it on with `popup: { enabled: true }`; `popup.kinds` chooses which episodes play
+([configuration](configuration.md#desktop-popup)). It reserves each moment through
+`familiar attention popup`, so `familiar` must be on its `PATH`, as must `qs`.
+`motion: full`, `reduced`, or `off` sets how it moves.
 
 ### Noctalia
 

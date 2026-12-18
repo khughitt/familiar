@@ -6,6 +6,8 @@
 import { createHash } from 'node:crypto';
 import { adapterFor } from 'relay';
 import { HARNESSES } from '../bus/harnesses.js';
+import { readShellWait, stateWithShells } from '../bus/shell-wait.js';
+import { EPISODE_KINDS } from './kinds.js';
 
 export class AttentionSchemaError extends Error {
   constructor(message) {
@@ -18,7 +20,7 @@ export class AttentionSchemaError extends Error {
 const fail = (message) => { throw new AttentionSchemaError(message); };
 
 const STATES = ['idle', 'working', 'needs-input', 'needs-approval', 'done', 'error'];
-const KINDS = ['needs-input', 'needs-approval', 'error', 'completion'];
+const KINDS = EPISODE_KINDS;
 const REQUESTS = new Set(['needs-input', 'needs-approval', 'error']);
 // A worker in one of these states keeps its root's turn from counting as finished.
 const BLOCKING = new Set(['working', 'needs-input', 'needs-approval']);
@@ -35,6 +37,12 @@ const MAX_IDS = 512;
 // activity event for agy (its adapter spec's non-goals), so a turn answered without a tool
 // goes done → done in the registry. Their turn-end is what marks the new turn.
 const TURN_START_UNREPORTED = new Set(['agy']);
+// agy also fires Stop after every wake (a background command finishing, a child conversation
+// reporting back, a timer), and its fullyIdle is false while work it launched still runs.
+// Such a Stop leaves the source working; relay's row reads done all the same, so the source
+// keeps that row's updatedAt as awaitingWake and reads the row as working until it is
+// written again. An envelope read with a later snapshot sets no hold (the row may be newer).
+const awaitingWake = (source, row) => source.awaitingWake === row.updatedAt && row.state === 'done';
 
 // --- validation --------------------------------------------------------------------
 
@@ -71,13 +79,14 @@ function validDelivery(value, where) {
 
 function validSource(value, key) {
   const where = `source ${key}`;
-  exactKeys(value, ['agentId', 'harness', 'scope', 'rootKey', 'generation', 'process', 'state', 'observedAt', 'frontier'], [], where);
+  exactKeys(value, ['agentId', 'harness', 'scope', 'rootKey', 'generation', 'process', 'state', 'observedAt', 'frontier'], ['awaitingWake'], where);
   check(text(value.agentId) && HARNESSES.includes(value.harness), `${where} identity is invalid`);
   check(['root', 'worker'].includes(value.scope), `${where}.scope is invalid`);
   check(value.scope === 'root' ? value.rootKey === key : nullable(text)(value.rootKey), `${where}.rootKey is invalid`);
   check(text(value.generation) && (value.process === null || validHandle(value.process)), `${where} incarnation is invalid`);
   check(value.state === null || STATES.includes(value.state), `${where}.state is invalid`);
   check(integer(value.observedAt) && integer(value.frontier), `${where} observation is invalid`);
+  check(!Object.hasOwn(value, 'awaitingWake') || integer(value.awaitingWake), `${where}.awaitingWake is invalid`);
 }
 
 function validEpisode(value, key) {
@@ -310,7 +319,7 @@ function observe(state, input) {
   state.registry = snapshot === null ? { generation: null, revision: null }
     : { generation: snapshot.generation, revision: snapshot.revision };
 
-  const rows = snapshot === null ? [] : Object.values(snapshot.agents);
+  const rows = snapshot === null ? [] : Object.values(snapshot.agents).map(readShellWait);
   const keyed = rows.map((row) => [sourceKeyFor(state, snapshot.generation, row), row]);
   const keyOfAgent = new Map(keyed.map(([key, row]) => [row.id, key]));
   for (const key of Object.keys(state.sources)) if (!keyOfAgent.has(state.sources[key].agentId) || keyOfAgent.get(state.sources[key].agentId) !== key) endSource(ctx, key);
@@ -341,11 +350,21 @@ function observe(state, input) {
       const adapter = adapterFor(event.harness);
       const level = adapter.stateForEvent(event.nativeEvent);
       if (level !== null) {
-        const background = event.background === undefined ? current.get(key).row.background : event.background ?? undefined;
-        // A Stop's first fire (stop_hook_active false) ends a turn of its own; a re-fire
-        // after a Stop hook's block continues the same one.
-        const newTurn = TURN_START_UNREPORTED.has(event.harness) && event.kind === 'turn-end' && event.stopHookActive === false;
-        transition(ctx, key, adapter.reduceState(level, source.state, { background }), current, { newTurn });
+        const { row } = /** @type {{row: any}} */ (current.get(key));
+        const background = event.background === undefined ? row.background : event.background ?? undefined;
+        delete source.awaitingWake;
+        if (event.kind === 'turn-end' && event.fullyIdle === false) {
+          // Only a row this Stop wrote can be held: a snapshot already past it may hold the
+          // Stop that ended the chain, whose own envelope the frontier will then refuse.
+          if (revision === snapshot.revision && row.state === 'done') source.awaitingWake = row.updatedAt;
+          transition(ctx, key, 'working', current);
+        } else {
+          // A Stop's first fire (stop_hook_active false) ends a turn of its own; a re-fire
+          // after a Stop hook's block continues the same one.
+          const newTurn = TURN_START_UNREPORTED.has(event.harness) && event.kind === 'turn-end' && event.stopHookActive === false;
+          const reduced = adapter.reduceState(level, source.state, { background });
+          transition(ctx, key, stateWithShells(reduced, background), current, { newTurn });
+        }
       }
       source.frontier = revision;
     }
@@ -356,7 +375,10 @@ function observe(state, input) {
     if (initial && created.includes(key)) {
       source.state = row.state;
       if (REQUESTS.has(row.state)) openEpisode(ctx, key, row.state, { restored: true });
+    } else if (awaitingWake(source, row)) {
+      transition(ctx, key, 'working', current);
     } else {
+      delete source.awaitingWake;
       transition(ctx, key, row.state, current);
     }
     source.observedAt = row.updatedAt;
@@ -369,8 +391,12 @@ function observe(state, input) {
 // --- desktop classification and dispositions -------------------------------------------
 
 function desktop(state, input) {
-  exactKeys(input, ['type', 'instanceId', 'status', 'dnd', 'workspaces', 'origins', 'enrichment', 'now'], ['seenIds'], 'desktop input');
+  exactKeys(input, ['type', 'instanceId', 'status', 'dnd', 'workspaces', 'origins', 'enrichment', 'popupKinds', 'now'], ['seenIds'], 'desktop input');
   check(integer(input.now), 'desktop.now is invalid');
+  // The kinds config lets the popup play; the rest are suppressed for it at
+  // classification. Not saved: it applies only to what this pass classifies.
+  check(Array.isArray(input.popupKinds) && input.popupKinds.every((kind) => KINDS.includes(kind)), 'desktop.popupKinds is invalid');
+  const popupKinds = new Set(input.popupKinds);
   const next = {
     instanceId: input.instanceId, status: input.status, dnd: input.dnd,
     workspaces: input.workspaces, origins: input.origins, enrichment: input.enrichment,
@@ -380,6 +406,7 @@ function desktop(state, input) {
   state.desktop = structuredClone(next);
   const focused = next.status === 'known' ? next.workspaces.find((workspace) => workspace.is_focused)?.id ?? null : null;
   const originOf = (episode) => episode.rootKey === null ? null : next.origins[episode.rootKey]?.workspaceId ?? null;
+  /** @type {{seenIds: string[], classifiedIds: string[]}} */
   const result = { seenIds: [], classifiedIds: [] };
   const see = (episode) => {
     if (episode.seen) return;
@@ -398,7 +425,7 @@ function desktop(state, input) {
         suppressQueued(episode);
         continue;
       }
-      episode.delivery.popup = { status: 'eligible' };
+      episode.delivery.popup = { status: popupKinds.has(episode.kind) ? 'eligible' : 'suppressed' };
       // A completion toasts only where it finished out of sight, on a known workspace.
       const toast = episode.kind !== 'completion' || (origin !== null && !onFocused);
       episode.delivery.toast = { status: toast ? 'eligible' : 'suppressed' };
@@ -420,6 +447,7 @@ function ids(value, where) {
 
 function dismiss(state, input) {
   exactKeys(input, ['type', 'ids', 'now'], [], 'dismiss input');
+  /** @type {{dismissedIds: string[], missingIds: string[]}} */
   const result = { dismissedIds: [], missingIds: [] };
   for (const id of ids(input.ids, 'dismiss.ids')) {
     if (Object.hasOwn(state.episodes, id)) {
@@ -441,6 +469,7 @@ function dismiss(state, input) {
 function initialisePopup(state, input) {
   exactKeys(input, ['type', 'consumerId', 'ids', 'now'], [], 'initialise-popup input');
   check(bounded(input.consumerId), 'initialise-popup.consumerId is invalid');
+  /** @type {{suppressedIds: string[]}} */
   const result = { suppressedIds: [] };
   for (const id of ids(input.ids, 'initialise-popup.ids')) {
     if (!Object.hasOwn(state.episodes, id)) continue;
@@ -481,6 +510,7 @@ function finish(state, input) {
   check(SURFACES.includes(input.surface) && bounded(input.token), 'finish surface or token is invalid');
   check(OUTCOMES.includes(input.outcome), 'finish.outcome is invalid');
   const only = input.ids === undefined ? null : new Set(ids(input.ids, 'finish.ids'));
+  /** @type {string[]} */
   const finishedIds = [];
   for (const episode of Object.values(state.episodes)) {
     const delivery = episode.delivery[input.surface];
@@ -504,6 +534,7 @@ function recover(state, input) {
   // previous instance's attribution or Do Not Disturb reading.
   state.desktop.instanceId = input.instanceId;
   state.desktop.status = 'unknown';
+  /** @type {{uncertainIds: string[], suppressedIds: string[]}} */
   const result = { uncertainIds: [], suppressedIds: [] };
   for (const episode of Object.values(state.episodes)) {
     const toast = episode.delivery.toast;

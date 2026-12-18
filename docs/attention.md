@@ -39,6 +39,18 @@ generation. Kinds are `needs-input`, `needs-approval`, `error` and `completion`.
   "Completion withheld — worker status unconfirmed", names the blocking workers. Its
   dismissal belongs to that set of workers; it never unlocks the completion, and a
   withheld completion is never replayed when the worker finishes.
+- agy fires Stop after every wake as well as after a human turn: a background command
+  finishing, a child conversation reporting back, a timer. A Stop whose `fullyIdle` is
+  false (work it launched still runs) leaves the session working and opens nothing, and
+  relay's `done` row for that Stop reads as working until the row is written again. The
+  Stop that ends the chain (`fullyIdle` true, or not reported) opens the one completion.
+  When the registry has moved past that Stop by the time familiar reads it, the row may
+  already be a later Stop, so no hold is set and the row is read as it stands.
+- Claude Code starts another turn by itself when a background shell or monitor ends. A
+  Stop that leaves one running reads as `idle` in the attention state, the pet and the
+  identity feed, and opens nothing; the Stop with nothing left running opens the one
+  completion. Claude does not say whether a shell will ever end, so a question asked
+  beside a running server is not announced either. Approvals and errors are unaffected.
 - Completed-turn history outlives the marker: passive idle (OpenCode's
   `done → idle → idle`) and a late Claude idle prompt keep the same episode, its
   dispositions and its delivery decisions, so neither can announce the turn twice.
@@ -77,8 +89,28 @@ surface plays it, and finally `delivered`, `failed`, `suppressed`, `interrupted`
   Completions are `low` urgency and only toast when they finished on an unfocused,
   known workspace; requests and errors are `normal`, and a request with no known
   workspace may still toast.
+- The adapter requires a category of the form `x-familiar.v1.<kind>.<workspace>.<colour>`.
+  Single episodes use their kind. Groups use `group-completion` when all finished
+  and `group-attention` otherwise. Only live members count at delivery. When they
+  share one current workspace, its stable decimal ID goes in the category and
+  its name or index in the body. Otherwise these read `none` and `workspace unknown`.
+  Independently, a shared project base supplies six lowercase RGB digits without a
+  hash. A mixed or unknown base gives `none`. Filter by app name `familiar`.
+  The tag carries no prompt, action or animation preference.
+- A toast about exactly one episode whose agent has an identity carries that member's
+  close-up as Noctalia's `icon`: `<asset-root>/profile/<pose>.png`, where the pose is
+  the episode's own kind (`needs-input`, `needs-approval`, `error`, or `done` for a
+  completion), not the agent's current state. A grouped toast, an episode without
+  identity, and a member with no `profile/` directory send the text-only payload; the
+  full-figure sprite is never used instead. A profile set is all six states or none:
+  a missing state, a symlink at either level or a non-file is logged as `close-up
+  unavailable` and the toast goes out without an icon. The adapter sends `icon`
+  only as an absolute local path, never a URL.
 - Do Not Disturb `on` or unknown suppresses everything not yet started, durably; when
   it is known `off` again only new events are announced.
+- The popup plays only when config enables it, and only the kinds `popup.kinds`
+  names ([configuration](configuration.md#desktop-popup)); for any other episode the
+  coordinator suppresses the popup when it classifies it, and the toast is unaffected.
 - The popup attaches by suppressing what it already shows, then claims one eligible
   episode at a time (errors first, then approval, input, completion). An error may
   preempt a lower-priority moment; a visit after the claim, a dismissal or a closure
@@ -100,7 +132,12 @@ refuses to start). It keeps three paths apart so none can stall another:
   exactly these keys: `schema`, `instanceId`, `epoch`, `owner`, `writtenAt`, `stopped`
   and `crashedAt`. Schema 1 is invalid for every reader. See "Crash history" below.
 - **Attention**: debounced passes that take the presentation lock only when attribution
-  changed or an episode awaits classification, with all IPC outside the lock. Focus
+  changed or an episode awaits classification, with all IPC outside the lock. A pass runs
+  100 ms after its last trigger, and never later than 500 ms after its first. Triggers
+  are the state files the observer writes and the Niri events that can move
+  attribution: a window opened, closed or moved to another workspace, and any
+  workspace event. A terminal retitling itself (an agent's animated title does so many
+  times a second), focus, urgency and layout changes are not triggers. Focus
   changes take the lock only to mark unseen episodes on the newly focused workspace.
 
 DND is polled with the heartbeat. `familiar-niri sync` runs one pass of the same work
@@ -147,8 +184,14 @@ which only the singleton coordinator maintains.
   up to 1 s for the child's `close` (a child still alive then is killed and the end is
   a failure, exit 1). If the child died by a SIGTERM or SIGINT the coordinator did not
   send, it waits up to 1 s for its own SIGTERM or SIGINT: one that arrives is a clean
-  stop (exit 0); none arriving (only the child was signalled), or any other end of the
-  stream, exits 1 and supervision restarts it.
+  stop (exit 0), and none arriving (only the child was signalled) exits 1. When the
+  child exits normally or with an exit code (such as Niri dropping an event-stream
+  client that read too slowly during a stall), the coordinator marks the workspace feed
+  disconnected and reconnects in process with bounded backoff (100 ms, 250 ms, 500 ms,
+  1 s), resyncing once the new stream delivers a full workspace snapshot and resetting
+  the retry budget after 5 s connected. Exhausting those attempts, or any other end of
+  the stream (spawn error, another signal, or a protocol error such as a delta before
+  a full snapshot), exits 1 and supervision restarts it.
 - `familiar-niri sync` neither reads nor writes the health record.
 
 Readers derive `crashes`: the number of `crashedAt` entries with `0 <= now - t <= 10
@@ -174,9 +217,13 @@ own output:
 - Left click runs `familiar niri focus ID` with the pill's stable ID (never an index);
   right click dismisses exactly the alerts that pill showed when it was drawn; middle
   click stays Noctalia's settings gesture. The ⚑ button opens the Alerts panel, which
-  dismisses per workspace even if right click is bound elsewhere.
+  dismisses per workspace even if right click is bound elsewhere. Its sections scroll
+  under a fixed title, since Noctalia fixes the panel's height.
 - Familiar markers (identity outline, kind glyph, count, tooltip) are drawn only while
-  the heartbeat is healthy and navigation comes from the feed. Native urgency is a
+  the heartbeat is healthy and navigation comes from the feed. Both are judged against
+  this boot, whose ID the plugin reads once at start with `cat`: Noctalia 5.7's file
+  read cannot read a sysctl file, and an unreadable boot ID is shown as a fault rather
+  than as a disconnection. Native urgency is a
   separate theme-coloured dot.
 - If the feed is untrusted, the service queries `niri msg -j workspaces` itself, at most
   every 250 ms and never overlapping: navigation continues, marked "Workspace feed
@@ -209,7 +256,31 @@ own output:
   updates) for an unseen request; otherwise static at 2 s updates. Reduced or off
   policy, DND, or an untrusted coordinator mean static distinctions only.
 
-The plugin's Luau contract tests need the pinned Luau runtime: `node tools/fetch-luau.mjs`.
+### When Noctalia stops the service
+
+Noctalia 5.7 aborts a plugin callback at 25 ms of CPU and, after three in a row or five in
+a minute, stops that entry until it is reloaded. Its only sign is a toast; the other
+entries keep drawing what it last published. Host load can do this to light work, so the
+plugin both avoids it and recovers from it:
+
+- A service tick that finds nothing new serialises nothing. The attention view is
+  published only when its file, its health or a fault changed. Work an aborted callback
+  left unfinished is done again after 5 s (500 ms for the workspace feed), not at once:
+  five overruns in a minute stop the service.
+- The service publishes a sign of life each second, after a finished tick. A widget that
+  has run 6 s without one (time suspended does not count) shows "Agent alerts stopped —
+  the service will be reloaded", withdraws attribution and marks navigation unavailable.
+  The Alerts panel says the same.
+- The widget then has Noctalia reload the service by running `touch` on the plugin's
+  `service.luau`: Noctalia reloads an entry whose file was written. The content does not
+  change. Noctalia announces the reload in a toast, and the widget logs it. If the service
+  stays silent, it is reloaded again after 1, 5 and then every 15 minutes, counted once
+  across bars.
+
+Nothing watches the widget in the same way. If Noctalia stops a widget entry, run `touch`
+on `integrations/noctalia-plugin/widget.luau` to reload it.
+
+The plugin's Luau contract tests need the pinned Luau runtime: `node scripts/fetch-luau.mjs`.
 
 ## Limits
 
@@ -220,3 +291,7 @@ The plugin's Luau contract tests need the pinned Luau runtime: `node tools/fetch
 - A legitimately running Codex worker withholds its root's completion and shows the
   diagnostic; that completion is not announced later.
 - Workspace IDs above 2^53 − 1 are refused rather than rounded.
+- An agy wake chain is recognised only through `fullyIdle`. Probes show it false while a
+  non-daemon background command or child conversation runs and true while only a daemon
+  command does; a self-set timer with nothing else in flight is unprobed, so its wake may
+  still announce a completion.

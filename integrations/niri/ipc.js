@@ -16,7 +16,14 @@ export function parseWorkspaceId(text) {
 
 // Niri may acknowledge an action for a workspace that disappeared after the
 // preflight; `Handled` is an acknowledgement, not confirmed focus.
-export async function focusWorkspace(id, { socketPath, connect = createConnection, timeoutMs = 2000 } = {}) {
+/**
+ * @param {string} id
+ * @param {object} options
+ * @param {string} [options.socketPath] $NIRI_SOCKET, checked here so an unset one is named
+ * @param {(path: string) => import('node:net').Socket} [options.connect]
+ * @param {number} [options.timeoutMs]
+ */
+export async function focusWorkspace(id, { socketPath, connect = createConnection, timeoutMs = 2000 }) {
   const target = parseWorkspaceId(id);
   if (typeof socketPath !== 'string' || socketPath === '') throw new Error('niri: NIRI_SOCKET is not set');
   const socket = connect(socketPath);
@@ -45,7 +52,7 @@ export async function focusWorkspace(id, { socketPath, connect = createConnectio
       fail(new Error(`niri: reply exceeds ${MAX_REPLY_BYTES} bytes`));
     }
   });
-  socket.on('error', (error) => fail(new Error(`niri: cannot connect to NIRI_SOCKET: ${error.code ?? error.message}`)));
+  socket.on('error', (/** @type {NodeJS.ErrnoException} */ error) => fail(new Error(`niri: cannot connect to NIRI_SOCKET: ${error.code ?? error.message}`)));
   socket.on('close', () => fail(new Error('niri: socket closed before replying')));
   const timer = setTimeout(() => fail(new Error(`niri: timed out after ${timeoutMs} ms`)), timeoutMs);
   const request = (value) => new Promise((resolve, reject) => {

@@ -72,7 +72,7 @@ export function reduceTopology(topology, event, { now, instanceId, epoch }) {
     if (!object(body) || !Array.isArray(body.workspaces)) fail('WorkspacesChanged without a workspace list');
     workspaces = body.workspaces.map(rowOf).sort((a, b) => (a.output ?? '').localeCompare(b.output ?? '') || a.idx - b.idx);
   } else if (['WorkspaceActivated', 'WorkspaceUrgencyChanged', 'WorkspaceActiveWindowChanged'].includes(kind)) {
-    if (topology === null) fail(`${kind} before a full workspace snapshot`);
+    if (topology === null || !topology.connected) fail(`${kind} before a full workspace snapshot`);
     const id = workspaceIdText(kind === 'WorkspaceActiveWindowChanged' ? body?.workspace_id : body?.id);
     const target = topology.workspaces.find((row) => row.id === id);
     if (!target) fail(`${kind} names unknown workspace ${id}`);
@@ -103,8 +103,11 @@ export function reduceTopology(topology, event, { now, instanceId, epoch }) {
 
 // One writer per file that only ever writes the newest value it has been given: a
 // burst collapses to its last value, and an older write never lands after a newer one.
+/** @param {{path: string, writeAtomic?: typeof writeJsonAtomic, onError?: (error: Error) => void}} options */
 export function createLatestWriter({ path, writeAtomic = writeJsonAtomic, onError = () => {} }) {
+  /** @type {{value: unknown, waiters: Array<() => void>} | null} */
   let pending = null;
+  /** @type {Promise<void> | null} */
   let running = null;
   const drain = async () => {
     while (pending !== null) {
@@ -121,14 +124,14 @@ export function createLatestWriter({ path, writeAtomic = writeJsonAtomic, onErro
   };
   return {
     publish(value) {
-      return new Promise((resolve) => {
+      return /** @type {Promise<void>} */ (new Promise((resolve) => {
         if (pending === null) pending = { value, waiters: [resolve] };
         else {
           pending.value = value;
           pending.waiters.push(resolve);
         }
         running ??= drain();
-      });
+      }));
     },
     idle: () => running ?? Promise.resolve(),
   };

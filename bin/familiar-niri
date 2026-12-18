@@ -12,6 +12,7 @@ import { paths as resolvePaths } from '../src/bus/paths.js';
 import { readJson, writeJsonAtomic } from '../src/bus/store.js';
 import { readSessions } from '../src/bus/sessions.js';
 import { loadContext } from '../src/observe/context.js';
+import { loadConfig } from '../src/config.js';
 import { currentEpoch } from '../src/attention/store.js';
 import { mapSessionsToWindows, niriWindowsPath } from '../integrations/niri/window.js';
 import { niriHasSignals, planWindowSignals } from '../integrations/niri/signal.js';
@@ -121,7 +122,7 @@ function eventStream() {
 
 const deps = {
   paths, relay: processOps, execFile: exec, clock, stderr: process.stderr,
-  loadContext: () => loadContext({ paths }), liveEpoch: () => currentEpoch({ processOps }),
+  loadContext: () => loadContext({ paths }), loadConfig: () => loadConfig({ paths }), liveEpoch: () => currentEpoch({ processOps }),
 };
 
 if (command === 'sync') {

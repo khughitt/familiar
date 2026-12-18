@@ -1,24 +1,33 @@
 import { readFile as fsReadFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { parse } from 'yaml';
+import { isMap, parseDocument } from 'yaml';
 import { assertTone } from './theme/ramp.js';
 import { assertId } from 'familiar-theme';
 import { writeJsonAtomic } from './bus/store.js';
 import { readReceipt, receiptPath } from './theme/receipt.js';
+import { EPISODE_KINDS } from './attention/kinds.js';
 
 const DEFAULT_THEME = 'cats';
 const MOTION = new Set(['full', 'reduced', 'off']);
+// The desktop popup (the animated familiar) is opt-in. Enabled, it plays these kinds
+// unless `popup.kinds` names others.
+const POPUP_KINDS = Object.freeze(['error', 'needs-approval']);
+const POPUP_KEYS = new Set(['enabled', 'kinds']);
 
+/** @param {{paths: {configPath: string}, readFile?: (path: string, encoding: 'utf8') => Promise<string>}} options */
 export async function loadConfig({ paths, readFile = fsReadFile }) {
   let text;
   try {
     text = await readFile(paths.configPath, 'utf8');
   } catch (error) {
-    if (error.code === 'ENOENT') return { themeId: DEFAULT_THEME, families: Object.freeze({}), motionPolicy: 'full' };
+    if (error.code === 'ENOENT') return { themeId: DEFAULT_THEME, families: Object.freeze({}), motionPolicy: 'full', popup: parsePopup(undefined) };
     throw error;
   }
-  const data = parse(text) ?? {};
+  const document = parseDocument(text);
+  if (document.errors.length) throw document.errors[0];
+  if (document.contents !== null && !isMap(document.contents)) throw new Error('config.yaml: expected a mapping');
+  const data = document.toJS() ?? {};
   const motionPolicy = data.motion ?? 'full';
   if (!MOTION.has(motionPolicy)) {
     throw new Error(
@@ -29,7 +38,44 @@ export async function loadConfig({ paths, readFile = fsReadFile }) {
     themeId: data.theme ?? DEFAULT_THEME,
     families: parseFamilies(data.families),
     motionPolicy,
+    popup: parsePopup(data.popup),
   };
+}
+
+// `popup:` says whether the desktop popup plays at all and which episode kinds it
+// plays. `motion:` still decides how it moves; toasts and workspace markers are not
+// affected.
+function parsePopup(raw) {
+  if (raw === undefined || raw === null) return Object.freeze({ enabled: false, kinds: POPUP_KINDS });
+  if (typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new Error('config.yaml: popup must be a map with enabled and kinds');
+  }
+  for (const key of Object.keys(raw)) {
+    if (!POPUP_KEYS.has(key)) throw new Error(`config.yaml: popup has unknown key ${JSON.stringify(key)} (expected enabled, kinds)`);
+  }
+  // A key that is present must hold a value: an emptied `kinds:` is not the default.
+  const enabled = Object.hasOwn(raw, 'enabled') ? raw.enabled : false;
+  if (typeof enabled !== 'boolean') {
+    throw new Error(`config.yaml: popup.enabled must be true or false (found ${JSON.stringify(enabled)})`);
+  }
+  const kinds = Object.hasOwn(raw, 'kinds') ? raw.kinds : POPUP_KINDS;
+  if (!Array.isArray(kinds)) {
+    throw new Error(`config.yaml: popup.kinds must be a list of ${EPISODE_KINDS.join(', ')}`);
+  }
+  const seen = new Set();
+  for (const kind of kinds) {
+    if (!EPISODE_KINDS.includes(kind)) {
+      throw new Error(`config.yaml: popup.kinds has ${JSON.stringify(kind)}; valid kinds are ${EPISODE_KINDS.join(', ')}`);
+    }
+    if (seen.has(kind)) throw new Error(`config.yaml: popup.kinds names ${JSON.stringify(kind)} twice`);
+    seen.add(kind);
+  }
+  return Object.freeze({ enabled, kinds: Object.freeze([...kinds]) });
+}
+
+// The kinds the popup plays under this config: none while it is disabled.
+export function popupKindsOf({ popup }) {
+  return popup.enabled ? [...popup.kinds] : [];
 }
 
 // `families:` maps a project family to the theme it draws from. Names and theme ids
@@ -105,6 +151,7 @@ export function themeDirFor(paths, themeId, { exists = existsSync } = {}) {
 // the whole seam — which is exactly why the error below names `familiar scheme
 // set`, the PORTABLE writer, and not any particular integration. A bare
 // terminal with no compositor and no bar must be able to get itself running.
+/** @param {{paths: {schemePath: string}, readFile?: (path: string, encoding: 'utf8') => Promise<string>}} options */
 export async function loadTone({ paths, readFile = fsReadFile }) {
   let text;
   try {

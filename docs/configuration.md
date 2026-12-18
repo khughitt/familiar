@@ -1,12 +1,13 @@
 # Configuration
 
-Type: guide; document types 1. Configure theme selection, project identity and
-motion. Start with [installation](install.md); [surfaces](surfaces.md) describes
+Type: guide; document types 1. Configure theme selection, project identity,
+motion and the desktop popup. Start with [installation](install.md); [surfaces](surfaces.md) describes
 where those choices appear. Theme formats belong to the
 [familiar-theme package](https://github.com/khughitt/familiar-theme), not this guide.
 
 ## Files and defaults
 
+Use a YAML mapping for `config.yaml`. A scalar or a sequence produces a configuration error.
 Familiar reads `~/.config/familiar/config.yaml`, `~/.config/familiar/scheme.json` and `~/.config/familiar/identities.yaml`.
 `FAMILIAR_CONFIG_DIR` replaces that directory; `FAMILIAR_STATE_DIR` replaces the
 state directory and must be absolute and nonempty. `FAMILIAR_THEMES_DIR` overrides
@@ -20,14 +21,22 @@ families:
   guild: cats
   verifiably: plant-nooks
 motion: full
+popup:
+  enabled: true
+  kinds: [error, needs-approval]
 ```
 
 Only `full`, `reduced` and `off` are valid motion policies; default is `full`.
+`popup:` is described under [Desktop popup](#desktop-popup).
 Family keys and theme ids are validated; a family must map to a theme id, not an
 array or another map. A configured but absent theme faults when that family is
 resolved, rather than failing unrelated projects. Inspect with `familiar whoami`
+(which also shows a repository's [Codex pet selection](install.md#codex-pets))
 and `familiar theme list`; [theme recovery](install.md#theme-recovery) explains
 missing packs and receipts. Editing config is separate from theme installation.
+
+The theme list wraps long entries and their descriptions at the terminal width,
+using 100 columns when the width is unknown.
 
 ## Project identity
 
@@ -53,8 +62,8 @@ and its `members:` map.
 
 - **Labels and keys.** A worktree keeps its own directory name as its label, so
   several working contexts stay distinguishable. Without a remote, the hash key
-  is the main checkout's path, so a repository and its worktrees share one
-  automatic familiar; moving or renaming a worktree does not change it.
+  is the main checkout's path or, for a bare-backed worktree, the bare
+  repository's path. Moving or renaming a linked worktree preserves that key.
 - **Bare repositories.** A worktree of a bare repository takes the bare
   directory as its repository. Its name is kept verbatim (`familiar.git`
   matches `project: familiar.git`, not `project: familiar`), and a bare
@@ -175,11 +184,39 @@ Motion policy controls presentation, not relay's lifecycle or attention state.
 Desktop DND and unknown coordinator trust can further suppress transient effects;
 see [attention](attention.md#delivery).
 
+## Desktop popup
+
+The desktop popup is the animated familiar the Niri popup shell plays on the focused
+output: it falls down the screen for an error and peeks up from the bottom edge for
+a request or a finished turn ([attention](attention.md#delivery)). It is off by default.
+
+```yaml
+popup:
+  enabled: true                    # default false
+  kinds: [error, needs-approval]   # the default when enabled
+```
+
+`kinds` names the attention episodes that play: `needs-input`, `needs-approval`,
+`error` and `completion` (a finished turn). An empty list plays nothing. `popup` must
+be a map with only those two keys; a non-boolean `enabled`, a `kinds` that is not a
+list, a key left without a value (such as `kinds:` with every item commented out),
+and an unknown or repeated kind are configuration errors.
+
+The coordinator reads this block each time it classifies new episodes, so an edit
+applies to the next episodes; an episode already classified keeps its decision. An
+episode whose kind is not enabled has its popup suppressed. Toasts and workspace
+markers do not depend on `popup:`.
+
+A popup error is a config.yaml error like any other: every reader of config.yaml
+refuses until it is fixed, including the `familiar` commands, the hooks that draw the
+terminal pets, and the coordinator's toast art. The coordinator still classifies new
+episodes: it logs the error once per distinct message, plays no popup, and sends
+toasts without art until config.yaml loads again.
+`motion:` still sets how an enabled popup moves: `reduced` fades instead of falling or
+sliding, and `off` draws nothing.
+
 ## Upgrade notes
 
-Older session records without a repository anchor, colour, family or role leave
-the presentation bus until the session's next hook re-admits it. Pins are preserved.
-Colour/family metadata is read once per session and checkout: changes reach a
-running session at its next checkout change or the next session.
 For old hook/theme installations use [Upgrade](install.md#upgrade), not the fresh
-setup commands as a rollback recipe.
+setup commands as a rollback recipe. [Project identity](#project-identity) covers
+session records from before the identity upgrades.

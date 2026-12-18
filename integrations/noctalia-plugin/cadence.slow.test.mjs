@@ -3,8 +3,8 @@
 // runs every one of those updates through the production widget under the pinned Luau.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRegistry, nativeEvent, traceAttention } from '../../test/helpers/attention.js';
-import { runLuau } from '../../test/helpers/luau.mjs';
+import { createRegistry, nativeEvent, traceAttention } from '../../tests/helpers/attention.js';
+import { runLuau } from '../../tests/helpers/luau.mjs';
 import { reduceTopology } from '../niri/topology.js';
 
 const HOME = '/home/tester';
@@ -44,6 +44,11 @@ test('an unseen request overnight costs at most five widget updates a second', (
     local b = Host.widget("HDMI-A-1")
     Host.advance(1000)
     service.alive = false
+    local function beat()
+      service.env.noctalia.state.set("familiar/alive", Host.now)
+      Host.at(1000, beat)
+    end
+    beat()
     Host.compareRenders = false
     local start = b.updates
     Host.advance(8 * 3600000)

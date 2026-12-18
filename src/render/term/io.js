@@ -1,5 +1,10 @@
 import { writeSync } from 'node:fs';
 
+/**
+ * @typedef {(fd: number, bytes: Uint8Array, offset: number, length: number) => number} WriteBytes
+ */
+
+/** @param {Uint8Array} bytes @param {{write?: WriteBytes, fd?: number}} [options] */
 export function writeAllSync(bytes, { write = writeSync, fd = 1 } = {}) {
   let offset = 0;
   while (offset < bytes.length) {

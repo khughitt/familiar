@@ -98,9 +98,11 @@ export function sampleTimeline(frames, count, { includeEndpoints } = { includeEn
 // anchor edge -- `floor` (the default) puts the last ink row on the cell's floor, `center`
 // floats it. Colour is averaged ALPHA-WEIGHTED, so a block mixing opaque and partial samples
 // reduces to the colour actually present; dividing straight colour by an alpha-weighted
-// denominator overshoots, and the widest channel wraps first, turning orange green. Output
-// alpha stays binary so the resample cannot add a halo against Codex's unknown terminal
-// background.
+// denominator overshoots, and the widest channel wraps first, turning orange green. A block
+// with no transparent sample lies inside the art and keeps its mean alpha, so see-through
+// material (a ghost's body) stays see-through. A block that touches transparency is on the
+// silhouette and keeps the binary coverage cut, so the resample adds no halo against Codex's
+// unknown terminal background.
 export function fitFrame({ w, h, buf }, { width, height }, { anchor = 'floor' } = {}) {
   const scale = Math.max(w / width, h / height);
   const dw = Math.max(1, Math.round(w / scale));
@@ -116,25 +118,25 @@ export function fitFrame({ w, h, buf }, { width, height }, { anchor = 'floor' } 
       const y0 = Math.floor(y * scale);
       const y1 = Math.min(h, Math.max(y0 + 1, Math.floor((y + 1) * scale)));
 
-      let r = 0, g = 0, b = 0, alpha = 0, n = 0;
+      let r = 0, g = 0, b = 0, alpha = 0, n = 0, holes = 0;
       for (let sy = y0; sy < y1; sy++) {
         for (let sx = x0; sx < x1; sx++) {
           const i = (sy * w + sx) * 4;
           n++;
           const a = buf[i + 3];
-          if (a === 0) continue;
+          if (a === 0) { holes++; continue; }
           r += buf[i] * a; g += buf[i + 1] * a; b += buf[i + 2] * a; alpha += a;
         }
       }
-      if (!n) continue;
-      const covered = alpha / 255;
-      if (covered < n * 0.5) continue;
+      if (!n || !alpha) continue;
+      const interior = holes === 0;
+      if (!interior && alpha / 255 < n * 0.5) continue;
 
       const d = ((y + oy) * width + (x + ox)) * 4;
       out[d] = Math.round(r / alpha);
       out[d + 1] = Math.round(g / alpha);
       out[d + 2] = Math.round(b / alpha);
-      out[d + 3] = 255;
+      out[d + 3] = interior ? Math.round(alpha / n) : 255;
     }
   }
   return out;

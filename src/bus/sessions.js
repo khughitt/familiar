@@ -63,7 +63,8 @@ export async function readSessions(path) {
       && text(value.registry.generation) && integer(value.registry.revision))) {
       throw new Error('malformed registry');
     }
-    for (const [name, validate] of [['sessions', validSession], ['ended', validEnded]]) {
+    const validators = /** @type {const} */ ([['sessions', validSession], ['ended', validEnded]]);
+    for (const [name, validate] of validators) {
       if (!object(value[name])) throw new Error(`malformed ${name}`);
       for (const [key, record] of Object.entries(value[name])) {
         if (!validate(record, key)) throw new Error(`malformed ${name} entry ${key}`);

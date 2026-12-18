@@ -1,7 +1,9 @@
 // Desktop attribution for attention: which stable Niri workspace each source's
 // attention belongs to, and what a popup, pill or toast needs to present it. Pure but
-// for the theme loader it is handed; compositor knowledge stays in integrations/.
+// for the theme loader it is handed and the close-up lookup in the member's own asset
+// directory; compositor knowledge stays in integrations/.
 import { assetsFor } from 'familiar-theme';
+import { closeUpFor } from '../../src/theme/portrait.js';
 
 const PRIORITY = { error: 0, 'needs-approval': 1, 'needs-input': 2, completion: 3 };
 
@@ -25,7 +27,7 @@ function windowOf(source, byPid, ancestors) {
 // The desktop input for the reducer. `workspaces` is the validated topology's rows, or
 // null when the topology is untrusted: then nothing is attributed and nothing claims to
 // know where the user is looking.
-export function projectDesktop({ state, windows, workspaces, presentations, dnd, instanceId, now, ancestors }) {
+export function projectDesktop({ state, windows, workspaces, presentations, dnd, popupKinds, instanceId, now, ancestors }) {
   const known = Array.isArray(workspaces);
   const rows = known ? workspaces.map((row) => ({ ...row })) : [];
   const byId = new Map(rows.map((row) => [row.id, row]));
@@ -41,7 +43,7 @@ export function projectDesktop({ state, windows, workspaces, presentations, dnd,
   }
   return {
     type: 'desktop', instanceId, status: known ? 'known' : 'disconnected', dnd,
-    workspaces: rows, origins, enrichment: presentations, now,
+    workspaces: rows, origins, enrichment: presentations, popupKinds, now,
   };
 }
 
@@ -98,8 +100,9 @@ export async function resolvePresentations({ state, intent, loadContext }) {
     const source = state.sources[episode.sourceKey];
     const root = episode.rootKey === null ? undefined : state.sources[episode.rootKey];
     const current = root ? intent[sessionIdOf(root.agentId)]?.current : undefined;
+    /** @type {{sprite: string | null, closeUp: string | null, [field: string]: unknown}} */
     const presentation = {
-      pose, sprite: null, color: current?.color?.base ?? null,
+      pose, sprite: null, closeUp: null, color: current?.color?.base ?? null,
       label: current?.identity?.label ?? null, project: current?.identity?.project ?? null,
       harness: source.harness, worker: source.scope === 'worker' ? sessionIdOf(source.agentId) : null,
       motionPolicy: current?.motionPolicy ?? 'full',
@@ -140,12 +143,20 @@ export async function resolvePresentations({ state, intent, loadContext }) {
   };
   for (const { episode, presentation, pose, theme, member } of wanted) {
     presentation.motionPolicy = ctx.motionPolicy;
+    let assets;
     try {
-      const sprite = assetsOf(theme, member)[pose]?.terminal;
-      if (typeof sprite !== 'string') throw new Error(`member "${member}" of theme "${theme}" has no ${pose} art`);
-      presentation.sprite = sprite;
+      assets = assetsOf(theme, member);
     } catch (error) {
       diagnostics.push(`attention: art unavailable for episode ${episode.id}: ${error.message}`);
+      continue;
+    }
+    const sprite = assets[pose]?.terminal;
+    if (typeof sprite === 'string') presentation.sprite = sprite;
+    else diagnostics.push(`attention: art unavailable for episode ${episode.id}: member "${member}" of theme "${theme}" has no ${pose} art`);
+    try {
+      presentation.closeUp = await closeUpFor(ctx.themes.packFor(theme), member, pose);
+    } catch (error) {
+      diagnostics.push(`attention: close-up unavailable for episode ${episode.id}: ${error.message}`);
     }
   }
   return { presentations, diagnostics };

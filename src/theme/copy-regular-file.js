@@ -9,9 +9,9 @@ export function unsupportedEntry(path) {
 }
 
 export function changedEntry(path) {
-  const error = new Error(
+  const error = /** @type {NodeJS.ErrnoException} */ (new Error(
     `theme add: ${path} changed during acquisition — retry with a stable source`
-  );
+  ));
   error.code = 'THEME_ENTRY_CHANGED';
   return error;
 }

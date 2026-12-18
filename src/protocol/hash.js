@@ -1,5 +1,6 @@
 // FNV-1a, 32-bit, over UTF-8 bytes. FROZEN: this function decides which
 // character every unpinned project gets. Changing it reshuffles them all.
+/** @param {string} str */
 export function fnv1a32(str) {
   return fnv1a32Bytes(new TextEncoder().encode(str));
 }
@@ -15,6 +16,7 @@ export function fnv1a32(str) {
 // without allocating a joined buffer. Its default is the FNV offset basis, so a
 // one-argument call is byte-identical to what it always did -- which matters,
 // because fnv1a32 above is frozen.
+/** @param {Uint8Array} bytes */
 export function fnv1a32Bytes(bytes, seed = 0x811c9dc5) {
   let h = seed;
   for (const byte of bytes) {
@@ -29,6 +31,7 @@ export function fnv1a32Bytes(bytes, seed = 0x811c9dc5) {
 // FNV-1a diffuses its last bytes poorly into both ends of the word (bit 0 is just the
 // parity of the input's low bits), so keys that differ only in their tail, which project
 // keys usually do, crowd into a few buckets under `% n`. Mixing first spreads them.
+/** @param {number} h */
 export function mix32(h) {
   let x = h >>> 0;
   x ^= x >>> 16;

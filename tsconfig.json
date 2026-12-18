@@ -1,0 +1,29 @@
+{
+  // Shipped and maintenance code. tests/tsconfig.json checks the tests; `just check-code`
+  // runs both.
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    // strictNullChecks is on ahead of full strict; noImplicitAny is the next flag to consider.
+    "strict": false,
+    "strictNullChecks": true,
+    "module": "nodenext",
+    "target": "es2023",
+    "lib": ["es2024"],
+    "types": ["node"]
+  },
+  "include": [
+    "src",
+    "bin",
+    "scripts",
+    "integrations"
+  ],
+  "exclude": [
+    // Checked by tests/tsconfig.json.
+    "integrations/**/*.test.*",
+    // QML's .pragma library directive is outside TypeScript's grammar, so this file can never
+    // join the program; logic.test.mjs types what it loads from it.
+    "integrations/niri-desktop/logic.js"
+  ]
+}

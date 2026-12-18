@@ -7,12 +7,13 @@ for prerequisites and evidence boundaries.
 Use the just front door so each invocation is timed by `tools/tt`:
 
 ```sh
-just test-one test/test-runner.test.js
-just test-one test/attention-signals.slow.test.js integrations/niri-desktop/logic.test.mjs
+just test-one tests/test-runner.test.js
+just test-one tests/attention-signals.slow.test.js integrations/niri-desktop/logic.test.mjs
 just test-fast
 just test
 just test-full
 just check
+just check-code
 ```
 
 `test-one` accepts one or more explicit discovered module paths, including absolute
@@ -27,21 +28,51 @@ local policy unless forced. The slow inventory has four modules under
 test—attention signals, attention episodes, relay integration and real-tmux pty—and
 one Noctalia cadence integration module. Both .js and .mjs slow suffixes are excluded
 from fast runs. The pty cases require tmux and util-linux script; focused runs of a
-slow module need its usual prerequisites too. Fresh worktrees run `npm ci` and
-`node tools/fetch-luau.mjs` to hydrate the pinned Luau runtime.
+slow module need its usual prerequisites too. Run `just setup` in a fresh worktree
+to install the locked npm dependencies and provision the pinned Luau runtime.
 
 The runner keeps its suite lease, isolated temporary HOME, explicit worker environment,
 Git isolation and cleanup for focused runs. Concurrent suite workers are refused.
 On macOS use `TMPDIR=/tmp`; an overlong temporary root is refused before fixtures
 are created because Unix-socket paths are short on that platform.
 
+By default runs use `scripts/quiet-reporter.mjs`, Node's spec reporter without
+passing tests: a green run prints its skips, what tests print and the closing totals
+tt counts; a failure prints in full, with its file and line in the closing recap.
+The macOS hosted gate sets `FAMILIAR_TEST_SHOW_PASSES=1` to print passing names
+through Node's standard spec reporter and verify required Darwin coverage.
+Under tt the worker also writes JUnit to the `TT_JUNIT_DIR` tt offers, so each run
+records its slowest tests (`slowest` in the shared log). Node runs test files in
+parallel but a file's tests in turn, so split a module whose tests each spawn the CLI
+by surface (`tests/bin-familiar*.test.js`, sharing `tests/helpers/familiar-cli.js`;
+`integrations/noctalia-plugin/*.test.mjs`, sharing `tests/helpers/noctalia-contract.mjs`),
+and run a test's many independent short subprocesses through
+`tests/helpers/spawn-all.js`.
+
 ## Gates and policy
 
-`check` and pre-commit always run ops-check, ops-docs and tasks check. Both push
-recipes run the same hygiene first; failure prevents their broad child. The full
-route then calls `just test`; the fast route calls `just test-fast`.
+`just check` runs hygiene first through `check-hygiene` (ops-check, ops-docs and
+tasks check), then runs `check-code`, which is not a broad target and runs by
+default. Pre-commit and both push recipes run the same mandatory hygiene. The full
+push route then calls `just test`, and the fast push route calls `just test-fast`.
 
-The checkout's .tt.toml sets automatic_broad=false for test and test-fast. Policy
+`check-code` runs the lockfile-installed TypeScript compiler with `checkJs` and
+`noEmit`, using Node 22 types, over two configs. `tsconfig.json` covers shipped and
+maintenance code (`src/`, `bin/`, `scripts/`, the integrations) with
+`strictNullChecks`. `tests/tsconfig.json` covers the tests, their helpers and the test
+modules beside each integration, without it. Unchecked are the extensionless launchers
+in `bin/` and the QML library `integrations/niri-desktop/logic.js`, which TypeScript
+cannot parse and `tsconfig.json` excludes. The configs include whole directories, so a
+new `.js`, `.mjs` or `.ts` file there is checked from its first commit. Run
+`just check-code` after changing any of them.
+
+Type a seam in JSDoc where the code is defined rather than suppressing an error at its
+caller: no `@ts-nocheck`, and `@ts-expect-error` only where a test passes a wrong type on
+purpose. `integrations/pi/host.d.ts` restates the few pi types the extension uses;
+update it when the supported pi version changes one of them.
+
+The checkout's `.tt.toml` sets `automatic_broad = false` for `test` and `test-fast`;
+`check-code` is not listed in `broad_targets`, so policy never skips it. Policy
 comes only from that file at the invoking code checkout's Git top level, validated
 by its tt wrapper; detached records and sibling checkouts never supply it. Use
 fresh focused tests for changed behavior and always-run hygiene. A broad policy
@@ -82,9 +113,10 @@ Node can make an inherited pipe nonblocking; merging it with the Python timing
 collector's stdout can lose output under backpressure. Separate stderr preserves
 the complete log and the original failure status; stderr appears after stdout.
 
-Suite jobs run portable hygiene only after npm ci and the pinned Luau fetch.
-They do not run tasks check or consult a developer task registry. The independent
-install smoke deliberately lacks Luau hydration and does not run that hygiene.
+Suite jobs run portable hygiene and `just check-code` after npm ci and the
+pinned Luau fetch. The compiler runs at every stage, and a nonzero result fails
+the job. The independent install smoke exercises the
+unlocked dependency install and CLI entry point.
 
 Timing series combine hosted and local requests: separate execution reason and host
 context before comparing them. Renaming a target or combining partitions is not a
@@ -102,10 +134,11 @@ Historically hook-pre-push timed hygiene and the suite together. Its new series
 rows. Do not compare those hook medians as if their workloads were identical.
 
 To restore automatic local broad tests, change automatic_broad to true in .tt.toml,
-update the installed-policy behavior assertion in test/test-routes.test.js to expect
+update the installed-policy behavior assertion in tests/test-routes.test.js to expect
 an executed child, and restore enabled test cadence in this guide and AGENTS.md. Preserve forced failure
 checks, the remote workflow, both push recipes and declared coverage refs. Covered
 pushes then run hygiene plus the fast partition; uncovered pushes run hygiene plus
 the full suite. Use test-full for deliberate full verification. Record the rollback's
 integrated revision/time on the adoption task to restart latency eligibility;
-re-enabling policy is not proof of a performance remedy.
+re-enabling policy is not proof of a performance remedy. `check-code` already runs
+by default and needs no rollback.

@@ -107,6 +107,15 @@ function loadCache(file) {
   return shaped ? { cache } : { corrupt: `stage cache ${file}: not the cache shape` };
 }
 
+/**
+ * @param {object} options
+ * @param {string} options.stateDir
+ * @param {{id: string, worktree: string | null, others?: number}} options.task
+ * @param {string} options.cwd
+ * @param {number} options.now
+ * @param {typeof defaultSpawnRefresher} [options.spawnRefresher]
+ * @param {(pid: number) => boolean} [options.pidAlive]
+ */
 export function readStage({ stateDir, task, cwd, now, spawnRefresher = defaultSpawnRefresher, pidAlive }) {
   let file;
   let lock;

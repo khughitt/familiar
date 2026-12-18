@@ -3,15 +3,16 @@
 // A missing bare specifier fails at RESOLUTION, before any module in the graph is
 // evaluated, so a file that imports `yaml` can never report its own missing
 // dependency: node prints ERR_MODULE_NOT_FOUND out of package_json_reader and
-// nothing in it names familiar. That is why bin/familiar and bin/familiar-opencode
-// are launchers that call this and then import their implementation dynamically,
-// and why this module imports node: builtins only.
+// nothing in it names familiar. That is why bin/familiar is a launcher that calls this
+// and then imports its implementation dynamically, and why this module imports node:
+// builtins only.
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
+/** @param {{root?: string, exists?: (path: string) => boolean, read?: (path: string, encoding: 'utf8') => string}} [options] */
 export function missingDependencies({
   root = projectRoot, exists = existsSync, read = readFileSync,
 } = {}) {
@@ -21,7 +22,15 @@ export function missingDependencies({
 }
 
 // One line, naming the project and the command that fixes it: hook stderr is all a
-// Claude Code or OpenCode user sees, and they see it once per hook until it is fixed.
+// user sees, and they see it once per hook until it is fixed.
+/**
+ * @param {object} [options]
+ * @param {string} [options.root]
+ * @param {(path: string) => boolean} [options.exists]
+ * @param {(path: string, encoding: 'utf8') => string} [options.read]
+ * @param {(line: string) => unknown} [options.write]
+ * @param {(code: number) => unknown} [options.exit]
+ */
 export function requireDependencies({
   root = projectRoot,
   exists = existsSync,

@@ -1,7 +1,17 @@
 // The declared surface, one entry per command; bin/familiar.js derives FAMILIES and
 // ROOT_LEAVES from it, parseLeaf reads each command's options here, and completion
 // walks it.
+/**
+ * @typedef {{name: string, value: string, values?: string[], required: boolean, variadic?: boolean}} CommandArg
+ * @typedef {{names: string[], value: string, values?: string[], repeatable?: boolean}} CommandOption
+ * @typedef {{path: string[], summary: string, args?: CommandArg[], options?: CommandOption[], protocol?: string, output?: string}} Command
+ */
+
+/** @type {Command[]} */
 export const COMMANDS = [
+  { path: ['identity-feed'], summary: "List agent identities or show one agent's portrait",
+    protocol: 'identity feed: stdout is one schema-1 JSON document in any mode',
+    options: [{ names: ['--agent'], value: 'string' }, { names: ['--tone'], value: 'enum', values: ['dark', 'light'] }] },
   { path: ['whoami'], summary: "Show this project's familiar identity", args: [{ name: 'path', value: 'path', required: false }] },
   { path: ['projects'], summary: "Show every project's familiar: family, theme and member", args: [{ name: 'dir', value: 'path', required: false, variadic: true }],
     options: [{ names: ['--rows'], value: 'int' }, { names: ['--state'], value: 'string' }] },
@@ -20,7 +30,6 @@ export const COMMANDS = [
   { path: ['scheme', 'set'], summary: 'Set the terminal colour scheme', args: [{ name: 'scheme', value: 'enum', values: ['dark', 'light'], required: true }], options: [{ names: ['--sat'], value: 'string' }] },
   { path: ['install'], summary: 'Install the active theme into a harness' },
   { path: ['install', 'pets'], summary: 'Install every configured theme as Codex pets', options: [{ names: ['--out'], value: 'path' }, { names: ['--sync-projects'], value: 'none' }] },
-  { path: ['install', 'opencode'], summary: 'Install the OpenCode integration', options: [{ names: ['--project-dir'], value: 'path' }, { names: ['--config-dir'], value: 'path' }] },
   { path: ['setup'], summary: "Print a harness's integration settings" },
   { path: ['setup', 'claude-code'], summary: 'Print Claude Code integration settings', protocol: 'harness settings document: stdout is the JSON settings file in any mode' },
   { path: ['setup', 'relay'], summary: "Print familiar's relay observer entries", protocol: 'relay subscribers fragment: stdout is the JSON subscribers list in any mode' },
@@ -45,6 +54,26 @@ export function commandAt(path) {
   return COMMANDS.find((c) => c.path.length === path.length && c.path.every((p, i) => p === path[i])) ?? null;
 }
 
+/**
+ * Every option a command above declares, by name. A command's own row says which apply to it,
+ * and parseLeaf refuses the rest before a handler reads them.
+ *
+ * @typedef {object} LeafValues
+ * @property {string} [agent]
+ * @property {string} [tone]
+ * @property {string} [rows]
+ * @property {string} [state]
+ * @property {boolean} [replace]
+ * @property {string} [theme]
+ * @property {string} [member]
+ * @property {string} [out]
+ * @property {string} [sat]
+ * @property {boolean} [sync-projects]
+ * @property {string} [project-dir]
+ * @property {string} [config-dir]
+ * @property {string} [with]
+ */
+
 export function parseArgsOptions(cmd) {
   return Object.fromEntries((cmd.options ?? []).map((o) => [o.names[0].slice(2), { type: o.value === 'none' ? 'boolean' : 'string', multiple: o.repeatable ?? false }]));
 }
@@ -56,20 +85,25 @@ export function stripGlobals(argv, env, usageError) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--json' || a === '--pretty') { const m = a.slice(2); if (mode && mode !== m) throw usageError('--json and --pretty are mutually exclusive', 'root'); mode = m; }
-    else if (a === '--color') { color = argv[++i]; if (!COLORS.includes(color)) throw usageError(`--color must be one of ${COLORS.join(', ')}, got ${JSON.stringify(color ?? '')}`, 'root'); }
+    else if (a === '--color' || a.startsWith('--color=')) {
+      color = a === '--color' ? argv[++i] : a.slice('--color='.length);
+      if (!COLORS.includes(color)) throw usageError(`--color must be one of ${COLORS.join(', ')}, got ${JSON.stringify(color ?? '')}`, 'root');
+    }
     else rest.push(a);
   }
   mode ??= env.FAMILIAR_FORMAT ?? 'pretty';
   if (!['json', 'pretty'].includes(mode)) throw usageError(`FAMILIAR_FORMAT must be json or pretty, got ${JSON.stringify(mode)}`, 'root');
+  const explicitColor = color;
   color ??= env.FAMILIAR_COLOR ?? 'never';
   if (!COLORS.includes(color)) throw usageError(`FAMILIAR_COLOR must be one of ${COLORS.join(', ')}`, 'root');
+  if (explicitColor === null && env.NO_COLOR) color = 'never';
   return { argv: rest, mode, color };
 }
 
 const GLOBAL_FLAGS = new Set(['--json', '--pretty', '-h', '--help', '-V', '--version']);
 export function candidates(words, index) {
   const before = [], word = words[index] ?? '';
-  for (let i = 1; i < index; i++) { if (GLOBAL_FLAGS.has(words[i])) continue; if (words[i] === '--color') { i++; continue; } before.push(words[i]); }
+  for (let i = 1; i < index; i++) { if (GLOBAL_FLAGS.has(words[i])) continue; if (words[i] === '--color') { i++; continue; } if (words[i].startsWith('--color=')) continue; before.push(words[i]); }
   let cmd = null;
   for (let n = Math.min(2, before.length); n > 0; n--) { cmd = commandAt(before.slice(0, n)); if (cmd) break; }
   const depth = cmd ? cmd.path.length : 0;
@@ -79,7 +113,8 @@ export function candidates(words, index) {
   if (children.length) return matching([...children.map((c) => [c.path.at(-1), c.summary]), ...(depth === 0 ? [['help', "Print a command's help"]] : [])]);
   const names = new Set((cmd?.options ?? []).flatMap((o) => o.names));
   const valued = new Set((cmd?.options ?? []).filter((o) => o.value !== 'none').flatMap((o) => o.names));
-  if (before.length && valued.has(before.at(-1))) return [];
+  const option = cmd?.options?.find(o => o.names.includes(before.at(-1)));
+  if (option && option.value !== 'none') return matching((option.values ?? []).map(v => [v, '']));
   let filled = 0;
   for (let i = 0; i < before.length; i++) {
     if (names.has(before[i])) { if (valued.has(before[i])) i++; continue; }

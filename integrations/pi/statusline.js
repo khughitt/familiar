@@ -16,10 +16,10 @@ export const TIMEOUT_MS = 2_000;
 export const POLL_MS = 10_000;
 
 // pi's events that can change a field the line shows.
-export const REFRESH_EVENTS = Object.freeze([
+export const REFRESH_EVENTS = Object.freeze(/** @type {const} */ ([
   'agent_start', 'agent_end', 'turn_end', 'tool_execution_end', 'model_select',
   'thinking_level_select', 'session_compact', 'session_tree',
-]);
+]));
 
 export function commandFrom(env) {
   return env.FAMILIAR_BIN || 'familiar';
@@ -39,12 +39,12 @@ export function sanitizeStatus(text) {
   return text.replace(/[\r\n\t]/g, ' ').replace(/ +/g, ' ').trim();
 }
 
-// `pi:<session id>` is the key relay's planned pi adapter names pi sessions by. Until
-// that adapter exists no bus record carries it, so the HUD renders uncoloured with no image;
-// the render cache is still keyed per session.
+// The session id is pi's own, bare: the key of the session's bus record, whose relay agent id
+// is `pi:<id>`. `product` is how claimSession names that agent id to tasks.
 export function statuslinePayload({ sessionId, cwd, model, thinkingLevel, contextUsage }) {
   return {
-    session_id: `pi:${sessionId}`,
+    session_id: sessionId,
+    product: 'pi',
     cwd,
     workspace: { current_dir: cwd },
     model: { display_name: modelLabel(model, thinkingLevel) },
@@ -54,11 +54,23 @@ export function statuslinePayload({ sessionId, cwd, model, thinkingLevel, contex
 
 const lastLine = (text) => text.trim().split('\n').at(-1) ?? '';
 
+/** @typedef {{lines: string[]} | {fault: string}} StatuslineResult */
+
 // One `familiar statusline` run: { lines } or { fault }. Exit 0 with stderr beside a line is
 // a warning (a tasks lookup that timed out, a visual fault); Claude Code shows the line and
 // drops the warning, and so does this. Exit 0 with NOTHING on stdout is not a line: familiar
 // reports its own errors under `statusline` that way (a cosmetic command, bin/familiar.js),
 // and the HUD without --with always prints its rows.
+/**
+ * @param {object} options
+ * @param {string} options.command
+ * @param {string[]} [options.args]
+ * @param {object} options.payload
+ * @param {NodeJS.ProcessEnv} options.env
+ * @param {number} [options.timeoutMs]
+ * @param {AbortSignal} [options.signal]
+ * @returns {Promise<StatuslineResult>}
+ */
 export function runStatusline({ command, args = ['statusline'], payload, env, timeoutMs = TIMEOUT_MS, signal }) {
   return new Promise((resolve) => {
     let child;
@@ -79,7 +91,7 @@ export function runStatusline({ command, args = ['statusline'], payload, env, ti
     child.stdout.on('data', (chunk) => { stdout += chunk; });
     child.stderr.on('data', (chunk) => { stderr += chunk; });
     child.stdin.on('error', () => {});
-    child.on('error', (error) => {
+    child.on('error', (/** @type {NodeJS.ErrnoException} */ error) => {
       clearTimeout(timer);
       if (error.name === 'AbortError') resolve({ fault: 'aborted' });
       else resolve({ fault: `${command}: ${error.code === 'ENOENT' ? 'not found on PATH' : error.message}` });
@@ -101,7 +113,9 @@ export function runStatusline({ command, args = ['statusline'], payload, env, ti
 // At most one run at a time, and at most one queued behind it: a burst of pi events while
 // familiar runs collapses into a single follow-up that sees the latest state. A task that
 // throws rejects its caller and leaves the next call free to run.
+/** @param {() => Promise<unknown>} task */
 export function singleFlight(task) {
+  /** @type {Promise<void> | null} */
   let running = null;
   let queued = false;
   const loop = async () => {
@@ -121,6 +135,7 @@ export function singleFlight(task) {
   };
 }
 
+/** @type {(fn: () => void, ms: number) => () => void} */
 const every = (fn, ms) => {
   const timer = setInterval(fn, ms);
   timer.unref();
@@ -131,9 +146,29 @@ const every = (fn, ms) => {
 // setFooter does nothing, so `mode` is the gate. One session at a time owns the state below;
 // stop() ends it on shutdown or when another extension replaces this footer, aborts a run in
 // flight, and makes any result still arriving land nowhere.
+/**
+ * @param {import('@earendil-works/pi-coding-agent').ExtensionAPI} pi
+ * @param {object} options
+ * @param {typeof import('@earendil-works/pi-tui').truncateToWidth} options.truncateToWidth
+ * @param {string} options.command
+ * @param {NodeJS.ProcessEnv} options.env
+ * @param {(options: Parameters<typeof runStatusline>[0]) => Promise<StatuslineResult>} [options.run]
+ * @param {typeof every} [options.schedule]
+ * @param {number} [options.pollMs]
+ */
 export function installStatusline(pi, {
   truncateToWidth, command, env, run = runStatusline, schedule = every, pollMs = POLL_MS,
 }) {
+  /**
+   * @typedef {object} FooterSession
+   * @property {import('@earendil-works/pi-coding-agent').ExtensionContext} ctx
+   * @property {string[]} lines
+   * @property {string | null} fault
+   * @property {() => void} [requestRender]
+   * @property {() => void} [cancelPoll]
+   * @property {AbortController} [abort]
+   */
+  /** @type {FooterSession | null} */
   let session = null;
 
   const stop = () => {
@@ -148,6 +183,7 @@ export function installStatusline(pi, {
     if (!current) return;
     const abort = new AbortController();
     current.abort = abort;
+    /** @type {StatuslineResult} */
     let result;
     try {
       const ctx = current.ctx;
@@ -178,7 +214,8 @@ export function installStatusline(pi, {
   pi.on('session_start', async (_event, ctx) => {
     if (ctx.mode !== 'tui') return;
     stop();
-    const current = { ctx, lines: [], fault: null, requestRender: undefined, cancelPoll: undefined, abort: undefined };
+    /** @type {FooterSession} */
+    const current = { ctx, lines: [], fault: null };
     ctx.ui.setFooter((tui, theme, footerData) => {
       current.requestRender = () => tui.requestRender();
       const unsubscribe = footerData.onBranchChange(kick);

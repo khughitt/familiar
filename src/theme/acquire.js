@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { constants, statSync } from 'node:fs';
 import { lstat, mkdir, open, readdir, readFile, realpath } from 'node:fs/promises';
-import { devNull } from 'node:os';
+import { devNull, homedir as osHomedir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
 import { LIMITS, packEntryRole, parseThemePack } from 'familiar-theme';
@@ -20,7 +20,14 @@ export const CLONE_DIR_NAME = 'clone';
 // Credentialed URLs are refused because the given URL is persisted in the
 // receipt and printed by `theme list` — accepting one stores and displays a
 // secret. Private repos use a local clone plus `theme add ./dir`.
-export function classifySource(raw, { stat = statSync } = {}) {
+// A leading `~/` names the home directory, so a home-relative receipt path is itself a
+// valid source even when quoting stops the shell from expanding it.
+/**
+ * @param {string} raw
+ * @param {{stat?: typeof statSync, homedir?: string}} [options]
+ * @returns {{kind: 'https', url: string} | {kind: 'local', path: string}}
+ */
+export function classifySource(raw, { stat = statSync, homedir = osHomedir() } = {}) {
   if (raw.startsWith('https://')) {
     let url;
     try {
@@ -43,7 +50,7 @@ export function classifySource(raw, { stat = statSync } = {}) {
       `theme add: sources are HTTPS URLs or local directories — got ${JSON.stringify(raw)}`
     );
   }
-  const path = resolve(raw);
+  const path = raw.startsWith('~/') ? resolve(homedir, raw.slice(2)) : resolve(raw);
   let st;
   try {
     st = stat(path);
@@ -120,6 +127,15 @@ async function stageDescriptor(traversal, task, signal, copyFile) {
 // is excluded, and git is never invoked on the source.
 // Regular files are copied by abortable streaming because fs.copyFile/fs.cp
 // accept no AbortSignal, and the wall clock must stop a stalled file.
+/**
+ * @param {string} sourceDir
+ * @param {string} dest
+ * @param {object} [options]
+ * @param {AbortSignal} [options.signal]
+ * @param {NodeJS.Platform} [options.platform]
+ * @param {(task: {openPath: string, displayPath: string, to: string, rel: string, dev: number, ino: number}) => void} [options.afterDirectoryRead]
+ * @param {typeof copyRegularFile} [options.copyFile]
+ */
 export async function copySource(sourceDir, dest, {
   signal,
   platform = process.platform,
@@ -232,6 +248,7 @@ async function openDirectory(path) {
 // Git isolation (the local acquisition contract). The machine's own configuration must not shape
 // what an untrusted clone does. Isolation is applied after caller input; the
 // sole TLS seam is caFile -> GIT_SSL_CAINFO.
+/** @param {{caFile?: string}} [options] */
 export function buildCloneEnv({ caFile } = {}, base = process.env) {
   const env = Object.fromEntries(
     Object.entries(base).filter(([key]) => !/^GIT_/i.test(key))
@@ -281,7 +298,7 @@ function runGit(args, { env, signal, what }) {
     child.stdout.on('data', (chunk) => stdout.add(chunk));
     child.stderr.on('data', (chunk) => stderr.add(chunk));
     const onAbort = () => {
-      if (process.platform === 'win32') child.kill('SIGKILL');
+      if (process.platform === 'win32' || child.pid === undefined) child.kill('SIGKILL');
       else {
         try {
           process.kill(-child.pid, 'SIGKILL');
@@ -304,6 +321,11 @@ function runGit(args, { env, signal, what }) {
   });
 }
 
+/**
+ * @param {string} url
+ * @param {string} dest
+ * @param {{caFile?: string, signal?: AbortSignal}} [options]
+ */
 export async function cloneSource(url, dest, { caFile, signal } = {}) {
   const env = buildCloneEnv({ caFile });
   await runGit(
@@ -322,6 +344,11 @@ export async function cloneSource(url, dest, { caFile, signal } = {}) {
   return { commit };
 }
 
+/**
+ * @param {ReturnType<typeof classifySource>} source
+ * @param {string} dest
+ * @param {{caFile?: string, timeoutMs?: number, growthLimitBytes?: number, pollMs?: number, platform?: NodeJS.Platform}} [options]
+ */
 export async function acquireSource(source, dest, {
   caFile,
   timeoutMs = DEFAULT_TIMEOUT_MS,
@@ -367,10 +394,12 @@ export async function acquireSource(source, dest, {
       await copySource(cloneDir, packDir, { signal: controller.signal, platform });
       provenance = { kind: 'https', url: source.url, commit };
     } else {
-      const path = await realpath(source.path);
+      // Copy from the realpath; record the path as named, so a pack reached through
+      // a link keeps the form the user gave rather than the link's target.
+      const real = await realpath(source.path);
       await mkdir(packDir);
-      await copySource(path, packDir, { signal: controller.signal, platform });
-      provenance = { kind: 'local', path };
+      await copySource(real, packDir, { signal: controller.signal, platform });
+      provenance = { kind: 'local', path: source.path };
     }
     await checkGrowth();
     if (performance.now() >= deadline) controller.abort(timeoutReason);

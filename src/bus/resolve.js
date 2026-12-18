@@ -223,13 +223,12 @@ export function resolveIdentities({ agents, catalog, themes }) {
 export function resolveAll({
   agents, identities, tone, spriteFor, animationFor, worldFor, motionPolicy,
 }) {
-  const out = {};
-  for (const [sessionId, record] of Object.entries(agents)) {
+  return Object.fromEntries(Object.entries(agents).map(([sessionId, record]) => {
     const identity = identities.get(sessionId);
     if (!identity) throw new Error(`no resolved identity for session "${sessionId}"`);
-    out[sessionId] = resolveIntent({
+    const intent = resolveIntent({
       record, identity, tone, spriteFor, animationFor, worldFor, motionPolicy,
     });
-  }
-  return out;
+    return [sessionId, intent];
+  }));
 }

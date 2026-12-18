@@ -1,6 +1,6 @@
 // familiar-theme's ID_RE and assertId (its src/theme/pack.js), copied rather than
 // imported: the hook path and a SessionEnd teardown must not load the theme contract for
-// one pattern (test/bin-familiar.test.js traces a teardown). The family file, the
+// one pattern (tests/bin-familiar.test.js traces a teardown). The family file, the
 // FAMILIAR_ROLE reader and the sessions.json validator share this one copy.
 export const ID_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 

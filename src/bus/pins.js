@@ -48,7 +48,7 @@ export function parseIdentities(text) {
       // with `theme "cats" has no member "maine-coon"`. An error message is
       // documentation with a captive audience; it does not get to be aspirational.
       // It said `cheshire` next, which was true until `cats` was replaced by the
-      // roster that retired cheshire -- so test/pins.test.js resolves whatever name
+      // roster that retired cheshire -- so tests/pins.test.js resolves whatever name
       // appears here against the live theme rather than trusting this comment.
       throw new Error(
         'identity pin uses `member:`; member pins are theme-scoped — write `members: { cats: tuxedo }`'
@@ -59,6 +59,7 @@ export function parseIdentities(text) {
   return { identities };
 }
 
+/** @param {string} path @param {{readFile?: (path: string, encoding: 'utf8') => Promise<string>}} [options] */
 export async function loadIdentities(path, { readFile = fsReadFile } = {}) {
   let text;
   try {
@@ -84,6 +85,11 @@ export async function loadIdentities(path, { readFile = fsReadFile } = {}) {
 // basename is kept verbatim (`familiar.git` matches `project: familiar.git`), except
 // that an anonymous `.git` contributes no name at all. Each tier scans the whole
 // catalog and its first entry wins; the winning pin is the complete choice.
+/**
+ * @param {{identities: any[]}} catalog
+ * @param {{remote: string | null, repoRoot: string | null, repositoryRoot?: string | null, project: string}} subject
+ * @param {{realpath?: (path: string) => string}} [options]
+ */
 export function matchPin(catalog, { remote, repoRoot, repositoryRoot, project }, { realpath = defaultRealpath } = {}) {
   const pins = catalog.identities;
   const root = repoRoot ? canonical(repoRoot, realpath) : null;

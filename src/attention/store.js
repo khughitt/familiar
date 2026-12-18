@@ -16,6 +16,7 @@ export const CRASH_WINDOW_MS = 600_000;
 export const CRASH_HISTORY_MAX = 8;
 
 const object = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+/** @type {(value: unknown) => value is string} */
 const text = (value) => typeof value === 'string' && value.length > 0;
 const integer = (value) => Number.isSafeInteger(value) && value >= 0;
 const sameKeys = (value, keys) => object(value) && Object.keys(value).length === keys.length
@@ -54,6 +55,21 @@ export async function mutateAttention({ paths, lockWith = withLock }, fn) {
   });
 }
 
+/**
+ * @typedef {object} HealthRecord
+ * @property {2} schema
+ * @property {string} instanceId
+ * @property {{bootId: string | null, desktopSession: string | null}} epoch
+ * @property {{pid: number, start: string}} owner
+ * @property {number} writtenAt
+ * @property {boolean} stopped
+ * @property {number[]} crashedAt
+ */
+
+/**
+ * @param {*} value
+ * @returns {value is HealthRecord}
+ */
 export function validHealth(value) {
   return sameKeys(value, ['schema', 'instanceId', 'epoch', 'owner', 'writtenAt', 'stopped', 'crashedAt'])
     && value.schema === HEALTH_SCHEMA
@@ -71,6 +87,10 @@ export function validHealth(value) {
 
 // The one health rule every consumer applies. A live identity that cannot be read is
 // unknown: it never matches a saved identity, null or otherwise.
+/**
+ * @param {unknown} health
+ * @param {{now: number, instanceId?: string, bootId: string | null, desktopSession: string | null}} live
+ */
 export function healthStatus(health, { now, instanceId, bootId, desktopSession }) {
   if (health === null || health === undefined) return 'missing';
   if (!validHealth(health) || health.writtenAt > now) return 'invalid';

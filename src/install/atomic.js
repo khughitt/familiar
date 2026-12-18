@@ -1,6 +1,15 @@
 import { writeFileSync, renameSync, unlinkSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 
+/**
+ * @param {string} path
+ * @param {string} text
+ * @param {object} [options]
+ * @param {(path: string, text: string) => void} [options.write]
+ * @param {(from: string, to: string) => void} [options.rename]
+ * @param {(path: string) => void} [options.remove]
+ * @param {() => string} [options.suffix]
+ */
 export function writeAtomicSync(path, text, {
   write = writeFileSync,
   rename = renameSync,

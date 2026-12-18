@@ -1,5 +1,4 @@
 import { join } from 'node:path';
-import { homedir } from 'node:os';
 import { parseEnvelope } from './envelope.js';
 import { emitTransition } from './emission.js';
 import { resetOrphanedTerminals } from './orphan-reset.js';
@@ -18,7 +17,7 @@ import { mutateAttention } from '../attention/store.js';
 // A SessionEnd drops presentation state under relay's tightest observer budget, and it never
 // enriches, resolves visuals or converges a codex project. The modules for those (and the
 // theme contract and YAML behind them) load only on the paths that use them, so a teardown
-// pays for none of them: test/bin-familiar.test.js traces what it loads.
+// pays for none of them: tests/bin-familiar.test.js traces what it loads.
 const loadContext = async (args) => (await import('./context.js')).loadContext(args);
 
 const line = (message) => `familiar: observe: ${message}`;
@@ -55,6 +54,7 @@ async function captured(deps, envelope) {
   }
 }
 
+/** @param {{deps: any, event?: any, prepared?: object | null, mode?: 'full' | 'drop-only'}} options */
 async function project({ deps, event = null, prepared = null, mode = 'full' }) {
   // Loaded before the lock, not under it: cold, the theme contract and YAML take tens of
   // milliseconds, and a SessionEnd waiting on this lock runs under relay's tightest budget.
@@ -64,8 +64,8 @@ async function project({ deps, event = null, prepared = null, mode = 'full' }) {
     const snapshot = await deps.relay.readSnapshot();
     const prior = await readSessions(deps.paths.sessionsPath);
     const priorIntent = await readJson(deps.paths.intentPath) ?? {};
-    const ctx = mode === 'full' ? await deps.loadContext({ paths: deps.paths }) : null;
-    const resolveVisuals = ctx ? visuals.visualResolver(ctx) : undefined;
+    const ctx = visuals ? await deps.loadContext({ paths: deps.paths }) : null;
+    const resolveVisuals = visuals && ctx ? visuals.visualResolver(ctx) : undefined;
     const result = await projectSnapshot({
       snapshot, prior, priorIntent, seq, mode, event, prepared, resolveVisuals,
     });
@@ -191,10 +191,11 @@ export async function observe({ text, deps: given }) {
           lines.push(line(`codex: session role "${role}" set — repository pet selection left unchanged`));
         } else {
           const { convergeCodexProject } = await import('../install/codex-converge.js');
+          const { codexHomePath } = await import('../install/codex.js');
           const convergence = await convergeCodexProject({
             repoRoot: next.repoRoot, themeId: theme, member,
             catalog: ctx.catalog, themes: ctx.themes,
-            petsDir: join(deps.env.CODEX_HOME ?? join(homedir(), '.codex'), 'pets'),
+            petsDir: join(codexHomePath(deps.env), 'pets'),
           });
           if (convergence.outcome === 'error') throw new Error(convergence.reason);
           if (convergence.outcome === 'actionable') lines.push(line(convergence.reason));

@@ -11,6 +11,8 @@ import { loadAnimationRefSync } from 'familiar-theme';
 import { planAnimation } from '../../animation/program.js';
 import { encodeKittyProgram } from './kitty-animation.js';
 
+/** @typedef {(path: string) => Buffer} ReadSprite */
+
 // The three states worth interrupting you for.
 const RINGS = new Set(['needs-input', 'needs-approval', 'error']);
 
@@ -21,6 +23,16 @@ const RINGS = new Set(['needs-input', 'needs-approval', 'error']);
 // the very default it refuses, one layer up: the hook subprocess's own environment,
 // silently, in the one function that turns the answer into escape bytes. The caller
 // says which env, or it says which `capability` — it does not get to say neither.
+/**
+ * @param {object} options
+ * @param {string | null} options.prev
+ * @param {string | null} options.next
+ * @param {any} options.intent an Intent, not an IntentRecord
+ * @param {ReadSprite} [options.readSprite]
+ * @param {NodeJS.ProcessEnv} [options.env]
+ * @param {ReturnType<typeof import('./tmux.js').tmuxFacts>} [options.tmux]
+ * @param {string} [options.capability]
+ */
 export function renderTransition({
   prev, next, intent,
   readSprite = (p) => readFileSync(p),

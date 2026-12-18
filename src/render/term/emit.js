@@ -6,10 +6,30 @@ import { transportFor } from './tmux.js';
 import { writeAllSync } from './io.js';
 import { stamp, inherit } from './ledger.js';
 
+/**
+ * A bus record, an intent and the ledger's entries are this module's inputs, not its
+ * shapes: src/bus/projection.js, src/bus/resolve.js and ledger.js own those.
+ *
+ * @typedef {{path: string, env?: NodeJS.ProcessEnv, tmux?: ReturnType<typeof import('./tmux.js').tmuxFacts>}} Terminal
+ * @typedef {{read: () => Promise<any>, write: (entry: any) => Promise<unknown>}} Ledger
+ * @typedef {<T>(fn: () => Promise<T>) => Promise<T>} TransmitLock
+ * @typedef {(pid: number, identity: {starttime: number}) => boolean} OwnerAlive
+ *
+ * @typedef {object} TerminalSeams stand-ins for the terminal and the encoder, for tests
+ * @property {(path: string, flags: string) => number} [open]
+ * @property {import('./io.js').WriteBytes} [write]
+ * @property {(fd: number) => void} [close]
+ * @property {(fd: number) => boolean} [checkTty]
+ * @property {(path: string) => Uint8Array} [readFrame]
+ * @property {(...args: any[]) => any} [loadAnimation]
+ * @property {(...args: any[]) => any} [plan]
+ * @property {(...args: any[]) => any} [encode]
+ */
+
 // Everything that draws (the pose, the animation program, and the theme contract and YAML
 // behind them) is in transition.js, loaded only once an emission has something to draw. A
 // SessionEnd writes its tombstone and an OSC reset under relay's tightest observer budget,
-// and loads none of it: test/bin-familiar.test.js traces what a teardown loads.
+// and loads none of it: tests/bin-familiar.test.js traces what a teardown loads.
 const loadTransition = () => import('./transition.js');
 
 // The fields of an intent that decide whether the terminal must be redrawn. This is what
@@ -50,12 +70,16 @@ const sameBinding = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 // screen was already up), and publishes its evidence marked `provisional`: nothing proves the
 // TUI's screen holds the image. settle() below, run by the status line once the TUI is up,
 // re-creates it; the next event creates rather than updating it, whichever comes first.
+/**
+ * @param {{prev: any, next: any, intent: any, seq: number, readSprite?: import('./transition.js').ReadSprite, transmitSprite?: boolean, provisional?: boolean, terminal: Terminal, ledger: Ledger, lock: TransmitLock, ownerAlive: OwnerAlive} & TerminalSeams} options
+ */
 export async function emit({
   prev, next, intent, seq,
   readSprite = (p) => readFileSync(p), transmitSprite = true, provisional = false,
   terminal,
   ledger, lock, ownerAlive,
-  loadAnimation, plan, encode,          // transition.js supplies the theme's when these are omitted
+  // transition.js supplies its defaults when these are omitted.
+  loadAnimation = undefined, plan = undefined, encode = undefined,
   readFrame = readSprite,
   open = openSync, write = writeSync, close = closeSync, checkTty = isatty,
 }) {
@@ -202,10 +226,12 @@ export async function emit({
 // re-sends the image the ledger already names, as a create, and publishes the same
 // evidence without the mark. An event that runs first has already replaced the mark, and
 // this finds nothing to do.
+/** @param {{owner: any, intent: any, terminal: Terminal, ledger: Ledger, lock: TransmitLock, ownerAlive: OwnerAlive} & TerminalSeams} options */
 export async function settle({
   owner, intent, terminal,
   ledger, lock, ownerAlive,
-  loadAnimation, plan, encode,          // transition.js supplies the theme's when these are omitted
+  // transition.js supplies its defaults when these are omitted.
+  loadAnimation = undefined, plan = undefined, encode = undefined,
   readFrame = (p) => readFileSync(p),
   open = openSync, write = writeSync, close = closeSync, checkTty = isatty,
 }) {

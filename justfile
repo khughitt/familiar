@@ -8,8 +8,9 @@ set positional-arguments
 tt := "python3 tools/tt"
 fast_cmd := "npm test"
 test_cmd := "npm test && npm run test:slow"
-one_cmd := "node tools/test-runner.mjs one"
+one_cmd := "node scripts/test-runner.mjs one"
 check_cmd := "python3 tools/ops-check && python3 tools/ops-docs check && tasks check"
+check_code_cmd := "npx --no-install tsc --noEmit && npx --no-install tsc --noEmit -p tests/tsconfig.json"
 
 # Hosted full-suite coverage includes every origin branch and tag.
 ci_remote := "origin"
@@ -17,6 +18,10 @@ ci_suite_refs := "refs/heads/* refs/tags/*"
 
 test-fast:
     {{tt}} test-fast -- sh -c '{{fast_cmd}}'
+
+setup:
+    npm ci
+    node scripts/fetch-luau.mjs
 
 # Pass each argument intact, outside the command string.
 test-one +args:
@@ -30,7 +35,14 @@ test-full:
     TT_FORCE=1 just test
 
 check:
-    {{tt}} check -- sh -c '{{check_cmd}}'
+    just check-hygiene
+    just check-code
+
+check-hygiene:
+    {{tt}} check-hygiene -- sh -c '{{check_cmd}}'
+
+check-code:
+    {{tt}} check-code -- sh -c '{{check_code_cmd}}'
 
 gate: check test
 

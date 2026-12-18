@@ -51,12 +51,15 @@ export function ramp(hue, sat, tone) {
   };
 }
 
-export function identityColors({ slot, projectColor }, tone) {
+export function identityHue({ slot, projectColor }) {
   if (projectColor === undefined) {
     throw new Error('identityColors: projectColor must be a #rrggbb string or null');
   }
-  const spec = slotSpec(slot);
-  const hue = projectColor === null ? spec.hue : hexToHsl(projectColor).h;
-  const colors = ramp(hue, spec.sat, tone);
+  return projectColor === null ? slotSpec(slot).hue : hexToHsl(projectColor).h;
+}
+
+/** @param {{slot: number, projectColor?: string | null}} identity @param {any} tone */
+export function identityColors({ slot, projectColor }, tone) {
+  const colors = ramp(identityHue({ slot, projectColor }), slotSpec(slot).sat, tone);
   return { ...colors, project: projectColor ?? colors.light };
 }

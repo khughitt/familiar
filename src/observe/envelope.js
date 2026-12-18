@@ -22,6 +22,9 @@ function projectHookEvent(event) {
   } else if (stop?.status === 'valid' && typeof stop.value === 'boolean') {
     projected.stopHookActive = stop.value;
   }
+  // agy's Stop: false while a background command or child conversation it launched still runs.
+  const idle = facts?.fullyIdle;
+  if (idle?.status === 'valid' && typeof idle.value === 'boolean') projected.fullyIdle = idle.value;
   const background = event.private?.backgroundTasks;
   if (background?.status === 'valid') {
     projected.background = adapter.backgroundOf?.({ background_tasks: background.value }, nativeEvent);
