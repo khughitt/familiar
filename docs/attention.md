@@ -82,8 +82,8 @@ surface plays it, and finally `delivered`, `failed`, `suppressed`, `interrupted`
 `uncertain`. Terminal outcomes never return to pending.
 
 - A reservation is written before any external send. A crash may lose a transient
-  effect; the pending marker survives, and the next coordinator marks the reservation
-  `uncertain` instead of sending again. Nothing is ever replayed.
+  effect; the pending marker survives. The next coordinator marks a toast reservation
+  `uncertain`; a popup reservation stays `reserved`. Nothing is ever replayed.
 - Toasts go through `noctalia msg notification-show` as `familiar`, with generic text,
   project labels and the workspace label: one summary per workspace per pass.
   Completions are `low` urgency and only toast when they finished on an unfocused,

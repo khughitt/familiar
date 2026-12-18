@@ -51,8 +51,8 @@ never edit them.
 
 ## Layout
 
-- `bin/`: the launcher and the CLI's front door; `src/`: the engine, with the CLI's
-  commands in `src/cli/`.
+- `bin/`: the `familiar` launcher and front door, and the Niri and Noctalia entry
+  points; `src/`: the engine, with the CLI's commands in `src/cli/`.
 - `integrations/`: Niri, Noctalia and pi plugins.
 - `tests/`: the suite; `scripts/test-runner.mjs` runs it in isolated workers.
   Deviation: a plugin its host loads (`niri-desktop`, `noctalia-plugin`, `pi`)
@@ -71,9 +71,9 @@ never edit them.
 - `bin/familiar.js` is the CLI's front door: parsing, completion and routing. It runs
   `observe` (every hook event, and SessionEnd under relay's tightest teardown budget) by
   loading `src/observe/run.js` alone, and every other command by loading its own module,
-  one per command group in `src/cli/`. Add command code there, not to the front door, and
-  keep `src/cli/options.js`, which every invocation loads, free of heavy imports. Keep the
-  theme contract, YAML and the visual modules off a SessionEnd's path:
+  in `src/cli/` or the subsystem it belongs to. Add command code there, not to the front
+  door, and keep `src/cli/options.js`, which every invocation loads, free of heavy
+  imports. Keep the theme contract, YAML and the visual modules off a SessionEnd's path:
   `tests/bin-familiar.test.js` traces what a teardown loads. `statusline`, polled for every
   open session, checks its per-session render cache (`src/render/term/render-cache.js`) in
   the front door and loads `renderStatusline` from `src/cli/statusline.js` only on a

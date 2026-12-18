@@ -543,12 +543,12 @@ spawn-sh-at-startup "familiar-niri watch"
 It holds `$FAMILIAR_STATE_DIR/attention-coordinator.lock`, so a second copy refuses to start. It writes the
 session map (`$FAMILIAR_STATE_DIR/niri-windows.json`), the workspace feed (`$FAMILIAR_STATE_DIR/niri-workspaces.json`) and the
 heartbeat (`$FAMILIAR_STATE_DIR/attention-health.json`), attributes agent attention to the workspace that
-hosts each agent, and sends one generic desktop toast per new request through
+hosts each agent, and sends generic desktop toasts through
 `noctalia msg notification-show`. On niri-material it also sets each terminal's
 `familiar` window signal, which a glass ring whose color source is `familiar` draws in
 that session's hue. Run it as a supervised user service with restart-on-failure when
 native agent toasts are turned off, so a dead coordinator is noticed:
-`[desktop operations](runbooks/desktop-attention.md)`.
+[desktop operations](runbooks/desktop-attention.md).
 
 Optionally start the focused-output moments:
 

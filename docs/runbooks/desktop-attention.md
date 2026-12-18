@@ -56,9 +56,9 @@ PATH="<that PATH>" command -v familiar      # must resolve; the plugin runs `fam
 command -v familiar-niri qs niri noctalia
 ```
 
-If `familiar` does not resolve under Noctalia's `PATH`, the dotfiles change must make it
-resolve (for example a stable link on that `PATH`) before the plugin is enabled. Never
-point a shared launcher at a worktree.
+If `familiar` does not resolve under Noctalia's `PATH`, make it resolve (for example with
+a stable link on that `PATH`) before enabling the plugin. Never point a shared launcher
+at a worktree.
 
 ## Isolated check
 
