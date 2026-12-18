@@ -222,8 +222,9 @@ test('familiar theme list names the shipped theme active', () => {
   assert.match(result.stdout, /shipped/);
 });
 
-test("a narrow theme list keeps the theme name, state and member count readable", () => {
-  const fixture = cliEnv();
+test("a narrow theme list keeps the theme name, state, member count and note readable", () => {
+  const fixture = cliEnv({ theme: "cats", userThemes: { spare: themeFixture } });
+  ownId(fixture, "spare"); // Installed by hand, so a note follows its row.
   const env = {
     PATH: process.env.PATH,
     HOME: fixture.FAMILIAR_CONFIG_DIR,
@@ -238,6 +239,7 @@ test("a narrow theme list keeps the theme name, state and member count readable"
   assert.match(result.stdout, /active/);
   assert.match(result.stdout, /Fixture/);
   assert.match(result.stdout, /1 members/);
+  assert.match(result.stdout, /^ +never validated \(manual\n +install\)$/m);
   assert.ok(result.stdout.split("\n").every(line => line.length <= 28), result.stdout);
 });
 
