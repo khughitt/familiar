@@ -38,8 +38,8 @@ export function codexSelection({ repoRoot, themeId, memberId, codexHome }) {
   if (refusal) return result('unmanaged', refusal);
   if (text === configText({ themeId, memberId })) return result('selected', null);
   if (path === join(codexHome, 'config.toml')) return result('user-wide', 'its Codex config is the user-wide one');
-  if (emptyMarker && trackedConfig(repoRoot, '.codex')) return result('tracked', notADirectory(repoRoot));
   if (trackedConfig(repoRoot)) return result('tracked', `project config is tracked by Git; set it yourself: ${path}`);
+  if (emptyMarker && trackedConfig(repoRoot, '.codex')) return result('tracked', notADirectory(repoRoot));
   if (text === null) return result('absent', ABSENT);
   if (!isManagedConfig(text)) return result('unmanaged', `refusing unmanaged project config ${path}`);
   return result('stale', STALE);

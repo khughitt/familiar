@@ -211,6 +211,23 @@ test('a tracked empty .codex marker is refused in convergence\'s words, not abse
   assert.deepEqual([convergence.outcome, convergence.reason], ['error', result.reason]);
 });
 
+// Git tracks the config, whose directory the working tree has since replaced with the marker:
+// the planner asks about the config first.
+test('a tracked config behind an empty .codex marker is named as convergence names it', async (t) => {
+  const root = repo(t);
+  withConfig(root, configText({ themeId: THEME, memberId: 'alpha' }));
+  git(root, ['add', '-f', '.codex/config.toml']);
+  rmSync(join(root, '.codex'), { recursive: true });
+  writeFileSync(join(root, '.codex'), '');
+  const pets = petsWith(t, 'beta');
+  const result = select(root, pets);
+  assert.deepEqual([result.state, result.reason],
+    ['tracked', `project config is tracked by Git; set it yourself: ${join(root, '.codex', 'config.toml')}`]);
+  const convergence = await converge(root, pets);
+  assert.equal(convergence.outcome, 'actionable');
+  assert.ok(convergence.reason.startsWith(result.reason), convergence.reason);
+});
+
 // An unreadable file is a fault of the machine, not a state of the selection: convergence
 // returns it, since it runs inside a hook, and a foreground command throws it.
 test('an unreadable config is an error outcome to convergence and a throw to whoami',
