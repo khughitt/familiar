@@ -154,15 +154,15 @@ sessions get the footer; RPC, JSON and print modes never run familiar. A run pas
 the footer stops the refreshes. Other extensions' `setStatus` texts follow on one
 sanitised line, as in pi's own footer.
 
-Familiar accepts relay's pi rows (agent id `pi:<id>`, bus key `<id>`) and transmits
-the pose for them; pi's renderer counts placeholder cells one column each. None
-arrives yet: the relay release Familiar pins has no pi adapter and refuses a
-registry holding such a row. Before relay's pi extension is linked on a host, that
-pin moves and `familiar-niri watch` restarts: a watcher started on older code refuses
-every bus update while a pi row exists. Until then the HUD is uncoloured, its state
-slot reads as absent and there is no image, and `familiar reap` removes pi sessions'
-render-cache entries. The claim lookup asks `tasks` for `pi:<id>`; `tasks` records that
-claim only for a session with a relay row, so until then the task segment stays empty.
+Familiar accepts relay's pi rows (agent id `pi:<id>`, bus key `<id>`) and transmits the
+pose for them; pi's renderer counts placeholder cells one column each. None arrives
+until relay's pi extension is linked on the host. Before linking it, move every relay
+hook on that host to 0.7.0 or later and restart `familiar-niri watch` if it started on
+older code: an older relay refuses a registry holding a pi row. Until then the HUD is
+uncoloured, its state slot reads as absent and there is no image, and `familiar reap`
+removes pi sessions' render-cache entries. The claim lookup asks `tasks` for `pi:<id>`;
+`tasks` records that claim only for a session with a relay row, so until then the task
+segment stays empty.
 Checked live against pi 1.1.0; [install](install.md#pi).
 
 ## Desktop

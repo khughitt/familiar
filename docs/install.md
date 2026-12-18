@@ -32,10 +32,12 @@ FAMILIAR_BIN="$PWD/bin/familiar"
 RELAY_BIN="$PWD/node_modules/.bin/relay"
 ```
 
-`npm install` installs the pinned relay 0.5.0 dependency too. The second path is its
+`npm install` installs the relay release `package.json` pins too. The second path is its
 CLI. Keep this checkout and its dependencies available to installed commands.
-Put `familiar` on the harnesses' PATH, for example with the npm link above.
-Relay 0.5.0 resolves subscriber commands by basename outside the event repository.
+Keep `familiar` installed in a directory on your PATH, for example with the npm link
+above. Relay finds subscriber commands only in the directories the subscriber file's
+`searchPath` lists, not on the harnesses' PATH, and listing a directory trusts every
+command in it.
 
 `theme add` accepts a public HTTPS repository or a local directory. It copies only
 `theme.yaml`, licence files and each member's sprite directory, validates that copy
@@ -163,7 +165,7 @@ editing its configuration. Choose a new durable private backup directory:
 ```sh
 INSTALL_BACKUP=/absolute/path/to/private-install-backup
 mkdir -m 700 "$INSTALL_BACKUP"
-SUBSCRIBERS="${XDG_CONFIG_HOME:-$HOME/.config}/relay/subscribers-v2.json"
+SUBSCRIBERS="${XDG_CONFIG_HOME:-$HOME/.config}/relay/subscribers-v3.json"
 ```
 
 Before every edit, retain exact bytes, permissions and whether the target existed;
@@ -171,30 +173,44 @@ retain its postimage too. An absent preimage is restored by removing only the
 created file. Stop on drift rather than overwrite subsequent changes. Include
 subscribers and any launcher/service changes. Keep artifacts for the rollback window.
 
-Use the relay CLI installed above and follow its [hook installation and rollback guide](https://github.com/khughitt/relay/blob/v0.5.0/docs/runbooks/hook-install-rollback.md),
-including the platform evidence gates. Generate Familiar's observer document:
+Use the relay CLI installed above and follow the hook installation and rollback guide of
+that same release (`docs/runbooks/hook-install-rollback.md` at its tag in
+https://github.com/khughitt/relay), including the platform evidence gates. Generate Familiar's observer document:
 
 ```sh
 "$FAMILIAR_BIN" setup relay
 ```
 
-Review stdout and save the schema-2 document at `$SUBSCRIBERS`. The document
-includes an agy observer, so every relay that reads it must be 0.3.0 or later:
-an older relay refuses a subscribers file naming agy, which fails every guarded
-event for every harness. agy's hooks give relay a 30-second default; installing
-agy's PreToolUse hook with `--outer-ms 7000` or less, or adding a before-tool guard
-slower than 9 seconds beside Familiar's observer, overruns the subscriber budget
-and refuses every agy tool call. Merge any other
-subscribers after migrating their entries to schema 2. Keep the parent directory
-privately owned with mode 0700 and the file mode 0600. Each Claude and Codex
-installer invocation names that file explicitly. Retain the prior relay and its
-schema-1 subscriber file for rollback. Familiar accepts both envelope versions.
+Review stdout and save the schema-3 document at `$SUBSCRIBERS`. Every relay that reads
+it must be 0.7.0 or later: an older relay refuses the file, which fails every guarded
+event for every harness. Its `searchPath` is a proposal: the first directory on your
+PATH that `familiar` is installed in (or this checkout's `bin/` when there is none), the
+directory of the node that ran the command, and the system directories. Relay runs
+whatever those directories hold, from every working directory, so list only directories
+you trust and keep them in that order.
+
+Check two entries before saving. Familiar's observer runs `tasks`, `git` and `tmux` by
+name, and relay gives it no other PATH than this list: add the directory of each that is
+missing (`command -v tasks git tmux`). Without `tasks`, registered projects silently
+lose their colour and family theme. A version manager's node directory, such as one
+under `~/.nvm/versions`, disappears with that version: replace it with a stable
+directory that holds node, or rerun setup after changing node.
+
+The document includes an agy observer. agy's hooks give relay a 30-second default;
+installing agy's PreToolUse hook with `--outer-ms 10222` or less, or adding a
+before-tool guard with a `timeoutMs` over 7750 beside Familiar's observer, overruns the
+subscriber budget and refuses every agy tool call. Merge any other subscribers after
+migrating their entries to schema 3, and add the directories of their commands,
+interpreters and helpers to the list. Keep the parent directory privately owned with
+mode 0700 and the file mode 0600. Each Claude and Codex installer invocation names that
+file explicitly. Retain the prior relay and its subscriber file for rollback. Familiar
+accepts both envelope versions.
 The generated snapshot observers include Claude Stop background facts and
 Codex worker events.
 
 `relay reap` reads the default `relay/subscribers.json` under its config home.
-To use it with schema 2 while retaining a schema-1 default, give the reaper a
-separate `XDG_CONFIG_HOME` with the schema-2 document at that default relative
+To use it with schema 3 while retaining a default of an earlier schema, give the reaper a
+separate `XDG_CONFIG_HOME` with the schema-3 document at that default relative
 path. Keep the relay state location the same. The scheduled
 `familiar reap` jobs below read the registry directly.
 
@@ -256,8 +272,8 @@ Plan and apply relay's Codex hooks instead of generating Familiar hooks:
   --apply --artifact "$INSTALL_BACKUP/codex-install.json"
 ```
 
-The relay 0.5.0 installer gives Codex SessionEnd 3 seconds. That fits relay's
-registry publication only. Familiar reconciles the ended session on the next
+Relay's installer gives Codex SessionEnd 3 seconds. That fits relay's registry
+publication and none of Familiar's observers. Familiar reconciles the ended session on the next
 observation or scheduled `familiar reap`.
 
 The hook targets must already contain valid configuration. For a fresh target,

@@ -39,7 +39,7 @@ test('setup claude-code prints exact JSON without reading configuration', () => 
 });
 
 test('setup relay prints exact JSON without reading configuration', () => {
-  const runEnv = env();
+  const runEnv = env({ PATH: '/usr/bin:/bin' });
   const result = spawnSync(process.execPath, [bin, 'setup', 'relay'], {
     encoding: 'utf8', env: runEnv,
   });
@@ -47,6 +47,17 @@ test('setup relay prints exact JSON without reading configuration', () => {
   assert.equal(result.stderr, '');
   assert.equal(result.stdout, `${JSON.stringify(setupDocument('relay', realpathSync(bin)), null, 2)}\n`);
   assert.deepEqual(readdirSync(runEnv.FAMILIAR_STATE_DIR), []);
+});
+
+test('setup relay lists first the directory on PATH that familiar is installed in', (t) => {
+  const installed = realpathSync(mkdtempSync(join(tmpdir(), 'familiar-installed-')));
+  t.after(() => rmSync(installed, { recursive: true, force: true }));
+  symlinkSync(realpathSync(bin), join(installed, 'familiar'));
+  const result = spawnSync(process.execPath, [bin, 'setup', 'relay'], {
+    encoding: 'utf8', env: env({ PATH: `/usr/bin:${installed}:/bin` }),
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(JSON.parse(result.stdout).searchPath[0], installed);
 });
 
 test('setup rejects extra arguments and unknown flags before work', () => {

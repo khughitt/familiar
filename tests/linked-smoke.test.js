@@ -60,8 +60,10 @@ test('the macOS linked-command smoke rejects stale or malformed setup outputs an
   const validClaude = JSON.stringify({
     statusLine: { type: 'command', command: "'/opt/familiar/bin/familiar' statusline", refreshInterval: 5 },
   });
+  const searchPath = ['/opt/familiar/bin', '/usr/bin', '/bin'];
   const makeRelay = (overrides = {}, subscriberPatch = {}) => JSON.stringify({
-    schema: 2,
+    schema: 3,
+    searchPath,
     subscribers: ['familiar', 'familiar-codex-workers', 'familiar-teardown', 'familiar-agy'].map((name) => ({
       name, role: 'observer', registry: 'snapshot', argv: ['familiar', 'observe'], ...subscriberPatch,
     })),
@@ -86,6 +88,14 @@ test('the macOS linked-command smoke rejects stale or malformed setup outputs an
       codex: '2', stderr: /setup relay check failed/,
     },
     {
+      name: 'stale schema 2',
+      claude: validClaude, relay: makeRelay({ schema: 2, searchPath: undefined }), codex: '2', stderr: /setup relay check failed/,
+    },
+    {
+      name: 'relative searchPath entry',
+      claude: validClaude, relay: makeRelay({ searchPath: [...searchPath, 'bin'] }), codex: '2', stderr: /setup relay check failed/,
+    },
+    {
       name: 'extra top-level key',
       claude: validClaude, relay: makeRelay({ extra: true }), codex: '2', stderr: /setup relay check failed/,
     },
@@ -93,7 +103,8 @@ test('the macOS linked-command smoke rejects stale or malformed setup outputs an
       name: 'missing agy observer',
       claude: validClaude,
       relay: JSON.stringify({
-        schema: 2,
+        schema: 3,
+        searchPath,
         subscribers: ['familiar', 'familiar-codex-workers', 'familiar-teardown'].map((name) => ({
           name, role: 'observer', registry: 'snapshot', argv: ['familiar', 'observe'],
         })),

@@ -24,7 +24,6 @@ test('real relay hooks project lifecycle states and reset the controlling termin
   assert.ok(existsSync(fixture), 'fake Claude harness fixture exists');
   const dir = mkdtempSync(join(tmpdir(), 'relay-e2e-'));
   const home = join(dir, 'home');
-  const commands = join(dir, 'bin');
   const state = join(dir, 'familiar');
   const relayState = join(dir, 'relay');
   const config = join(dir, 'config');
@@ -33,11 +32,13 @@ test('real relay hooks project lifecycle states and reset the controlling termin
   const fifo = join(dir, 'payloads');
   const log = join(dir, 'terminal.log');
   const sessionId = 'relay-e2e-session';
+  // No familiar is on this PATH: relay finds it, and its node, through the printed list alone.
   const env = {
-    PATH: `${commands}:${process.env.PATH ?? ''}`, HOME: home, SHELL: '/bin/sh', TERM: 'xterm-kitty',
+    PATH: '/usr/bin:/bin', HOME: home, SHELL: '/bin/sh', TERM: 'xterm-kitty',
     RELAY_STATE_DIR: relayState, FAMILIAR_STATE_DIR: state, FAMILIAR_CONFIG_DIR: config, FAMILIAR_THEMES_DIR: themes,
     GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1',
   };
+  for (const found of env.PATH.split(':')) assert.equal(existsSync(join(found, 'familiar')), false, `setup: ${found} holds a familiar`);
   let client, closed, fd, harnessPid;
   let cleaning;
   const cleanup = () => cleaning ??= (async () => {
@@ -55,9 +56,6 @@ test('real relay hooks project lifecycle states and reset the controlling termin
     mkdirSync(home);
     const missing = ['script', 'mkfifo'].filter((binary) => !has(binary, env));
     if (missing.length) return t.skip(`missing ${missing.join(', ')}`);
-    mkdirSync(commands);
-    // Relay locates the observer by name outside the checkout under test.
-    writeFileSync(join(commands, 'familiar'), `#!/bin/sh\nexec ${shellQuote(process.execPath)} ${shellQuote(bin)} "$@"\n`, { mode: 0o755 });
     mkdirSync(relayState, { mode: 0o700 });
     mkdirSync(config);
     writeTheme(themes, 'cats');
