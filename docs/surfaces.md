@@ -168,8 +168,8 @@ registry holding such a row. Before relay's pi extension is linked on a host, th
 pin moves and `familiar-niri watch` restarts: a watcher started on older code refuses
 every bus update while a pi row exists. Until then the HUD is uncoloured, its state
 slot reads as absent and there is no image, and `familiar reap` removes pi sessions'
-render-cache entries. The claim lookup asks `tasks` for `pi:<id>`; `tasks` records no
-such claim yet, so the task segment stays empty.
+render-cache entries. The claim lookup asks `tasks` for `pi:<id>`; `tasks` records that
+claim only for a session with a relay row, so until then the task segment stays empty.
 Checked live against pi 1.1.0; [install](install.md#pi).
 
 ## Desktop

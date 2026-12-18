@@ -217,11 +217,6 @@ sliding, and `off` draws nothing.
 
 ## Upgrade notes
 
-Older session records without a repository anchor, colour, family or role leave
-the presentation bus until the session's next hook re-admits it. Pins are preserved.
-Colour/family metadata is read once per session and checkout: changes reach a
-running session at its next checkout change or the next session.
 For old hook/theme installations use [Upgrade](install.md#upgrade), not the fresh
-setup commands as a rollback recipe.
-The desktop popup is now off unless `popup: { enabled: true }` is set; see
-[Desktop popup](#desktop-popup).
+setup commands as a rollback recipe. [Project identity](#project-identity) covers
+session records from before the identity upgrades.
