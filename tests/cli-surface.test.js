@@ -20,7 +20,8 @@ function liveRows() {
   for (const cmd of COMMANDS) {
     rows.add(key(['command', cmd.path, cmd.summary]));
     (cmd.args ?? []).forEach((a, i) => rows.add(key(['arg', cmd.path, i, a.name, a.value, a.values ?? [], a.required, a.variadic ?? false])));
-    for (const o of cmd.options ?? []) {
+    // `default`, `arity` and `required` are columns of the shared table that no option here declares.
+    for (const o of /** @type {(import('../src/commands.js').CommandOption & {default?: string, arity?: string, required?: boolean})[]} */ (cmd.options ?? [])) {
       const flag = o.value === 'none';
       rows.add(key(['option', cmd.path, normalize(o.names), o.value, o.values ?? [], flag ? (o.default === 'true' ? 'true' : null) : (o.default ?? null), flag ? null : (o.arity ?? '1'), o.repeatable ?? false, o.required ?? false]));
     }
@@ -82,6 +83,7 @@ test('usage errors exit 2 with stderr only', () => {
 });
 
 test('enum baselines cover every enum row', () => {
+  /** @type {[string[], string, string[]][]} */
   const baselines = [
     [['scheme', 'set'], 'scheme', ['scheme', 'set', 'dark']],
     [['identity-feed'], '--tone', ['identity-feed', '--tone', 'light']],
@@ -97,7 +99,7 @@ test('enum baselines cover every enum row', () => {
 });
 
 test('global routing, output precedence, json failure', () => {
-  for (const args of [['--json', 'theme', 'list'], ['theme', 'list', '--json']]) assert.equal(typeof JSON.parse(run(args).stdout), 'object', args);
+  for (const args of [['--json', 'theme', 'list'], ['theme', 'list', '--json']]) assert.equal(typeof JSON.parse(run(args).stdout), 'object', args.join(' '));
   for (const args of [['--pretty', 'theme', 'list'], ['theme', 'list', '--pretty'], ['theme', 'list']]) assert.throws(() => JSON.parse(run(args).stdout), args.join(' '));
   assert.equal(typeof JSON.parse(run(['theme', 'list'], { FAMILIAR_FORMAT: 'json' }).stdout), 'object');
   assert.throws(() => JSON.parse(run(['--pretty', 'theme', 'list'], { FAMILIAR_FORMAT: 'json' }).stdout));

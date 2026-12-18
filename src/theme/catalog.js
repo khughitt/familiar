@@ -58,6 +58,12 @@ export function listThemes(paths, { readdir = readdirSync, exists = existsSync }
 
 // Read untrusted staging state with lstat first: symlinks and files must never
 // redirect or be traversed.
+/**
+ * @param {{userThemesDir: string}} paths
+ * @param {object} [io]
+ * @param {(path: string) => {isDirectory(): boolean}} [io.lstat]
+ * @param {(path: string) => string[]} [io.readdir]
+ */
 export function stagingStatus(paths, { lstat = lstatSync, readdir = readdirSync } = {}) {
   const dir = join(paths.userThemesDir, STAGING_DIR_NAME);
   let st;

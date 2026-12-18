@@ -12,6 +12,12 @@ function scenario() {
   const t = traceAttention();
   const r = createRegistry({ now: () => t.now });
   t.observe([]);
+  /**
+   * @param {string} harness
+   * @param {string} native
+   * @param {object} [ids]
+   * @param {{process?: any}} [options]
+   */
   const send = (harness, native, ids = {}, { process } = {}) => {
     const event = nativeEvent(harness, native, ids);
     r.apply(event, { process });
@@ -743,7 +749,7 @@ test('a desktop input without valid popup kinds is refused', () => {
   const input = { type: 'desktop', instanceId: 'c', status: 'known', dnd: 'off', workspaces: [], origins: {}, enrichment: {}, now: 1 };
   assert.throws(() => reduceAttention(t.state, input), /desktop input is missing popupKinds/);
   assert.throws(() => t.desktop({ popupKinds: ['falling'] }), /desktop\.popupKinds is invalid/);
-  assert.throws(() => t.desktop({ popupKinds: 'error' }), /desktop\.popupKinds is invalid/);
+  assert.throws(() => t.desktop(/** @type {any} */ ({ popupKinds: 'error' })), /desktop\.popupKinds is invalid/);
 });
 
 test('popup initialisation suppresses only the explicit initial IDs', () => {

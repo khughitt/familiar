@@ -216,6 +216,7 @@ test('theme show inside tmux with allow-passthrough=on prints the setting and no
 // rather than because no accept condition matched -- and the test would pass while
 // proving nothing about the accept path.
 const noGraphics = () => {
+  /** @type {NodeJS.ProcessEnv} */
   const e = env();
   for (const { name } of GRAPHICS_MARKERS) delete e[name];
   for (const name of MULTIPLEXER_MARKERS) delete e[name];
@@ -272,7 +273,7 @@ ${poses}
     tone: { mode: 'dark', satScale: 1 },
   }, {
     loadAnimationMember: async () => { throw new Error(namedFault); },
-    preflightKittyPrograms: () => { preflights++; },
+    preflightKittyPrograms: () => { preflights++; throw new Error('a member whose load failed was preflighted'); },
   });
 
   const result = await prepareSprites({ bad: {
@@ -631,6 +632,7 @@ test('project sync preserves an exclusion edited after preflight', async (t) => 
 });
 
 test('pets with motion off writes no install output and mutates neither pets nor config', () => {
+  /** @type {NodeJS.ProcessEnv} */
   const runEnv = env();
   const codexHome = mkdtempSync(join(tmpdir(), 'familiar-codex-home-'));
   runEnv.CODEX_HOME = codexHome;
@@ -672,6 +674,7 @@ test('pets gates motion off before loading unrelated install inputs', () => {
 });
 
 test('pets writes explicit Codex tracks without changing either Codex selection', (t) => {
+  /** @type {NodeJS.ProcessEnv} */
   const runEnv = env();
   const codexHome = mkdtempSync(join(tmpdir(), 'familiar-codex-home-'));
   const project = mkdtempSync(join(tmpdir(), 'familiar-codex-project-'));

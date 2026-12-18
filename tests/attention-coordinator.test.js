@@ -107,6 +107,16 @@ const chainsFor = (pid) => [{ pid, ppid: pid - 1, starttime: '9000' }, { pid: pi
 // Popups for every kind unless a test reads a real config.yaml with `config`.
 const everyPopup = async () => ({ popup: { enabled: true, kinds: [...EPISODE_KINDS] } });
 
+/**
+ * @param {import('node:test').TestContext} t
+ * @param {object} [options]
+ * @param {() => string} [options.dnd] noctalia's answer, verbatim
+ * @param {(args: string[]) => Promise<any>} [options.send]
+ * @param {() => object[]} [options.windows]
+ * @param {number} [options.writeDelayMs]
+ * @param {any} [options.themePack]
+ * @param {(paths: ReturnType<typeof familiarPaths>) => Promise<{popup: {readonly enabled: boolean, readonly kinds: readonly string[]}}>} [options.config]
+ */
 async function harness(t, { dnd = () => 'off', send = async () => {}, windows = () => [], writeDelayMs = 0, themePack = pack, config = everyPopup } = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'familiar-coordinator-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
@@ -248,6 +258,7 @@ async function harness(t, { dnd = () => 'off', send = async () => {}, windows = 
     },
     // Start (or, given an instance ID, restart), seed the topology, and wait for the
     // run's first resync to settle.
+    /** @param {{instanceId?: string, workspaces?: object[]}} [options] */
     async boot({ instanceId, workspaces = WORKSPACES } = {}) {
       if (instanceId === undefined) start(); else h.restart({ instanceId });
       h.stream.push({ WorkspacesChanged: { workspaces } });
@@ -782,6 +793,7 @@ test('a failed window query removes attribution instead of keeping a stale works
 test('the heartbeat and the workspace feed keep going while the presentation lock is held', async (t) => {
   const h = await harness(t);
   await h.boot();
+  /** @type {(value?: any) => void} */
   let release;
   const held = withLock(h.paths.presentationLockPath, () => new Promise((resolve) => { release = resolve; }));
   await new Promise((resolve) => setTimeout(resolve, 20));
@@ -822,6 +834,7 @@ test('a hundred focus changes with nothing unseen take no presentation lock', as
 });
 
 test('one seen transition takes one lock; repeated focus takes none', async (t) => {
+  /** @type {(value?: any) => void} */
   let releaseToast;
   const toastGate = new Promise((resolve) => { releaseToast = resolve; });
   t.after(() => releaseToast());
@@ -959,6 +972,7 @@ test('an unclean predecessor is counted; a clean one is not', async (t) => {
 
 test('history from another boot, schema 1 or an invalid record starts empty', async (t) => {
   const { stopped, crashedAt, ...schemaOne } = predecessor({ schema: 1 });
+  /** @type {[string, any, number][]} */
   const cases = [
     ['another boot', predecessor({ epoch: { ...EPOCH, bootId: '22222222-2222-4222-8222-222222222222' }, crashedAt: [START - 2000] }), 0],
     ['another desktop session', predecessor({ epoch: { ...EPOCH, desktopSession: '/run/other.sock' }, crashedAt: [START - 2000] }), 0],
@@ -1087,6 +1101,7 @@ test('a stop during recovery exits 0 with no heartbeat and leaves the predecesso
   const h = await harness(t);
   await writeJsonAtomic(h.paths.attentionHealthPath, predecessor());
   const seeded = await readFile(h.paths.attentionHealthPath, 'utf8');
+  /** @type {(value?: any) => void} */
   let release;
   const held = withLock(h.paths.presentationLockPath, () => new Promise((resolve) => { release = resolve; }));
   await h.until(() => typeof release === 'function', 'the held presentation lock');

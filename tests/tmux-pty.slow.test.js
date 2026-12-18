@@ -43,6 +43,7 @@ async function withServer({ passthrough, paneCommand, paneEnv = {} }, body) {
   const envArgs = Object.entries(paneEnv).flatMap(([key, value]) => ['-e', `${key}=${value}`]);
   const started = spawnSync('tmux', ['-S', sock, '-f', conf, 'new-session', '-d', '-x', '80', '-y', '24', ...envArgs, paneCommand], { encoding: 'utf8' });
   assert.equal(started.status, 0, started.stderr);
+  /** @type {NodeJS.ProcessEnv} */
   const clientEnv = { ...process.env, TERM: 'xterm-kitty' };
   delete clientEnv.TMUX;
   const client = process.platform === 'darwin'

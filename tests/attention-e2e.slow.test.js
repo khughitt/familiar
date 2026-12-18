@@ -61,6 +61,7 @@ else if (command === 'notification-show') {
 } else process.exit(2);
 `;
 
+/** @param {import('node:test').TestContext} t @param {{inspectLock?: (path: string) => void}} [options] */
 async function world(t, { inspectLock = () => {} } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'familiar-attention-e2e-'));
   const relayDir = join(root, 'relay');

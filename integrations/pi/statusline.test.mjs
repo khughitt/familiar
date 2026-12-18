@@ -113,6 +113,7 @@ test('an aborted run ends its child at once', async (t) => {
 
 test('a burst of refreshes runs once more, not once per request', async () => {
   let runs = 0;
+  /** @type {(value?: any) => void} */
   let release;
   const gate = new Promise((resolve) => { release = resolve; });
   const refresh = singleFlight(async () => {
@@ -279,6 +280,7 @@ test('a new session keeps its own poll when the old footer is disposed', async (
 });
 
 test('shutdown aborts an in-flight run and discards its result', async () => {
+  /** @type {(value?: any) => void} */
   let release;
   const { host, runs, emit, settle } = fakePi({
     results: [(options) => new Promise((resolve) => {

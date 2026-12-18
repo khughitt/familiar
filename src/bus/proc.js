@@ -80,6 +80,7 @@ const defaultReadStat = (pid) => {
 
 const defaultKill = (pid, signal) => process.kill(pid, signal);
 
+/** @param {string[]} args @param {(file: string, args: string[], options: object) => {error?: Error, signal?: string | null, status?: number | null, stdout?: string}} [spawn] */
 export const runDarwinPs = (args, spawn = spawnSync) => {
   const result = spawn('/bin/ps', args, {
     encoding: 'utf8',
@@ -121,6 +122,22 @@ const cachedLockHolderAlive = (freshRecordOf, pidExists) => {
   };
 };
 
+/**
+ * What terminal ownership needs of the process table.
+ *
+ * @typedef {object} TerminalProcessOps
+ * @property {(pid: number) => {pid?: number, tty?: string | boolean | null} | null} recordOf
+ * @property {(pid: number) => number | null} startTimeOf
+ * @property {(pid: number, identity: {starttime: number}) => boolean} ownerAlive
+ */
+
+/**
+ * @param {object} [options]
+ * @param {string} [options.platform]
+ * @param {(pid: number) => string | null} [options.readStat]
+ * @param {(args: string[]) => string | undefined} [options.runPs]
+ * @param {(pid: number, signal: number) => unknown} [options.kill] throws as process.kill does
+ */
 export function createProcessOps({
   platform = process.platform,
   readStat = defaultReadStat,
@@ -141,11 +158,13 @@ export function createProcessOps({
       freshStartTimeOf,
       pidExists,
       lockHolderAlive,
+      /** @param {number} pid @param {{starttime?: number | null, readStat?: typeof readStat}} [identity] */
       isAlive(pid, { starttime = null, readStat: read = readStat } = {}) {
         return pidExists(pid)
           && Number.isInteger(starttime)
           && startTimeOf(pid, { readStat: read }) === starttime;
       },
+      /** @param {number} pid @param {{starttime?: number | null}} [identity] */
       ownerAlive(pid, { starttime = null } = {}) {
         return pidExists(pid)
           && Number.isInteger(starttime)
@@ -175,11 +194,13 @@ export function createProcessOps({
       freshStartTimeOf,
       pidExists,
       lockHolderAlive,
+      /** @param {number} pid @param {{starttime?: number | null}} [identity] */
       isAlive(pid, { starttime = null } = {}) {
         return pidExists(pid)
           && Number.isInteger(starttime)
           && startTimeOf(pid) === starttime;
       },
+      /** @param {number} pid @param {{starttime?: number | null}} [identity] */
       ownerAlive(pid, { starttime = null } = {}) {
         return pidExists(pid)
           && Number.isInteger(starttime)
@@ -196,7 +217,9 @@ export const recordOf = (...args) => defaultProcessOps.recordOf(...args);
 export const startTimeOf = (...args) => defaultProcessOps.startTimeOf(...args);
 export const freshRecordOf = (...args) => defaultProcessOps.freshRecordOf(...args);
 export const freshStartTimeOf = (...args) => defaultProcessOps.freshStartTimeOf(...args);
-export const isAlive = (...args) => defaultProcessOps.isAlive(...args);
+/** @param {number} pid @param {{starttime?: number | null, readStat?: (pid: number) => string | null}} [options] */
+export const isAlive = (pid, options) => defaultProcessOps.isAlive(pid, options);
+/** @type {typeof defaultProcessOps.ownerAlive} */
 export const ownerAlive = (...args) => defaultProcessOps.ownerAlive(...args);
 export const lockHolderAlive = (...args) => defaultProcessOps.lockHolderAlive(...args);
 export const pidExists = (...args) => defaultProcessOps.pidExists(...args);

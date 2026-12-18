@@ -83,6 +83,7 @@ test('an empty popup kinds list is kept: enabled, playing nothing', async () => 
 });
 
 test('a malformed popup block is a config error naming the field', async () => {
+  /** @type {[string, RegExp][]} */
   const cases = [
     ['popup: true\n', /config\.yaml: popup must be a map/],
     ['popup:\n  enabled: yes please\n', /config\.yaml: popup\.enabled must be true or false/],
@@ -145,13 +146,13 @@ test('the DEFAULT exists() reads the real filesystem — no injection', () => {
   assert.equal(themeDirFor(real, 'cats'), join(real.themesDir, 'cats'));
 });
 
-for (const [label, source] of [
+for (const [label, source] of /** @type {[string, {kind: string, url?: string, path?: string, commit?: string} | null][]} */ ([
   ['absent', null],
   ['HTTPS', { kind: 'https', url: 'https://example.org/cats.git', commit: 'a'.repeat(40) }],
   ['local', { kind: 'local', path: '/packs/my cats' }],
   ['home-relative', { kind: 'local', path: '~/packs/my cats' }],
   ['invalid', { kind: 'local', path: 'relative' }],
-]) {
+])) {
   test(`missing theme resolution reports recovery: ${label} receipt`, async () => {
     const real = realPaths();
     const receipt = join(real.themeReceiptsDir, 'cats.json');
@@ -161,7 +162,7 @@ for (const [label, source] of [
     }
     const themes = themeSet({ paths: real, config: { themeId: 'cats', families: {} } });
     await themes.load(['cats']);
-    assert.throws(() => themes.packFor('cats'), (error) => {
+    assert.throws(() => themes.packFor('cats'), (/** @type {Error} */ error) => {
       assert.match(error.message, /theme "cats".*not installed/);
       assert.match(error.message, /familiar theme add/);
       assert.doesNotMatch(error.message, /[\r\n]|ENOENT/);

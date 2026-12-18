@@ -101,7 +101,7 @@ test('observe reconciles through the CLI and reports malformed envelopes as faul
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.stdout, '');
   assert.equal(result.stderr, '');
-  assert.deepEqual(JSON.parse(readFileSync(join(runEnv.FAMILIAR_STATE_DIR, 'sessions.json'))).sessions, {});
+  assert.deepEqual(JSON.parse(readFileSync(join(runEnv.FAMILIAR_STATE_DIR, 'sessions.json'), 'utf8')).sessions, {});
   const bad = spawnSync(process.execPath, [bin, 'observe'], { input: '{', encoding: 'utf8', env: runEnv });
   assert.equal(bad.status, 1);
   assert.match(bad.stderr, /familiar: observe:/);
@@ -124,7 +124,7 @@ test('an observer transition with no Darwin tty reports a fault', async () => {
     platform: 'darwin',
     hookEnv: {},
     probe: () => null,
-  }), (error) => {
+  }), (/** @type {Error} */ error) => {
     targetError = error;
     return /agent pid 42 has no validated Darwin tty/.test(error.message);
   });
@@ -243,7 +243,7 @@ test('statusline settles only for the recorded terminal owner', async () => {
   const { withLock } = await import('../src/bus/lock.js');
   // Linux, explicitly: its terminal target accepts a process record with no tty, where
   // Darwin requires a validated one. Ownership, not the platform's tty rule, is under test.
-  const args = { record, intent: {}, paths: p, platform: 'linux',
+  const args = { record, intent: {}, paths: p, platform: /** @type {const} */ ('linux'),
     processOps: { recordOf: () => { throw new Error('superseded session probed the terminal'); },
       ownerAlive: () => false, startTimeOf: () => 1 },
     lockWith: (path, fn, options) => { locks.push(path); return withLock(path, fn, options); },
@@ -390,13 +390,13 @@ test('reap prunes a dead relay agent and reconciles even when nothing was pruned
   const f = reapFixture(t);
   await f.admit();
   await f.publish(f.event('prompt'));
-  assert.equal(JSON.parse(readFileSync(f.p.intentPath))['reap-session'].current.state, 'idle');
+  assert.equal(JSON.parse(readFileSync(f.p.intentPath, 'utf8'))['reap-session'].current.state, 'idle');
   assert.deepEqual(await f.run(), { reaped: [], awaiting: [], ended: [], pruned: 0, renders: 0, swept: 0, statusline: 0, lines: [] });
-  assert.equal(JSON.parse(readFileSync(f.p.intentPath))['reap-session'].current.state, 'working');
+  assert.equal(JSON.parse(readFileSync(f.p.intentPath, 'utf8'))['reap-session'].current.state, 'working');
   await f.publish(f.event('prompt'), { ...f.handle, start: String(BigInt(f.handle.start) + 1n) });
   const result = await f.run();
   assert.deepEqual(result.reaped, ['claude-code:reap-session']);
-  assert.deepEqual(JSON.parse(readFileSync(f.p.intentPath)), {});
+  assert.deepEqual(JSON.parse(readFileSync(f.p.intentPath, 'utf8')), {});
   assert.deepEqual(Object.keys((await readSessions(f.p.sessionsPath)).ended), ['reap-session']);
 });
 

@@ -103,6 +103,7 @@ test('the latest-value writer never lets an older write replace a newer one', as
   t.after(() => rm(dir, { recursive: true, force: true }));
   const path = join(dir, 'feed.json');
   const started = [];
+  /** @type {(value?: any) => void} */
   let release;
   const gate = new Promise((resolve) => { release = resolve; });
   const writer = createLatestWriter({ path, writeAtomic: async (p, value) => {

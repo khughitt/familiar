@@ -20,6 +20,10 @@ const within = (parent, child) => {
   return rel !== '' && rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
 };
 
+/**
+ * @param {string} root
+ * @param {{lstat?: (path: string) => Promise<import('node:fs').Stats>, open?: typeof fsOpen, realpath?: (path: string) => Promise<string>, maxBytes?: number}} [options]
+ */
 export async function lookupFamily(root, {
   lstat = fsLstat, open = fsOpen, realpath = fsRealpath, maxBytes = FAMILY_FILE_MAX_BYTES,
 } = {}) {

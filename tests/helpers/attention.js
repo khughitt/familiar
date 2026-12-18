@@ -14,6 +14,11 @@ export const CWD = '/work/repo';
 export const handle = (pid = 4242, start = '9000') => ({ platform: 'linux', host: 'host', bootId: BOOT, pid, start });
 
 // One native hook payload, normalized exactly as relay's dispatcher would.
+/**
+ * @param {string} harness
+ * @param {string} native
+ * @param {{session?: string, worker?: string, background?: any, executionNum?: number, fullyIdle?: boolean}} [ids]
+ */
 export function nativeEvent(harness, native, { session, worker, background, executionNum, fullyIdle } = {}) {
   // agy reports camelCase fields and has no workers or background tasks. Every Stop carries
   // executionNum: 0 on a turn's first fire, 1 on the re-fire after a Stop hook's block.
@@ -43,6 +48,7 @@ export function nativeEvent(harness, native, { session, worker, background, exec
 
 // The registry rows relay would hold after applying events, using relay's adapters for
 // every state reduction. Only the bookkeeping a test needs is modelled.
+/** @param {{now?: () => number}} [options] */
 export function createRegistry({ now = () => 1000 } = {}) {
   const rows = new Map();
   return {

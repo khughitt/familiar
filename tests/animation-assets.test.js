@@ -214,12 +214,12 @@ test('animation loading follows a content-addressed release root without a conve
   assert.equal(existsSync(join(built.dir, 'sprites', MEMBER)), false);
 });
 
-for (const [label, mutate, pattern] of [
+for (const [label, mutate, pattern] of /** @type {[string, (manifest: any) => void, RegExp][]} */ ([
   ['missing version', (m) => { delete m.version; }, /manifest.*exactly.*version.*clips/i],
   ['unknown version', (m) => { m.version = 2; }, /version.*exactly 1/i],
   ['an extra top-level key', (m) => { m.extra = true; }, /manifest.*exactly.*version.*clips/i],
   ['non-object clips', (m) => { m.clips = []; }, /clips.*object/i],
-]) {
+])) {
   test(`manifest rejects ${label}`, async () => {
     const built = withManifest(mutate);
     await assert.rejects(() => loadAnimationMember(built.pack, MEMBER), pattern);
@@ -425,11 +425,11 @@ test('a clips member requires animation.yaml', async () => {
   );
 });
 
-for (const [label, bytes, pattern] of [
+for (const [label, bytes, pattern] of /** @type {[string, Buffer, RegExp][]} */ ([
   ['empty', Buffer.alloc(0), /frame "f01".*empty/i],
   ['truncated', png().subarray(0, -4), /frame "f01".*PNG.*IEND|frame "f01".*truncated/i],
   ['contaminated by trailing garbage', Buffer.concat([png(), Buffer.from('garbage')]), /frame "f01".*trailing garbage/i],
-]) {
+])) {
   test(`a PNG that is ${label} is rejected before the set is returned`, async () => {
     const built = fixture();
     writeFileSync(join(built.memberDir, 'animation', 'done-enter', 'f01.png'), bytes);

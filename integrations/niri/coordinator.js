@@ -285,6 +285,7 @@ async function lifetime({
     if (exitCode !== null) return 0;
 
     const feed = createLatestWriter({ path: niriWorkspacesPath(paths), writeAtomic, onError: (error) => log(`workspace feed: ${error.message}`) });
+    /** @type {ReturnType<typeof reduceTopology>} */
     let topology = null;
     const mutate = (fn) => mutateAttention({ paths, lockWith }, fn);
     const pass = attentionPass({
@@ -299,11 +300,12 @@ async function lifetime({
     // Each heartbeat restates the carried history against the clock reading that becomes
     // its `writtenAt`. Every write still in flight is tracked, and the last one that
     // landed is what a clean stop marks stopped.
-    let lastWritten = null;
+    let lastWritten = /** @type {import('../../src/attention/store.js').HealthRecord | null} */ (null);
     let inFlight = Promise.resolve();
     const beat = () => {
       const now = clock.now();
       history = normaliseCrashes(history, now);
+      /** @type {import('../../src/attention/store.js').HealthRecord} */
       const health = { schema: 2, instanceId, epoch, owner, writtenAt: now, stopped: false, crashedAt: history };
       const write = writeHealth({ paths, writeAtomic, health })
         .then(() => { lastWritten = health; }, (error) => log(`heartbeat: ${error.message}`));

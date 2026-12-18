@@ -9,6 +9,10 @@ export const NO_PROJECT = Object.freeze({
   prefix: null, color: null, root: null, warnings: Object.freeze([]),
 });
 
+/**
+ * @param {string | null} dir
+ * @param {{exec?: (file: string, args: string[], options: object) => Promise<{stdout: string}>, timeoutMs?: number}} [options]
+ */
 export async function lookupProjectColor(dir, {
   exec = promisify(execFile), timeoutMs = TASKS_TIMEOUT_MS,
 } = {}) {

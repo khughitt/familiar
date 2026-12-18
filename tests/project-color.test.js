@@ -58,6 +58,7 @@ test('tasks absent is no project', async () => {
 });
 
 test('every other answer is an error naming the directory', async () => {
+  /** @type {[any, RegExp][]} */
   const cases = [
     [{ code: 1, stdout: '{"error":{"kind":"io"}}', stderr: '' }, /exited 1: \{"error"/],
     [{ code: 2, stdout: '', stderr: "  error: unrecognized subcommand 'resolve'\n" },
@@ -72,7 +73,7 @@ test('every other answer is an error naming the directory', async () => {
     [{ stdout: '{"results":[{"status":"unregistered"}],"warnings":"x"}' }, /warnings/],
   ];
   for (const [answer, message] of cases) {
-    await assert.rejects(lookupProjectColor('/r', { exec: fakeExec([], answer) }), (error) => {
+    await assert.rejects(lookupProjectColor('/r', { exec: fakeExec([], answer) }), (/** @type {Error} */ error) => {
       assert.match(error.message, /^tasks resolve \/r: /);
       assert.match(error.message, message);
       return true;
@@ -137,7 +138,7 @@ test('the fake tasks supports controlled stdout, stderr, status and call logging
       encoding: 'utf8', stdio: 'pipe',
       env: { ...process.env, FAKE_TASKS_LOG: log, FAKE_TASKS_OUTPUT: 'answer',
         FAKE_TASKS_STDERR: 'problem', FAKE_TASKS_EXIT: '2' },
-    }), (error) => {
+    }), (/** @type {any} */ error) => {
       assert.equal(error.status, 2);
       assert.equal(error.stdout.trim(), 'answer');
       assert.equal(error.stderr.trim(), 'problem');

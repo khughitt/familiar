@@ -114,6 +114,10 @@ export function parseTrace(text) {
   return { records, problems };
 }
 
+/**
+ * @param {any[]} records
+ * @param {{expectRdev?: number | null, expectCapability?: string | null, requireRestore?: boolean}} [options]
+ */
 export function verifyTrace(records, {
   expectRdev = null, expectCapability = null, requireRestore = true,
 } = {}) {

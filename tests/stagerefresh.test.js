@@ -57,6 +57,7 @@ function fixture(t) {
   chmodSync(join(flowDir, 'flow-state'), 0o755);
   const env = { PATH: `${bin}:/usr/bin:/bin`, HOME: home, XDG_STATE_HOME: state };
   const parkStore = join(state, 'tasks', 'claims', 'fam.toml');
+  /** @param {string} key @param {{json?: any, code?: number, hook?: string}} [options] */
   const respond = (key, { json, code, hook } = {}) => {
     if (json !== undefined) writeFileSync(join(root, 'resp', `${key}.json`), typeof json === 'string' ? json : JSON.stringify(json));
     if (code !== undefined) writeFileSync(join(root, 'resp', `${key}.code`), `${code}\n`);
@@ -160,6 +161,7 @@ test('a missing park store stamps null', async (t) => {
 // render, running in another directory, stats the same file and agrees the cache is fresh.
 test('a relative park store is recorded resolved against the run directory', async (t) => {
   const f = fixture(t);
+  /** @type {[string, NodeJS.ProcessEnv, string[]][]} */
   const cases = [
     ['an empty XDG_STATE_HOME', { PATH: f.env.PATH, HOME: f.home, XDG_STATE_HOME: '' }, ['tasks', 'claims', 'fam.toml']],
     ['a relative HOME', { PATH: f.env.PATH, HOME: 'rel-home' }, ['rel-home', '.local', 'state', 'tasks', 'claims', 'fam.toml']],
@@ -281,6 +283,7 @@ test('a failed where writes a cache without source paths', async (t) => {
 });
 
 test('wrong-shaped tasks JSON is a tasks fault', async (t) => {
+  /** @type {[string, any][]} */
   const cases = [
     ['where', 'not json'],
     ['where', { project: { prefix: 'fam' } }],

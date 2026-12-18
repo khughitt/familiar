@@ -60,7 +60,7 @@ test('a tools directory symlinked out of the root is refused', async (t) => {
   const { dir, root } = scratch(t);
   write(join(dir, 'outside', 'family.toml'), 'name = "guild"\n');
   symlinkSync(join(dir, 'outside'), join(root, 'tools'));
-  await assert.rejects(lookupFamily(root, fs), (error) => {
+  await assert.rejects(lookupFamily(root, fs), (/** @type {Error} */ error) => {
     assert.match(error.message, /^family\.toml at .*\/root\/tools\/family\.toml: /);
     assert.match(error.message, /resolves outside/);
     return true;
@@ -83,7 +83,7 @@ test('a family file that is a directory is refused', async (t) => {
 test('a name that is not an id is refused', async (t) => {
   const { root } = scratch(t);
   write(join(root, 'family.toml'), 'name = "Guild"\n');
-  await assert.rejects(lookupFamily(root, fs), (error) => {
+  await assert.rejects(lookupFamily(root, fs), (/** @type {Error} */ error) => {
     assert.match(error.message, /^family\.toml at .*\/root\/family\.toml: /);
     assert.match(error.message, /family "Guild" is invalid/);
     return true;
@@ -122,7 +122,7 @@ test('the read is bounded even when lstat under-reports the size', async (t) => 
 test('a family file that cannot be parsed is refused on one line', async (t) => {
   const { root } = scratch(t);
   write(join(root, 'family.toml'), 'name = "guild\n');
-  await assert.rejects(lookupFamily(root, fs), (error) => {
+  await assert.rejects(lookupFamily(root, fs), (/** @type {Error} */ error) => {
     assert.match(error.message, /^family\.toml at .*\/root\/family\.toml: cannot be parsed/);
     assert.doesNotMatch(error.message, /\n/);
     return true;

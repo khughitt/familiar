@@ -92,7 +92,7 @@ test('a target reached by two routes is planned once — dedupe covers every out
     () => planCodexProjectSync({
       catalog: { identities: [{ path: mine, slot: 3 }] }, themes: THEMES, cwd: mine,
     }),
-    (error) => {
+    (/** @type {Error} */ error) => {
       const mentions = error.message.split(', ').length;
       assert.equal(mentions, 1, `the same config must be reported once, got: ${error.message}`);
       return true;

@@ -1,6 +1,13 @@
 // The declared surface, one entry per command; bin/familiar.js derives FAMILIES and
 // ROOT_LEAVES from it, parseLeaf reads each command's options here, and completion
 // walks it.
+/**
+ * @typedef {{name: string, value: string, values?: string[], required: boolean, variadic?: boolean}} CommandArg
+ * @typedef {{names: string[], value: string, values?: string[], repeatable?: boolean}} CommandOption
+ * @typedef {{path: string[], summary: string, args?: CommandArg[], options?: CommandOption[], protocol?: string, output?: string}} Command
+ */
+
+/** @type {Command[]} */
 export const COMMANDS = [
   { path: ['identity-feed'], summary: "List agent identities or show one agent's portrait",
     protocol: 'identity feed: stdout is one schema-1 JSON document in any mode',
@@ -47,6 +54,26 @@ export const COLORS = ['auto', 'always', 'never'];
 export function commandAt(path) {
   return COMMANDS.find((c) => c.path.length === path.length && c.path.every((p, i) => p === path[i])) ?? null;
 }
+
+/**
+ * Every option a command above declares, by name. A command's own row says which apply to it,
+ * and parseLeaf refuses the rest before a handler reads them.
+ *
+ * @typedef {object} LeafValues
+ * @property {string} [agent]
+ * @property {string} [tone]
+ * @property {string} [rows]
+ * @property {string} [state]
+ * @property {boolean} [replace]
+ * @property {string} [theme]
+ * @property {string} [member]
+ * @property {string} [out]
+ * @property {string} [sat]
+ * @property {boolean} [sync-projects]
+ * @property {string} [project-dir]
+ * @property {string} [config-dir]
+ * @property {string} [with]
+ */
 
 export function parseArgsOptions(cmd) {
   return Object.fromEntries((cmd.options ?? []).map((o) => [o.names[0].slice(2), { type: o.value === 'none' ? 'boolean' : 'string', multiple: o.repeatable ?? false }]));

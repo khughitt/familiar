@@ -56,6 +56,7 @@ test('unsupported platforms fail explicitly', () => {
 
 test('the probe runs against the AGENT environment and rides on the target', () => {
   const probed = [];
+  /** @type {ReturnType<typeof import('../src/render/term/tmux.js').tmuxFacts>} */
   const facts = { ok: true, passthrough: 'all', termname: 'xterm-kitty', termtype: 'kitty(0.48.2)', client: { tty: '/dev/pts/1', pid: 1, created: 1 } };
   const target = terminalTarget(42, {
     platform: 'linux',
@@ -79,6 +80,7 @@ test('an unreadable environ leaves both env and tmux undefined — tint and bell
 
 test('Darwin probes the hook environment, which the agent shares', () => {
   const hookEnv = { TERM: 'tmux-256color', TMUX: '/private/tmp/s,1,0', TMUX_PANE: '%2' };
+  /** @type {ReturnType<typeof import('../src/render/term/tmux.js').tmuxFacts>} */
   const facts = { ok: false, reason: 'no-client' };
   const target = terminalTarget(42, { platform: 'darwin', record: { pid: 42, tty: 'ttys003' }, hookEnv, probe: (env) => (env === hookEnv ? facts : null) });
   assert.deepEqual(target, { path: '/dev/ttys003', env: hookEnv, tmux: facts });

@@ -29,9 +29,10 @@ test('observer rejects malformed JSON and non-object envelopes', () => {
 });
 
 test('observer refuses missing and incorrectly typed fields', () => {
+  /** @type {[string, any][]} */
   const fields = [
     ['schema', 3], ['type', 'guard'], ['subscriber', 3], ['event', null], ['event', []],
-    ...['kind', 'harness', 'agentId', 'sessionId', 'cwd', 'root'].map((key) => [`event.${key}`, 3]),
+    ...['kind', 'harness', 'agentId', 'sessionId', 'cwd', 'root'].map((key) => /** @type {[string, any]} */ ([`event.${key}`, 3])),
     ['registry', null], ['registry', []], ['registry.generation', 3], ['registry.revision', '2'],
     ['changed', 1], ['reaped', null], ['reaped', [3]],
   ];
@@ -107,12 +108,12 @@ test('schema 2 projects Codex child identity onto the existing registry event ki
 test('schema 2 refuses unusable identity Facts and missing registry positions', () => {
   for (const identity of [{ status: 'missing' }, { status: 'invalid' }, { status: 'valid', value: [] }]) {
     const input = stopEnvelope('agy', {});
-    input.event.identity = identity;
+    input.event.identity = /** @type {any} */ (identity);
     assert.throws(() => parseEnvelope(JSON.stringify(input)), /event.identity/);
   }
   for (const registry of [{ status: 'not-requested' }, { status: 'ready', generation: 'g' }, { status: 'unavailable' }]) {
     const input = stopEnvelope('agy', {});
-    input.registry = registry;
+    input.registry = /** @type {any} */ (registry);
     assert.throws(() => parseEnvelope(JSON.stringify(input)), /registry/);
   }
 });

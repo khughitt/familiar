@@ -124,7 +124,7 @@ test('Darwin lock liveness rejects an absent pid but preserves an unverifiable l
   const absent = createProcessOps({
     platform: 'darwin',
     runPs: () => { reads++; return ''; },
-    kill: () => { const error = new Error('gone'); error.code = 'ESRCH'; throw error; },
+    kill: () => { const error = /** @type {NodeJS.ErrnoException} */ (new Error('gone')); error.code = 'ESRCH'; throw error; },
   });
   assert.equal(absent.lockHolderAlive(20, { starttime: 123 }), false);
   assert.equal(reads, 0);
@@ -154,11 +154,11 @@ test('Darwin liveness treats EPERM as existing and other kill errors as absent',
   const starttime = Date.parse('Sat Aug 22 23:24:46 2026') / 1000;
   const denied = createProcessOps({
     platform: 'darwin', runPs,
-    kill: () => { const error = new Error('denied'); error.code = 'EPERM'; throw error; },
+    kill: () => { const error = /** @type {NodeJS.ErrnoException} */ (new Error('denied')); error.code = 'EPERM'; throw error; },
   });
   const absent = createProcessOps({
     platform: 'darwin', runPs,
-    kill: () => { const error = new Error('gone'); error.code = 'ESRCH'; throw error; },
+    kill: () => { const error = /** @type {NodeJS.ErrnoException} */ (new Error('gone')); error.code = 'ESRCH'; throw error; },
   });
   assert.equal(denied.isAlive(20, { starttime }), true);
   assert.equal(absent.isAlive(20, { starttime }), false);
@@ -171,16 +171,17 @@ test('Darwin empty ps output means absent; unsupported platforms fail explicitly
 });
 
 test('Darwin ps maps spawn, signal, and nonzero failures to named errors', () => {
-  for (const [result, message] of [
+  for (const [result, message] of /** @type {[any, RegExp][]} */ ([
     [{ error: new Error('missing') }, /Darwin ps: spawn failed: missing/],
     [{ signal: 'SIGKILL' }, /Darwin ps: terminated by signal SIGKILL/],
     [{ signal: null, status: 7 }, /Darwin ps: exited with status 7/],
-  ]) {
+  ])) {
     assert.throws(() => runDarwinPs([], () => result), message);
   }
 });
 
 test('Darwin ps uses the fixed binary, arguments, locale, and returns stdout', () => {
+  /** @type {any} */
   let call;
   const output = runDarwinPs(['-axo', 'fields'], (...args) => {
     call = args;
@@ -287,7 +288,7 @@ test('a pid recycled into ANOTHER USER\'S process is caught too — EPERM is not
   // old check read as "alive" and stopped there. /proc/<pid>/stat stays
   // world-readable, so the starttime comparison still runs — and still says no.
   const readStat = () => '1 (systemd) S 0 1 1 0 -1 4194560 100 0 0 0 1 2 3 4 20 0 1 0 5';
-  const kill = () => { const error = new Error('denied'); error.code = 'EPERM'; throw error; };
+  const kill = () => { const error = /** @type {NodeJS.ErrnoException} */ (new Error('denied')); error.code = 'EPERM'; throw error; };
   const ops = createProcessOps({ platform: 'linux', kill });
   assert.equal(ops.isAlive(1, { starttime: 999, readStat }), false, 'pid 1 exists; it is not our agent');
   assert.equal(ops.isAlive(1, { starttime: 5, readStat }), true, 'pid 1 IS the process the record names');

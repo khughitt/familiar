@@ -88,7 +88,7 @@ test('suite workers keep in-process installer Git calls inside their fixtures un
       spawn: (command, args, options) => {
         // Capture the nested worker's summary so tools/tt does not add it to the outer run.
         const child = spawn(command, args, {
-          ...options, stdio: ['ignore', 'pipe', 'pipe', options.stdio[3]],
+          ...options, stdio: ['ignore', 'pipe', 'pipe', /** @type {'pipe'} */ (options.stdio[3])],
         });
         child.stdout.setEncoding('utf8').on('data', (chunk) => { stdout += chunk; });
         child.stderr.setEncoding('utf8').on('data', (chunk) => { stderr += chunk; });
@@ -137,7 +137,7 @@ test('Darwin suite lease reports acquisition failure without claiming a live sui
       withLock: async () => { throw acquisition; },
       processOps: { startTimeOf: () => 10, lockHolderAlive: () => true },
     }),
-    (error) => {
+    (/** @type {Error} */ error) => {
       assert.equal(error.message, 'test runner: could not acquire suite lease');
       assert.equal(error.cause, acquisition);
       assert.doesNotMatch(error.message, /another suite|live/i);
@@ -202,7 +202,7 @@ test('a temporary root too long for the socket fixtures is refused with the reme
   const perUser = '/private/var/folders/y6/nj790rtn62lfktb1sh__79hc0000gn/T';
   assert.throws(
     () => assertSocketRoom(perUser, { platform: 'darwin', realpath }),
-    (error) => error.message.includes(perUser) && error.message.includes('on darwin')
+    (/** @type {Error} */ error) => error.message.includes(perUser) && error.message.includes('on darwin')
       && /suite root 78 bytes, at most 47/.test(error.message) && /set TMPDIR to a shorter directory/.test(error.message)
   );
   assertSocketRoom('/private/tmp', { platform: 'darwin', realpath });
@@ -245,13 +245,14 @@ test('runSuite reads a newly spawned worker identity outside the invocation snap
     lockHolderAlive: () => true,
   };
   const writes = [];
-  const child = new EventEmitter();
+  const child = /** @type {any} */ (new EventEmitter());
   child.pid = childPid;
   child.kill = () => {};
   child.stdio = [null, null, null, {
     end() { queueMicrotask(() => child.emit('close', 0)); },
   }];
   const processEvents = new EventEmitter();
+  /** @type {string[]} */
   let workerArgs;
 
   const code = await runSuite(['tests/fake.test.js'], {
@@ -310,7 +311,7 @@ test('runSuite terminates and settles a spawned worker when fresh identity looku
   let handshakeDestroyed = false;
   let killed = false;
   let settled = false;
-  const child = new EventEmitter();
+  const child = /** @type {any} */ (new EventEmitter());
   child.pid = 4242;
   child.kill = (signal) => {
     assert.equal(signal, 'SIGTERM');

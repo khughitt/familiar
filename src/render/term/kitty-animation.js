@@ -34,6 +34,10 @@ function assertUint32(value, name) {
   }
 }
 
+/**
+ * @param {KittyPlacement | undefined} placement
+ * @returns {asserts placement is KittyPlacement}
+ */
 function assertPlacement(placement) {
   if (!placement || typeof placement !== 'object' || Array.isArray(placement)) {
     throw new Error('kitty animation: placement must be an object');
@@ -179,7 +183,7 @@ export function encodeKittyProgram(program, { id, placement, lifecycle, readFram
   }
   const shape = validatedProgram(program);
   const cache = new Map();
-  function read(path) {
+  const read = (path) => {
     if (cache.has(path)) return cache.get(path);
     let bytes;
     try {
@@ -190,18 +194,15 @@ export function encodeKittyProgram(program, { id, placement, lifecycle, readFram
     if (bytes.length === 0) throw new Error(`kitty animation: frame ${path} is empty`);
     cache.set(path, bytes);
     return bytes;
-  }
+  };
 
   const commands = [];
   const fullFramesByPath = new Map();
   let decodedBytes = 0n;
-  let rootDecoded;
 
-  if (shape.kind === 'animation') {
-    rootDecoded = frameDecodedBytes(program.frames[0], 'root frame');
-  }
+  const declaredRoot = shape.kind === 'animation' ? frameDecodedBytes(program.frames[0], 'root frame') : null;
   const rootBytes = read(shape.root);
-  if (shape.kind === 'static') rootDecoded = decodedStatic(rootBytes);
+  const rootDecoded = declaredRoot ?? decodedStatic(rootBytes);
 
   if (lifecycle === 'create') {
     const placementControl = placement.kind === 'virtual'
@@ -293,7 +294,7 @@ function mergeWorst(worst, metrics) {
 }
 
 /**
- * @param {Parameters<typeof planAnimation>[0]['set']} set
+ * @param {NonNullable<Parameters<typeof planAnimation>[0]>['set']} set
  * @param {{memberId?: string, roots?: Record<string, string>, readFrame?: ReadFrame}} [options]
  */
 export function preflightKittyPrograms(set, { memberId, roots, readFrame } = {}) {

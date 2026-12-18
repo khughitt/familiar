@@ -350,7 +350,7 @@ function observe(state, input) {
       const adapter = adapterFor(event.harness);
       const level = adapter.stateForEvent(event.nativeEvent);
       if (level !== null) {
-        const { row } = current.get(key);
+        const { row } = /** @type {{row: any}} */ (current.get(key));
         const background = event.background === undefined ? row.background : event.background ?? undefined;
         delete source.awaitingWake;
         if (event.kind === 'turn-end' && event.fullyIdle === false) {
@@ -406,6 +406,7 @@ function desktop(state, input) {
   state.desktop = structuredClone(next);
   const focused = next.status === 'known' ? next.workspaces.find((workspace) => workspace.is_focused)?.id ?? null : null;
   const originOf = (episode) => episode.rootKey === null ? null : next.origins[episode.rootKey]?.workspaceId ?? null;
+  /** @type {{seenIds: string[], classifiedIds: string[]}} */
   const result = { seenIds: [], classifiedIds: [] };
   const see = (episode) => {
     if (episode.seen) return;
@@ -446,6 +447,7 @@ function ids(value, where) {
 
 function dismiss(state, input) {
   exactKeys(input, ['type', 'ids', 'now'], [], 'dismiss input');
+  /** @type {{dismissedIds: string[], missingIds: string[]}} */
   const result = { dismissedIds: [], missingIds: [] };
   for (const id of ids(input.ids, 'dismiss.ids')) {
     if (Object.hasOwn(state.episodes, id)) {
@@ -467,6 +469,7 @@ function dismiss(state, input) {
 function initialisePopup(state, input) {
   exactKeys(input, ['type', 'consumerId', 'ids', 'now'], [], 'initialise-popup input');
   check(bounded(input.consumerId), 'initialise-popup.consumerId is invalid');
+  /** @type {{suppressedIds: string[]}} */
   const result = { suppressedIds: [] };
   for (const id of ids(input.ids, 'initialise-popup.ids')) {
     if (!Object.hasOwn(state.episodes, id)) continue;
@@ -507,6 +510,7 @@ function finish(state, input) {
   check(SURFACES.includes(input.surface) && bounded(input.token), 'finish surface or token is invalid');
   check(OUTCOMES.includes(input.outcome), 'finish.outcome is invalid');
   const only = input.ids === undefined ? null : new Set(ids(input.ids, 'finish.ids'));
+  /** @type {string[]} */
   const finishedIds = [];
   for (const episode of Object.values(state.episodes)) {
     const delivery = episode.delivery[input.surface];
@@ -530,6 +534,7 @@ function recover(state, input) {
   // previous instance's attribution or Do Not Disturb reading.
   state.desktop.instanceId = input.instanceId;
   state.desktop.status = 'unknown';
+  /** @type {{uncertainIds: string[], suppressedIds: string[]}} */
   const result = { uncertainIds: [], suppressedIds: [] };
   for (const episode of Object.values(state.episodes)) {
     const toast = episode.delivery.toast;

@@ -69,6 +69,13 @@ export function normalizeRemote(url) {
 // ONE DEADLINE for every spawn: each gets what remains of it, floored, never enlarged. A main
 // checkout takes two spawns and a linked one three; output that cannot be framed as three
 // lines (a path containing a newline) asks for each path on its own, three more.
+/**
+ * @param {string} cwd
+ * @param {object} [options]
+ * @param {(file: string, args: string[], options: {timeout: number, killSignal: 'SIGKILL'}) => Promise<{stdout: string}>} [options.exec]
+ * @param {number} [options.timeoutMs]
+ * @param {() => number} [options.now]
+ */
 export async function gitContext(cwd, {
   exec = defaultExec,
   timeoutMs = GIT_TIMEOUT_MS,

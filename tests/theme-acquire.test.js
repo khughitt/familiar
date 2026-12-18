@@ -210,7 +210,7 @@ test('Darwin rejects a queued parent whose pathname identity changes',
           mkdirSync(source);
         },
       }),
-      (error) => error.code === 'THEME_ENTRY_CHANGED'
+      (/** @type {NodeJS.ErrnoException} */ error) => error.code === 'THEME_ENTRY_CHANGED'
     );
   });
 
@@ -232,7 +232,7 @@ test('the injected Darwin walker rejects a queued parent pathname swap', async (
         mkdirSync(source);
       },
     }),
-    (error) => error.code === 'THEME_ENTRY_CHANGED'
+    (/** @type {NodeJS.ErrnoException} */ error) => error.code === 'THEME_ENTRY_CHANGED'
   );
 });
 
@@ -296,13 +296,13 @@ test('a regular file replaced between lstat and open is rejected by identity', a
   await assert.rejects(
     copyRegularFile(path, path, out, undefined,
       { dev: expected.dev, ino: expected.ino },
-      { open: async () => ({
+      { open: async () => /** @type {any} */ ({
         stat: async () => ({
           dev: expected.dev, ino: expected.ino + 1, isFile: () => true,
         }),
         close: async () => {},
       }) }),
-    (error) => error.code === 'THEME_ENTRY_CHANGED'
+    (/** @type {NodeJS.ErrnoException} */ error) => error.code === 'THEME_ENTRY_CHANGED'
   );
 });
 
@@ -310,7 +310,7 @@ test('a Unix socket fails acquisition by path', async () => {
   const src = writePack();
   const sock = join(src, 'sprites', 'solo', 's');
   const server = createNetServer();
-  await new Promise((ready) => server.listen(sock, ready));
+  await new Promise((ready) => server.listen(sock, () => ready()));
   try {
     await assert.rejects(copySource(src, destDir()), /\/s is not a regular file or directory/);
   } finally {
@@ -700,6 +700,7 @@ test('copySource copies a member profile/ subdirectory byte-for-byte on linux an
   const src = writePack();
   writeProfileSet(src);
   writeFileSync(join(src, 'README.md'), 'outside');
+  /** @type {NodeJS.Platform[]} */
   const platforms = process.platform === 'linux' ? ['linux', 'darwin'] : [process.platform];
   const dests = [];
   t.after(() => {

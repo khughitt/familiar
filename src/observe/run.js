@@ -55,6 +55,7 @@ async function captured(deps, envelope) {
   }
 }
 
+/** @param {{deps: any, event?: any, prepared?: object | null, mode?: 'full' | 'drop-only'}} options */
 async function project({ deps, event = null, prepared = null, mode = 'full' }) {
   // Loaded before the lock, not under it: cold, the theme contract and YAML take tens of
   // milliseconds, and a SessionEnd waiting on this lock runs under relay's tightest budget.
@@ -64,8 +65,8 @@ async function project({ deps, event = null, prepared = null, mode = 'full' }) {
     const snapshot = await deps.relay.readSnapshot();
     const prior = await readSessions(deps.paths.sessionsPath);
     const priorIntent = await readJson(deps.paths.intentPath) ?? {};
-    const ctx = mode === 'full' ? await deps.loadContext({ paths: deps.paths }) : null;
-    const resolveVisuals = ctx ? visuals.visualResolver(ctx) : undefined;
+    const ctx = visuals ? await deps.loadContext({ paths: deps.paths }) : null;
+    const resolveVisuals = visuals && ctx ? visuals.visualResolver(ctx) : undefined;
     const result = await projectSnapshot({
       snapshot, prior, priorIntent, seq, mode, event, prepared, resolveVisuals,
     });

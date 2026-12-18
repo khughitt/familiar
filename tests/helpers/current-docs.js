@@ -9,7 +9,8 @@ export function scanCurrentSurfaces(root, trackedPaths) {
   const excluded = (path) => ['README.md', 'AGENTS.md', 'CLAUDE.md'].includes(basename(path))
     || /^docs\/(?:specs|plans|notes|reports)\//.test(path)
     || /^\d{4}-\d{2}-\d{2}-/.test(basename(path));
-  const declared = parse(readFileSync(join(root, 'identity.toml'), 'utf8')).documents?.references ?? [];
+  const identity = /** @type {{documents?: {references?: string[]}}} */ (parse(readFileSync(join(root, 'identity.toml'), 'utf8')));
+  const declared = identity.documents?.references ?? [];
   assert.ok(Array.isArray(declared), 'documents.references must be an array');
   for (const path of declared) {
     assert.ok(typeof path === 'string' && path.endsWith('.md') && !path.includes('\\')

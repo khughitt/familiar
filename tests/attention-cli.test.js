@@ -213,6 +213,7 @@ test('malformed popup requests fail by field without mutation or echoing what wa
   await seed(f.paths);
   const before = readFileSync(f.paths.attentionPath, 'utf8');
   const secret = 'sk-live-SECRET-value';
+  /** @type {[unknown, RegExp][]} */
   const cases = [
     [{ op: 'patch', consumerId: 'p' }, /attention.*unknown operation/],
     [{ op: 'claim', consumerId: 'p', [secret]: 1 }, /attention.*unknown field/],

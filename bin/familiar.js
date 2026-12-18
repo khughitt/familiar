@@ -14,6 +14,7 @@ import {
   FAMILIES, ROOT_LEAVES, commandAt, parseArgsOptions, stripGlobals, candidates, completionScript,
 } from '../src/commands.js';
 
+/** @param {{stream?: {isTTY?: boolean}, env?: NodeJS.ProcessEnv, color?: string}} [options] */
 export function cliColor({ stream = process.stdout, env = process.env, color = 'auto' } = {}) {
   if (color === 'never') return false;
   if (color === 'always') return true;
@@ -66,6 +67,14 @@ export function resolveCommand(argv) {
   return { command: first, args: argv.slice(1), help: null };
 }
 
+/**
+ * @param {string[]} args
+ * @param {object} [command]
+ * @param {import('node:util').ParseArgsOptionsConfig} [command.options]
+ * @param {number} [command.minPositionals]
+ * @param {number} [command.maxPositionals]
+ * @param {string} [command.help]
+ */
 export function parseLeaf(args, {
   options = {}, minPositionals = 0, maxPositionals = minPositionals, help,
 } = {}) {
@@ -95,7 +104,7 @@ export function parseLeaf(args, {
     throw usageError(found === undefined ? `missing required argument for ${help}`
       : `unexpected argument ${JSON.stringify(found)}`, help);
   }
-  return parsed;
+  return { positionals: parsed.positionals, values: /** @type {import('../src/commands.js').LeafValues} */ (parsed.values) };
 }
 
 const HELP = {
@@ -601,6 +610,7 @@ async function statuslineCommand(args) {
   if (wrapped === null) {
     const { taskForSession } = await import('../src/render/term/stagesession.js');
     const warn = (message) => process.stderr.write(`familiar: statusline: ${message.replace(/[\r\n]+/g, ' ')}\n`);
+    /** @type {import('../src/render/term/statusfields.js').TaskClaim} */
     let shown = null;
     fields = readFields(payload, {
       taskOf: (live) => taskForSession({ stateDir: p.stateDir, sessionId, claim: live, now: at, warn }),
@@ -641,7 +651,13 @@ async function statuslineCommand(args) {
 }
 
 // Status-line failures are cosmetic; observer faults must reach relay.
+/** @type {Set<string | null | undefined>} */
 const COSMETIC_COMMANDS = new Set(['statusline']);
+/**
+ * @param {any} error
+ * @param {{command: string | null} | null | undefined} resolved
+ * @param {{write?: (line: string) => unknown, mode?: string}} [options]
+ */
 export function reportCommandError(error, resolved, {
   write = (line) => process.stderr.write(line),
   mode = 'pretty',
@@ -661,7 +677,7 @@ export function reportCommandError(error, resolved, {
   }
   if (cosmetic && error.help === undefined) {
     // Every statusline fault carries the command, as its in-line warnings do.
-    write(`familiar: ${resolved.command}: ${error.message.replace(/[\r\n]+/g, ' ')}\n`);
+    write(`familiar: ${resolved?.command}: ${error.message.replace(/[\r\n]+/g, ' ')}\n`);
     return 0;
   }
   reportCosmeticError(error, { write });
@@ -727,6 +743,7 @@ export async function run(argv = process.argv.slice(2)) {
   }
 }
 
+/** @param {Error} error @param {{write?: (line: string) => unknown}} [options] */
 export function reportCosmeticError(error, { write = (line) => process.stderr.write(line) } = {}) {
   write(`familiar: ${error.message}\n`);
 }

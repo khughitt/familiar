@@ -272,6 +272,7 @@ test('a health record that cannot be read is unusable, a missing one is null, an
 });
 
 // The reader's rule. contract.test.mjs checks the Luau restatement over the same cases.
+/** @type {[any, Parameters<typeof crashCount>[1], number | null][]} */
 const CRASH_COUNT_CASES = (() => {
   const W = 700_000;
   const live = { now: W, ...epoch };

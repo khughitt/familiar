@@ -15,6 +15,7 @@ const MOTION = new Set(['full', 'reduced', 'off']);
 const POPUP_KINDS = Object.freeze(['error', 'needs-approval']);
 const POPUP_KEYS = new Set(['enabled', 'kinds']);
 
+/** @param {{paths: {configPath: string}, readFile?: (path: string, encoding: 'utf8') => Promise<string>}} options */
 export async function loadConfig({ paths, readFile = fsReadFile }) {
   let text;
   try {
@@ -150,6 +151,7 @@ export function themeDirFor(paths, themeId, { exists = existsSync } = {}) {
 // the whole seam — which is exactly why the error below names `familiar scheme
 // set`, the PORTABLE writer, and not any particular integration. A bare
 // terminal with no compositor and no bar must be able to get itself running.
+/** @param {{paths: {schemePath: string}, readFile?: (path: string, encoding: 'utf8') => Promise<string>}} options */
 export async function loadTone({ paths, readFile = fsReadFile }) {
   let text;
   try {

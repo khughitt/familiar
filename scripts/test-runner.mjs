@@ -47,6 +47,13 @@ const ownerBytes = (pidNamespace, pid, starttime) => Buffer.from(`${JSON.stringi
   worker: { pid, starttime },
 }, null, 2)}\n`);
 
+/**
+ * What the suite holds of its spawned worker; stdio[3] is the gate it waits on.
+ *
+ * @typedef {Pick<import('node:events').EventEmitter, 'once'> & {pid?: number, kill: (signal: NodeJS.Signals) => unknown, stdio: ArrayLike<unknown>}} SuiteWorker
+ */
+
+/** @param {{platform?: string, readlink?: (path: string) => string | null}} [options] */
 export function pidNamespaceOf({
   platform = process.platform,
   readlink = readlinkSync,
@@ -70,14 +77,33 @@ export function acquireSocketLease(name = SUITE_LEASE, { create = createServer }
   });
 }
 
-const releaseSocketLease = (lease) => new Promise((resolveClose, rejectClose) => {
+const releaseSocketLease = (lease) => /** @type {Promise<void>} */ (new Promise((resolveClose, rejectClose) => {
   lease.close((error) => error ? rejectClose(error) : resolveClose());
-});
+}));
 
+/**
+ * The process facts a lease and a suite root are judged by.
+ *
+ * @typedef {Pick<typeof defaultProcessOps, 'startTimeOf' | 'lockHolderAlive'>} LeaseProcessOps
+ * @typedef {LeaseProcessOps & Pick<typeof defaultProcessOps, 'freshStartTimeOf' | 'isAlive'>} SuiteProcessOps
+ */
+
+/**
+ * @template T
+ * @param {() => Promise<T> | T} fn
+ * @param {object} [options]
+ * @param {string} [options.platform]
+ * @param {() => string} [options.tmpdir]
+ * @param {() => number} [options.uid]
+ * @param {(path: string, fn: () => Promise<any>, options: any) => Promise<any>} [options.withLock]
+ * @param {LeaseProcessOps} [options.processOps]
+ * @param {typeof createServer} [options.create]
+ * @param {object} [options.lockOptions]
+ */
 export async function withSuiteLease(fn, {
   platform = process.platform,
   tmpdir: getTmpdir = tmpdir,
-  uid = process.getuid,
+  uid = /** @type {() => number} */ (process.getuid),
   withLock: lock = withLock,
   processOps = defaultProcessOps,
   create = createServer,
@@ -114,6 +140,7 @@ export async function withSuiteLease(fn, {
 
 // Refuses a temporary root too long for the suite's socket fixtures before anything is
 // written, naming the remedy. macOS's per-user TMPDIR under /private/var/folders is one.
+/** @param {string} tempRoot @param {{platform?: string, realpath?: (path: string) => string}} [options] */
 export function assertSocketRoom(tempRoot, {
   platform = process.platform, realpath = realpathSync,
 } = {}) {
@@ -162,6 +189,17 @@ function ownerIdentity(path, { lstat, realpath, readFile }) {
   return record;
 }
 
+/**
+ * @param {string} tempRoot
+ * @param {object} [options]
+ * @param {typeof readdirSync} [options.readdir]
+ * @param {typeof lstatSync} [options.lstat]
+ * @param {(path: string) => string} [options.realpath]
+ * @param {typeof readFileSync} [options.readFile]
+ * @param {(path: string, options: import('node:fs').RmOptions) => void} [options.rm]
+ * @param {typeof defaultProcessOps.isAlive} [options.isAlive]
+ * @param {() => string | null} [options.pidNamespace]
+ */
 export function reapSuiteRoots(tempRoot, {
   readdir = readdirSync, lstat = lstatSync, realpath = realpathSync,
   readFile = readFileSync, rm = rmSync, isAlive: alive = defaultProcessOps.isAlive,
@@ -225,6 +263,29 @@ export function focusedTestFiles(root, args) {
   return [...selected];
 }
 
+/**
+ * Every option is a seam for tests.
+ *
+ * @param {string[]} files
+ * @param {object} [options]
+ * @param {() => string} [options.tmpdir]
+ * @param {(prefix: string) => string} [options.mkdtemp]
+ * @param {(command: string, args: string[], options: import('node:child_process').SpawnOptions) => SuiteWorker} [options.spawn]
+ * @param {(path: string, options: import('node:fs').RmOptions) => void} [options.rm]
+ * @param {(path: string) => string} [options.realpath]
+ * @param {(from: string, to: string) => void} [options.rename]
+ * @param {typeof reapSuiteRoots} [options.reap]
+ * @param {SuiteProcessOps} [options.processOps]
+ * @param {(path: string, bytes: Uint8Array, options: {flag: 'wx'}) => void} [options.writeFile]
+ * @param {Pick<import('node:events').EventEmitter, 'on' | 'off'>} [options.processEvents]
+ * @param {typeof readdirSync} [options.readdir]
+ * @param {typeof lstatSync} [options.lstat]
+ * @param {typeof readFileSync} [options.readFile]
+ * @param {() => string | null} [options.pidNamespace]
+ * @param {number} [options.pid]
+ * @param {typeof withSuiteLease} [options.suiteLease]
+ * @param {NodeJS.ProcessEnv} [options.env]
+ */
 export async function runSuite(files, {
   tmpdir: getTmpdir = tmpdir, mkdtemp = mkdtempSync, spawn: spawnChild = spawn,
   rm = rmSync, realpath = realpathSync, rename = renameSync, reap = reapSuiteRoots,
@@ -278,6 +339,8 @@ export async function runSuite(files, {
       });
       closed.catch(() => {});
       await spawned;
+      // The descriptor the shell above waits on before it runs the worker.
+      const gate = /** @type {import('node:stream').Writable} */ (child.stdio[3]);
       try {
         const starttime = processOps.freshStartTimeOf(child.pid);
         if (!Number.isInteger(starttime)) {
@@ -286,14 +349,14 @@ export async function runSuite(files, {
         const nextOwner = join(scratch, `${OWNER}.next`);
         writeFile(nextOwner, ownerBytes(namespace, child.pid, starttime), { flag: 'wx' });
         rename(nextOwner, join(scratch, OWNER));
-        for (const signal of ['SIGINT', 'SIGTERM']) {
+        for (const signal of /** @type {const} */ (['SIGINT', 'SIGTERM'])) {
           const handler = () => child.kill(signal);
           handlers.set(signal, handler);
           processEvents.on(signal, handler);
         }
-        child.stdio[3].end('ready\n');
+        gate.end('ready\n');
       } catch (error) {
-        try { child.stdio[3].destroy(); } catch {}
+        try { gate.destroy(); } catch {}
         try { child.kill('SIGTERM'); } catch {}
         await closed.catch(() => {});
         throw error;
