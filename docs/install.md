@@ -415,8 +415,11 @@ Only existing installs using pre-relay hooks, spec-version 1 themes or the OpenC
 renderer need this section. A fresh installation follows the steps above.
 
 Familiar no longer ships an OpenCode renderer. If `familiar install opencode` ran on a
-host, first remove the entry ending in `integrations/opencode/sprite-plugin.tsx` from
-OpenCode's `tui.json` and the `familiar-opencode` entry from relay's `subscribers.json`.
+host, first remove the plugin entry ending in `integrations/opencode/sprite-plugin.tsx`
+from OpenCode's `tui.json` or `tui.jsonc`: the global one, and any under a project's
+`.opencode/` or another directory the installer was pointed at. The `familiar-opencode`
+entry in relay's `subscribers.json` runs `familiar observe`, which still works. Keep it
+for timely desktop alerts from OpenCode sessions, or remove it to stop them.
 After updating, delete the `familiar-opencode` link `npm link` made, which npm leaves
 dangling: `rm "$(npm prefix -g)/bin/familiar-opencode"`.
 

@@ -135,7 +135,8 @@ for attribution/convergence; native drawing does not depend on Familiar's observ
 
 Familiar has no OpenCode renderer. It still accepts relay's OpenCode events and rows,
 so a registry holding one stays readable and its session counts in attention and the
-desktop surfaces.
+desktop surfaces. Timely alerts need a relay subscriber that runs `familiar observe` on
+those events; without one, an OpenCode row is read only when something else observes.
 
 ## pi
 
