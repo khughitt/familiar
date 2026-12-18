@@ -601,6 +601,20 @@ test('project sync refuses a config created after preflight before changing any 
   assert.equal(readFileSync(excludePath, 'utf8'), originalExclude);
 });
 
+test('project sync refuses a config symlinked after preflight, leaving its target alone', async (t) => {
+  const { runEnv, project } = codexProjectSyncFixture(t);
+  const catalog = parseIdentities(readFileSync(join(runEnv.FAMILIAR_CONFIG_DIR, 'identities.yaml'), 'utf8'));
+  const pack = await loadThemePack(join(shippedThemesFixture, 'cats'));
+  const plan = await planCodexProjectSync({ catalog, themes: preloadedThemes({ cats: pack }) });
+  const target = join(project, 'elsewhere.toml');
+  writeFileSync(target, 'model = "o3"\n');
+  mkdirSync(join(project, '.codex'));
+  symlinkSync(target, join(project, '.codex', 'config.toml'));
+
+  assert.throws(() => applyCodexProjectSync(plan), /refusing symlinked project config/);
+  assert.equal(readFileSync(target, 'utf8'), 'model = "o3"\n');
+});
+
 test('project sync refuses an empty marker tracked after preflight', async (t) => {
   const { runEnv, project } = codexProjectSyncFixture(t);
   const marker = join(project, '.codex');

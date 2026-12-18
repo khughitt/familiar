@@ -1,5 +1,4 @@
 import { join } from 'node:path';
-import { homedir } from 'node:os';
 import { parseEnvelope } from './envelope.js';
 import { emitTransition } from './emission.js';
 import { resetOrphanedTerminals } from './orphan-reset.js';
@@ -192,10 +191,11 @@ export async function observe({ text, deps: given }) {
           lines.push(line(`codex: session role "${role}" set — repository pet selection left unchanged`));
         } else {
           const { convergeCodexProject } = await import('../install/codex-converge.js');
+          const { codexHomePath } = await import('../install/codex.js');
           const convergence = await convergeCodexProject({
             repoRoot: next.repoRoot, themeId: theme, member,
             catalog: ctx.catalog, themes: ctx.themes,
-            petsDir: join(deps.env.CODEX_HOME ?? join(homedir(), '.codex'), 'pets'),
+            petsDir: join(codexHomePath(deps.env), 'pets'),
           });
           if (convergence.outcome === 'error') throw new Error(convergence.reason);
           if (convergence.outcome === 'actionable') lines.push(line(convergence.reason));

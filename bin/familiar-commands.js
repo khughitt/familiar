@@ -14,7 +14,7 @@ import { paths as resolvePaths } from '../src/bus/paths.js';
 import { loadConfig, loadTone, writeTone, themeDirFor, themeFor, themeIdsOf } from '../src/config.js';
 import { listThemes, replacementBackups, stagingStatus } from '../src/theme/catalog.js';
 import { addTheme, removeTheme } from '../src/theme/add.js';
-import { planCodexProjectSync, applyCodexProjectSync } from '../src/install/codex.js';
+import { planCodexProjectSync, applyCodexProjectSync, codexHomePath } from '../src/install/codex.js';
 import { codexSelection } from '../src/install/codex-selection.js';
 import { setupDocument } from '../src/install/setup.js';
 import { readReceipt, receiptPath } from '../src/theme/receipt.js';
@@ -302,7 +302,7 @@ async function codexSelectionFor({ cwd, repoRoot, identity }) {
     : (await (await identityResolver({ role: null })).resolve(cwd)).identity;
   return codexSelection({
     repoRoot, themeId: face.theme, memberId: face.member,
-    codexHome: resolve(process.env.CODEX_HOME ?? join(homedir(), '.codex')),
+    codexHome: codexHomePath(),
   });
 }
 
@@ -575,7 +575,7 @@ export async function main({ command, args: rest, color, mode }) {
     }
     const out = values.out !== undefined
       ? values.out
-      : join(process.env.CODEX_HOME ?? join(homedir(), '.codex'), 'pets');
+      : join(codexHomePath(), 'pets');
 
     const ctx = await context({ paths, config });
     // EVERY LIVE THEME, OR NONE. Each theme `theme:` and `families:` name is loaded and
@@ -659,7 +659,7 @@ export async function main({ command, args: rest, color, mode }) {
 
     process.stdout.write(`wrote ${written} pets to ${out}\n`);
     if (!projectSync) {
-      const userConfig = join(process.env.CODEX_HOME ?? join(homedir(), '.codex'), 'config.toml');
+      const userConfig = join(codexHomePath(), 'config.toml');
       process.stdout.write(
         'enable one with:  [tui] pet = "custom:familiar-<theme>--<member>"\n' +
         `user-wide: ${userConfig}\n` +
