@@ -88,6 +88,8 @@ pets for that theme. This covers replacements and a plain add after removal.
 The command checks `~/.codex`, `~/.codex-work` and the invoking `CODEX_HOME`
 when set. A home that cannot be inspected produces a warning on stderr while
 the command checks the other homes.
+Claude Code needs no rebuild: every Claude Code profile that shares the Familiar
+config reads the installed theme pack directly.
 
 ## Theme recovery
 

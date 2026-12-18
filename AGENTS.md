@@ -82,6 +82,4 @@ never edit them.
   which the key holds raw.
 - The theme contract lives in the `familiar-theme` package (git dependency);
   do not deep-import beyond its package export.
-- Design specs and implementation plans live in the records root (`tasks where` names it);
-  Public `docs/` contains current subject references; historical decisions belong in records.
 - Before completion, run `tasks check`. Require zero errors and report every warning. Registration-only `unreachable_dep` and `cycle_unverifiable` warnings are environmental on machines without all referenced projects; resolve every other warning.
