@@ -701,38 +701,6 @@ export async function main({ command, args: rest, color, mode }) {
     if (renders > 0) process.stdout.write(`pruned ${renders} cached status line(s)\n`);
     if (swept > 0) process.stdout.write(`swept ${swept} orphaned temp file(s)\n`);
     if (statusline > 0) process.stdout.write(`pruned ${statusline} status line file(s)\n`);
-  } else if (command === 'install opencode') {
-    // The path-knowing installer lives in a sibling binary (bin/familiar-opencode) because the
-    // portability seam forbids THIS file from naming the integration directory. Its output is
-    // CAPTURED, not inherited: a synchronous spawnSync already has the child's complete stdout
-    // and stderr in memory by the time it returns (no draining race, unlike the execFileSync it
-    // replaces), which is what lets a --json invocation repackage it below. `--help` and a
-    // failing install still get the child's own text verbatim, on the same streams, with the
-    // same exit code as before -- only a SUCCESSFUL, non-help, --json run is reshaped.
-    //
-    // The options are validated HERE against the declared row before anything is forwarded,
-    // the way every other leaf validates its own: an undeclared option is a usage error
-    // (exit 2) from this binary, not a child failure (exit 1) relayed verbatim. Only the
-    // declared options, in canonical `--name value` form, reach the child; its own parser
-    // keeps guarding direct `familiar-opencode` invocations and the mutual exclusion.
-    const bin = fileURLToPath(new URL('familiar-opencode', import.meta.url));
-    const isHelp = rest[0] === '-h' || rest[0] === '--help';
-    const forwarded = isHelp ? [rest[0]] : Object.entries(parseLeaf(rest, leafOptions).values)
-      .flatMap(([name, value]) => [`--${name}`, value]);
-    const result = spawnSync(process.execPath, [bin, ...forwarded], { encoding: 'utf8' });
-    if (result.error) throw result.error;
-    if (result.status !== 0 || isHelp || mode !== 'json') {
-      if (result.stdout) process.stdout.write(result.stdout);
-      if (result.stderr) process.stderr.write(result.stderr);
-      process.exitCode = result.status ?? 1;
-      return;
-    }
-    // The wrapper's own two report lines ("wrote <path>", "left for you: <message>") become
-    // the JSON shape every other command's success path uses.
-    process.stdout.write(`${JSON.stringify({
-      written: [...result.stdout.matchAll(/^wrote (.+)$/gm)].map((m) => m[1]),
-      manual: [...result.stdout.matchAll(/^left for you: (.+)$/gm)].map((m) => m[1]),
-    })}\n`);
   } else if (command === 'scheme set') {
     const { positionals, values } = parseLeaf(rest, leafOptions);
     // Validated against the declared enum, not a hand-kept list: the same row completion

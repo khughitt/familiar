@@ -3,9 +3,9 @@
 // A missing bare specifier fails at RESOLUTION, before any module in the graph is
 // evaluated, so a file that imports `yaml` can never report its own missing
 // dependency: node prints ERR_MODULE_NOT_FOUND out of package_json_reader and
-// nothing in it names familiar. That is why bin/familiar and bin/familiar-opencode
-// are launchers that call this and then import their implementation dynamically,
-// and why this module imports node: builtins only.
+// nothing in it names familiar. That is why bin/familiar is a launcher that calls this
+// and then imports its implementation dynamically, and why this module imports node:
+// builtins only.
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,7 +22,7 @@ export function missingDependencies({
 }
 
 // One line, naming the project and the command that fixes it: hook stderr is all a
-// Claude Code or OpenCode user sees, and they see it once per hook until it is fixed.
+// user sees, and they see it once per hook until it is fixed.
 /**
  * @param {object} [options]
  * @param {string} [options.root]

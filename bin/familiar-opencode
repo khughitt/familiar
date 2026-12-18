@@ -1,6 +1,0 @@
-#!/usr/bin/env node
-// A launcher; see bin/familiar. The implementation runs on import.
-import { requireDependencies } from '../src/deps.js';
-
-requireDependencies();
-await import('./familiar-opencode.js');

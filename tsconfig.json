@@ -24,9 +24,6 @@
     "integrations/**/*.test.*",
     // QML's .pragma library directive is outside TypeScript's grammar, so this file can never
     // join the program; logic.test.mjs types what it loads from it.
-    "integrations/niri-desktop/logic.js",
-    // Retired by fam-e8c823, which also removes these two lines.
-    "bin/familiar-opencode.js",
-    "integrations/opencode/**/*"
+    "integrations/niri-desktop/logic.js"
   ]
 }

@@ -9,9 +9,5 @@
     "**/*",
     "../integrations/**/*.test.*",
     "../integrations/pi/host.d.ts"
-  ],
-  "exclude": [
-    // Retired by fam-e8c823, which also removes this line.
-    "../integrations/opencode/**/*"
   ]
 }

@@ -95,7 +95,7 @@ test('root and bare families print offline help with status zero', (t) => {
   }
   for (const command of [
     'whoami [PATH]', 'projects [DIR...]', 'theme list', 'theme add SOURCE', 'theme remove ID', 'theme validate DIR', 'theme show [ID]', 'theme preview MEMBER', 'theme sheet',
-    'scheme set dark|light', 'install pets', 'install opencode', 'setup claude-code', 'setup relay', 'observe', 'statusline', 'reap',
+    'scheme set dark|light', 'install pets', 'setup claude-code', 'setup relay', 'observe', 'statusline', 'reap',
   ]) {
     assert.equal(root.split('\n').filter((line) => line.startsWith(`  ${command} `)).length, 1, command);
   }
@@ -106,7 +106,7 @@ test('root and bare families print offline help with status zero', (t) => {
 const leaves = [
   ['whoami'], ['projects'], ['theme', 'list'], ['theme', 'add'], ['theme', 'remove'], ['theme', 'show'], ['theme', 'preview'],
   ['theme', 'sheet'], ['theme', 'validate'], ['scheme', 'set'], ['install', 'pets'],
-  ['install', 'opencode'], ['setup', 'claude-code'], ['setup', 'relay'], ['observe'], ['statusline'], ['reap'],
+  ['setup', 'claude-code'], ['setup', 'relay'], ['observe'], ['statusline'], ['reap'],
 ];
 
 test('every leaf owns -h and --help before config or work', async (t) => {

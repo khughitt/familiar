@@ -14,7 +14,7 @@ export function setupDocument(target, binPath) {
       { name: 'familiar-codex-workers', harnesses: ['codex'],
         kinds: ['child-start', 'child-stop'], timeoutMs: 2000 },
       // Relay's installer uses 60 s for Claude SessionEnd. Codex's 3 s cap cannot
-      // admit a subscriber, and OpenCode's 5 s window leaves only 84 ms to run one.
+      // admit a subscriber.
       { name: 'familiar-teardown', harnesses: ['claude-code'],
         kinds: ['session-end'], timeoutMs: 400 },
       // agy maps only these three events and has no session end. At agy's 30 s default

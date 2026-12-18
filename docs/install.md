@@ -168,7 +168,6 @@ Before every edit, retain exact bytes, permissions and whether the target existe
 retain its postimage too. An absent preimage is restored by removing only the
 created file. Stop on drift rather than overwrite subsequent changes. Include
 subscribers and any launcher/service changes. Keep artifacts for the rollback window.
-The examples below use plain JSON; JSONC manual edits need the same exact snapshots.
 
 Use the relay CLI installed above and follow its [hook installation and rollback guide](https://github.com/khughitt/relay/blob/v0.5.0/docs/runbooks/hook-install-rollback.md),
 including the platform evidence gates. Generate Familiar's observer document:
@@ -360,70 +359,6 @@ name, and says whether the project colour, a pin or the project's hash chose
 each slot), then set `pet = "custom:familiar-<theme>--<member>"` in that trusted project's `<project>/.codex/config.toml`.
 Restart an existing Codex session after syncing.
 
-## OpenCode
-
-Use relay 0.3.0 for the OpenCode server plugin. Relay 0.5.0 gives the plugin
-5 seconds and leaves 84 ms to run an observer after its reserves. Familiar's
-1-second OpenCode observer exceeds that budget.
-
-The OpenCode server plugin reads the default
-`${XDG_CONFIG_HOME:-$HOME/.config}/relay/subscribers.json` at runtime. Retain or
-add the following entry under the schema-1 document's `subscribers` array, replacing
-the example executable with the absolute path to your Familiar launcher.
-
-```json
-{
-  "name": "familiar-opencode",
-  "role": "observer",
-  "harnesses": ["opencode"],
-  "kinds": ["session-start", "activity", "idle", "needs-approval", "turn-error", "session-end"],
-  "argv": ["/absolute/path/to/familiar", "observe"],
-  "timeoutMs": 1000
-}
-```
-
-Relay installs the server plugin; Familiar installs the sprite renderer. Plan the relay change, review it, and
-apply it before installing the sprite. Save relay's exact postimage before
-Familiar removes the old server entry; rollback needs those bytes. With plain
-`$OPENCODE_DIR/opencode.json` and `$OPENCODE_DIR/tui.json` (no `.jsonc` siblings), run:
-
-```sh
-OPENCODE_RELAY_BIN=/absolute/path/to/relay-0.3.0/bin/relay.js
-OPENCODE_SUBSCRIBERS="${XDG_CONFIG_HOME:-$HOME/.config}/relay/subscribers.json"
-OPENCODE_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/opencode"
-mkdir -p "$OPENCODE_DIR"
-if test -e "$OPENCODE_DIR/tui.json"; then
-  cp -p "$OPENCODE_DIR/tui.json" "$INSTALL_BACKUP/tui.before-familiar"
-else
-  touch "$INSTALL_BACKUP/tui.before-familiar.absent"
-fi
-"$OPENCODE_RELAY_BIN" install --harness opencode --subscribers "$OPENCODE_SUBSCRIBERS" \
-  --config-dir "$OPENCODE_DIR" --json
-# After reviewing the plan:
-"$OPENCODE_RELAY_BIN" install --harness opencode --subscribers "$OPENCODE_SUBSCRIBERS" \
-  --config-dir "$OPENCODE_DIR" \
-  --apply --artifact "$INSTALL_BACKUP/opencode-install.json"
-cp -p "$OPENCODE_DIR/opencode.json" "$INSTALL_BACKUP/opencode.after-relay"
-"$FAMILIAR_BIN" install opencode --config-dir "$OPENCODE_DIR"
-# After a successful install (or completing its manual edits):
-cp -p "$OPENCODE_DIR/opencode.json" "$INSTALL_BACKUP/opencode.after-familiar"
-cp -p "$OPENCODE_DIR/tui.json" "$INSTALL_BACKUP/tui.after-familiar"
-```
-
-Create the OpenCode config directory first if it is absent. Relay preserves
-JSONC comments and existing server plugin entries. Familiar registers only the
-sprite renderer in `$OPENCODE_DIR/tui.json` and removes its old server plugin from
-`$OPENCODE_DIR/opencode.json` when its ownership is verifiable; it preserves unrelated entries.
-
-If you keep `tui.jsonc`, Familiar prints the renderer entry to add by hand and
-exits nonzero until that manual work is done. An old Familiar server plugin in
-`opencode.jsonc`, or one whose ownership cannot be verified, also needs manual
-removal. If both `.json` and `.jsonc` versions exist, resolve the ambiguity first.
-A malformed configuration prevents any Familiar writes.
-
-Restart OpenCode after installation. For server-side errors, inspect relay's
-`~/.local/state/relay/opencode-plugin.log` (or the log under `RELAY_STATE_DIR`).
-
 ## pi
 
 pi loads each directory under `~/.pi/agent/extensions/` with an `index.ts`. Link
@@ -449,32 +384,6 @@ in reverse order, using only artifacts and snapshots from this installation. If 
 install stopped partway, inspect its artifact and actual files first; do not run
 steps for edits that never happened. Preserve any subsequent user edits separately
 and reconcile them before restoring snapshots.
-
-For the plain JSON OpenCode sequence above, the following block first verifies
-that neither file changed since Familiar's install. It then undoes Familiar's
-server/TUI changes, verifies relay's exact postimage, and rolls relay back:
-
-```sh
-(
-  set -e
-  cmp "$OPENCODE_DIR/opencode.json" "$INSTALL_BACKUP/opencode.after-familiar"
-  cmp "$OPENCODE_DIR/tui.json" "$INSTALL_BACKUP/tui.after-familiar"
-  cp -p "$INSTALL_BACKUP/opencode.after-relay" "$OPENCODE_DIR/opencode.json"
-  if test -e "$INSTALL_BACKUP/tui.before-familiar.absent"; then
-    rm "$OPENCODE_DIR/tui.json"
-  else
-    cp -p "$INSTALL_BACKUP/tui.before-familiar" "$OPENCODE_DIR/tui.json"
-  fi
-  cmp "$OPENCODE_DIR/opencode.json" "$INSTALL_BACKUP/opencode.after-relay"
-  "$OPENCODE_RELAY_BIN" rollback --artifact "$INSTALL_BACKUP/opencode-install.json"
-)
-```
-
-Calling relay rollback directly after `familiar install opencode` can fail with
-a preimage-drift refusal (the current CLI prints `relay: relay operation failed`):
-Familiar removed the old plugin from relay's saved postimage. Do not edit the
-artifact or bypass that check. For JSONC, restore the exact saved post-relay `.jsonc` bytes before relay rollback, and restore the TUI file's own
-preimage; regenerating equivalent JSON is insufficient.
 
 For Codex, `"$RELAY_BIN" rollback --artifact "$INSTALL_BACKUP/codex-install.json"`
 restores the old hook commands. For Claude, the status line was changed **before**
@@ -502,8 +411,17 @@ status lines or services. Never bypass its drift refusal.
 
 ## Upgrade
 
-Only existing installs using pre-relay hooks or spec-version 1 themes need this
-section. A fresh installation follows the steps above.
+Only existing installs using pre-relay hooks, spec-version 1 themes or the OpenCode
+renderer need this section. A fresh installation follows the steps above.
+
+Familiar no longer ships an OpenCode renderer. If `familiar install opencode` ran on a
+host, first remove the plugin entry ending in `integrations/opencode/sprite-plugin.tsx`
+from OpenCode's `tui.json` or `tui.jsonc`: the global one, and any under a project's
+`.opencode/` or another directory the installer was pointed at. The `familiar-opencode`
+entry in relay's `subscribers.json` runs `familiar observe`, which still works. Keep it
+for timely desktop alerts from OpenCode sessions, or remove it to stop them.
+After updating, delete the `familiar-opencode` link `npm link` made, which npm leaves
+dangling: `rm "$(npm prefix -g)/bin/familiar-opencode"`.
 
 Retain a working old Familiar checkout and dependencies, old plugin imports, theme
 pack, receipt and exact configuration preimages before changing code. Resolve every
@@ -518,7 +436,7 @@ Retain the old compatible build, pack and receipt; replace the pack with a valid
 version 2 pack with exactly one `default` role holder. Keep the build/pack mismatch
 window short with harnesses stopped. Install dependencies before launching the new
 build, update configured theme/family ids, compile and reselect Codex pets, and restart
-loaded OpenCode and desktop consumers. [Desktop restart order](runbooks/desktop-attention.md#restart-and-upgrade)
+loaded desktop consumers. [Desktop restart order](runbooks/desktop-attention.md#restart-and-upgrade)
 covers the coordinator, shell and popup. Check each configured theme before resuming.
 
 To roll back a v2 theme upgrade, stop harnesses/jobs and retain every replacement

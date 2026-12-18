@@ -30,7 +30,6 @@ export const COMMANDS = [
   { path: ['scheme', 'set'], summary: 'Set the terminal colour scheme', args: [{ name: 'scheme', value: 'enum', values: ['dark', 'light'], required: true }], options: [{ names: ['--sat'], value: 'string' }] },
   { path: ['install'], summary: 'Install the active theme into a harness' },
   { path: ['install', 'pets'], summary: 'Install every configured theme as Codex pets', options: [{ names: ['--out'], value: 'path' }, { names: ['--sync-projects'], value: 'none' }] },
-  { path: ['install', 'opencode'], summary: 'Install the OpenCode integration', options: [{ names: ['--project-dir'], value: 'path' }, { names: ['--config-dir'], value: 'path' }] },
   { path: ['setup'], summary: "Print a harness's integration settings" },
   { path: ['setup', 'claude-code'], summary: 'Print Claude Code integration settings', protocol: 'harness settings document: stdout is the JSON settings file in any mode' },
   { path: ['setup', 'relay'], summary: "Print familiar's relay observer entries", protocol: 'relay subscribers fragment: stdout is the JSON subscribers list in any mode' },

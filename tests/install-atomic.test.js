@@ -11,8 +11,8 @@ test('writeAtomicSync: default suffixes are unique and stay beside the destinati
     remove: () => {},
   };
 
-  writeAtomicSync('/cfg/opencode.json', 'first', deps);
-  writeAtomicSync('/cfg/opencode.json', 'second', deps);
+  writeAtomicSync('/cfg/config.toml', 'first', deps);
+  writeAtomicSync('/cfg/config.toml', 'second', deps);
 
   assert.equal(dirname(temps[0]), '/cfg');
   assert.equal(dirname(temps[1]), '/cfg');
@@ -23,7 +23,7 @@ test('writeAtomicSync: rename failure removes the exact deterministic temporary 
   const renameError = new Error('rename blocked');
   const calls = [];
 
-  assert.throws(() => writeAtomicSync('/cfg/opencode.json', 'text', {
+  assert.throws(() => writeAtomicSync('/cfg/config.toml', 'text', {
     suffix: () => 'fixed-suffix',
     write: (path, text) => { calls.push(['write', path, text]); },
     rename: (from, to) => { calls.push(['rename', from, to]); throw renameError; },
@@ -31,9 +31,9 @@ test('writeAtomicSync: rename failure removes the exact deterministic temporary 
   }), (error) => error === renameError);
 
   assert.deepEqual(calls, [
-    ['write', '/cfg/opencode.json.tmp.fixed-suffix', 'text'],
-    ['rename', '/cfg/opencode.json.tmp.fixed-suffix', '/cfg/opencode.json'],
-    ['remove', '/cfg/opencode.json.tmp.fixed-suffix'],
+    ['write', '/cfg/config.toml.tmp.fixed-suffix', 'text'],
+    ['rename', '/cfg/config.toml.tmp.fixed-suffix', '/cfg/config.toml'],
+    ['remove', '/cfg/config.toml.tmp.fixed-suffix'],
   ]);
 });
 
