@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseIdentities } from '../src/bus/pins.js';
 import { preloadedThemes } from './helpers/themes.js';
-import { makePrepareSprites } from '../bin/familiar-commands.js';
+import { makePrepareSprites } from '../src/observe/context.js';
 import { assetsFor, parseThemePack, STATES } from 'familiar-theme';
 
 // NOT 12, and that is deliberate. assetsFor's job is to carry the PACK's number onto the

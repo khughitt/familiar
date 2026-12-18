@@ -67,7 +67,7 @@ export const traceHook = fileURLToPath(new URL('../fixtures/trace-imports.mjs', 
 export const traceSkip = typeof nodeModule.registerHooks !== 'function' ? 'module.registerHooks needs Node 22.15 or later'
   : process.platform !== 'linux' ? 'the traced teardown targets a /proc terminal owner' : false;
 export const heavyModule = (url) => /\/node_modules\/(familiar-theme|yaml|smol-toml)\//.test(url)
-  || url.endsWith('/bin/familiar-commands.js');
+  || (url.includes('/src/cli/') && !url.endsWith('/src/cli/options.js'));
 
 // ONE env for both commands. env() mints a fresh temp config dir per call, so calling it
 // twice would write the scheme into a directory the status line never reads.

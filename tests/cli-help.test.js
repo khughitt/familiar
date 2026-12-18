@@ -8,7 +8,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { renderHelp } from '../bin/familiar.js';
+import { renderHelp } from '../src/cli/help.js';
 import { GRAPHICS_MARKERS, MULTIPLEXER_MARKERS } from '../src/render/term/capability.js';
 import { decodeRgba, encodeRgba } from 'familiar-theme';
 import { writeTheme } from './helpers/themes.js';
