@@ -20,6 +20,9 @@ const scratchEnv = (prefix = 'cli-add-') => {
     PATH: process.env.PATH, HOME: cfg, FAMILIAR_CONFIG_DIR: cfg,
     FAMILIAR_STATE_DIR: join(cfg, 'state'),
     FAMILIAR_THEMES_DIR: join(cfg, 'no-shipped-themes'),
+    // `theme list` wraps at the terminal's width, and these listings name temporary paths of
+    // any length. Wide enough that none wraps; tests/theme-catalog.test.js tests the wrapping.
+    COLUMNS: '10000',
   };
 };
 const run = (env, ...args) => spawnSync(process.execPath, [BIN, ...args], { encoding: 'utf8', env });
