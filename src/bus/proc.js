@@ -23,7 +23,7 @@ export function parseStat(text) {
 
   const raw = Number.parseInt(after[FIELD(22)], 10);
   const starttime = Number.isInteger(raw) ? raw : null;
-  return { pid, ppid, comm, tty: ttyNr === 0 ? null : true, starttime };
+  return { pid, ppid, comm, tty: ttyNr === 0 ? null : true, ttyNr: ttyNr === 0 ? null : ttyNr, starttime };
 }
 
 const DARWIN_ROW = /^\s*(\d+)\s+(\d+)\s+(\S+)\s+(Sun|Mon|Tue|Wed|Thu|Fri|Sat)\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+(\d{1,2})\s+(\d{2}):(\d{2}):(\d{2})\s+(\d{4})\s+(.+)$/;
@@ -126,7 +126,7 @@ const cachedLockHolderAlive = (freshRecordOf, pidExists) => {
  * What terminal ownership needs of the process table.
  *
  * @typedef {object} TerminalProcessOps
- * @property {(pid: number) => {pid?: number, tty?: string | boolean | null} | null} recordOf
+ * @property {(pid: number) => {pid?: number, tty?: string | boolean | null, ttyNr?: number | null, starttime?: number | null} | null} recordOf
  * @property {(pid: number) => number | null} startTimeOf
  * @property {(pid: number, identity: {starttime: number}) => boolean} ownerAlive
  */

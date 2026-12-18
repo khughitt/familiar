@@ -27,11 +27,13 @@ function validHandle(value) {
     && (value.platform !== 'darwin' || value.bootId === null);
 }
 
+const holderEntry = (value) => object(value) && pid(value.pid) && integer(value.starttime);
+
 function validEnded(value, key) {
   return object(value) && text(value.sessionId) && value.sessionId === key
     && harness(value.harness) && text(value.project) && pid(value.pid)
     && integer(value.starttime) && integer(value.seq)
-    && (value.holder === undefined || (object(value.holder) && pid(value.holder.pid) && integer(value.holder.starttime)));
+    && (value.holders === undefined || (Array.isArray(value.holders) && value.holders.length > 0 && value.holders.every(holderEntry)));
 }
 
 function validSession(value, key) {

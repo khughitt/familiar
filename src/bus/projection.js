@@ -10,7 +10,7 @@ const agentsOf = (row) => {
 const endedRecord = (record, seq) => ({
   sessionId: record.sessionId, harness: record.harness, project: record.project,
   pid: record.pid, starttime: record.starttime, seq,
-  ...(record.holder ? { holder: record.holder } : {}),
+  ...(record.holders?.length ? { holders: record.holders } : {}),
 });
 
 export function foldRootStates(rows) {
@@ -74,7 +74,7 @@ export async function projectSnapshot({
       const old = previous.get(sid);
       let context;
       if (prepared && event?.sessionId === sid && !stale) {
-        context = { ...prepared.context, ...prepared.terminal, ...(prepared.holder ? { holder: prepared.holder } : {}) };
+        context = { ...prepared.context, ...prepared.terminal, ...(prepared.holders?.length ? { holders: prepared.holders } : {}) };
       } else if (old && sameBasis(old.basis, basis)) {
         context = old;
       } else {

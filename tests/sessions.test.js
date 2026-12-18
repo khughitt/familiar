@@ -157,3 +157,21 @@ test('sameBasis requires equal generation, agent, cwd and every non-null process
 test('sessionIdOf splits only at the first colon', () => {
   assert.equal(sessionIdOf('opencode:opencode:42'), 'opencode:42');
 });
+
+test('holders is optional on sessions and ended records and requires a non-empty array of process identities', async (t) => {
+  const path = await fixture(t);
+  const withHolders = valid();
+  withHolders.sessions.a.holders = [{ pid: 90, starttime: 150 }, { pid: 80, starttime: 100 }];
+  withHolders.ended.b.holders = [{ pid: 91, starttime: 151 }];
+  await writeSessions(path, withHolders);
+  assert.deepEqual(await readSessions(path), withHolders);
+  for (const bad of [[], null, { pid: 90, starttime: 150 }, [{ pid: 0, starttime: 1 }], [{ pid: 90, starttime: '1' }], [null]]) {
+    for (const target of ['sessions', 'ended']) {
+      const value = valid();
+      if (target === 'sessions') value.sessions.a.holders = bad;
+      else value.ended.b.holders = bad;
+      await writeFile(path, JSON.stringify(value));
+      await assert.rejects(readSessions(path), /invalid sessions file/, `${target} ${JSON.stringify(bad)}`);
+    }
+  }
+});

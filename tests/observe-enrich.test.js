@@ -56,11 +56,69 @@ test('proven event returns context and root basis for a worker', async () => {
   const result = await prepareEnrichment(args);
   assert.deepEqual(result, {
     ok: true, sessionId: 's', basis: { generation: 'g', agentId: row.id, process: row.process, cwd: row.cwd },
-    terminal: { pid: 7, starttime: 456 }, holder: { pid: 6, starttime: 456 },
+    terminal: { pid: 7, starttime: 456 }, holders: [{ pid: 6, starttime: 456 }],
     context: { ...git, cwd: '/repo', projectKey: '/repo', project: 'repo', projectColor: '#abcdef', family: 'guild', role: null }, warnings: ['warning'],
   });
   assert.ok(calls.some(([kind, pid]) => kind === 'handle' && pid === 7));
   assert.ok(calls.some(([kind, cwd]) => kind === 'git' && cwd === row.cwd));
+});
+
+test('wrapped agent records parent wrapper and contiguous ancestors on the outer terminal only', async () => {
+  const { args } = fixture('interactive-codex');
+  // agent (7, pts/8) -> wrapper (6, pts/1) -> shell (5, pts/1) -> outer-term (4, pts/0) -> outer-shell (3, pts/0)
+  const rows = [
+    { pid: 10, ppid: 9, comm: 'node', tty: null, exe: '/usr/bin/node', argv: ['node'] },
+    { pid: 9, ppid: 7, comm: 'sh', tty: null, exe: '/bin/sh', argv: ['sh'] },
+    { pid: 7, ppid: 6, comm: 'codex', tty: true, exe: '/usr/bin/codex', argv: ['codex'] },
+    { pid: 6, ppid: 5, comm: 'tint', tty: true, exe: '/usr/bin/tint', argv: ['tint', '--', 'codex'] },
+    { pid: 5, ppid: 4, comm: 'zsh', tty: true, exe: '/bin/zsh', argv: ['zsh'] },
+    { pid: 4, ppid: 3, comm: 'kitty', tty: true, exe: '/usr/bin/kitty', argv: ['kitty'] },
+    { pid: 3, ppid: 1, comm: 'zsh', tty: true, exe: '/bin/zsh', argv: ['zsh'] },
+  ];
+  const procRecords = new Map([
+    [7, { pid: 7, tty: true, ttyNr: 34824, starttime: 700 }],
+    [6, { pid: 6, tty: true, ttyNr: 34817, starttime: 600 }],
+    [5, { pid: 5, tty: true, ttyNr: 34817, starttime: 500 }],
+    [4, { pid: 4, tty: true, ttyNr: 34816, starttime: 400 }],
+    [3, { pid: 3, tty: true, ttyNr: 34816, starttime: 300 }],
+  ]);
+  args.relayProcess.ancestors = () => rows;
+  args.relayProcess.executableOf = (pid) => rows.find((p) => p.pid === pid).exe;
+  args.relayProcess.argvOf = (pid) => rows.find((p) => p.pid === pid).argv;
+  args.renderProcess = {
+    recordOf: (pid) => procRecords.get(pid) ?? null,
+    startTimeOf: (pid) => procRecords.get(pid)?.starttime ?? null,
+  };
+  const result = await prepareEnrichment(args);
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.holders, [
+    { pid: 6, starttime: 600 },
+    { pid: 5, starttime: 500 },
+  ]);
+});
+
+test('wrapped agent on Darwin ttys stops at a different controlling tty or null', async () => {
+  const { args } = fixture('darwin-codex');
+  const rows = [
+    { pid: 38843, ppid: 38829, comm: 'node', tty: 'ttys005', exe: '/usr/local/bin/node', argv: ['node'] },
+    { pid: 38829, ppid: 38609, comm: 'zsh', tty: 'ttys005', exe: '/bin/zsh', argv: ['zsh'] },
+    { pid: 38609, ppid: 38608, comm: 'codex', tty: 'ttys005', exe: '/usr/local/bin/codex', argv: ['codex'] },
+    { pid: 38608, ppid: 35113, comm: 'tint', tty: 'ttys001', exe: '/usr/local/bin/tint', argv: ['tint'] },
+    { pid: 35113, ppid: 35112, comm: '-zsh', tty: 'ttys001', exe: '/bin/zsh', argv: ['-zsh'] },
+    { pid: 35112, ppid: 1, comm: 'kitty', tty: 'ttys000', exe: '/Applications/kitty', argv: ['kitty'] },
+  ];
+  args.relayProcess.ancestors = () => rows;
+  args.relayProcess.executableOf = (pid) => rows.find((p) => p.pid === pid).exe;
+  args.relayProcess.argvOf = (pid) => rows.find((p) => p.pid === pid).argv;
+  args.renderProcess = {
+    startTimeOf: (pid) => pid * 10,
+  };
+  const result = await prepareEnrichment(args);
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.holders, [
+    { pid: 38608, starttime: 386080 },
+    { pid: 35113, starttime: 351130 },
+  ]);
 });
 
 test('relay ancestry fixtures keep session proof separate from the rendered terminal', async () => {

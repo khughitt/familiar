@@ -33,13 +33,15 @@ const statLine = (over = {}) => {
 
 test('parses a comm containing spaces and parentheses', () => {
   assert.deepEqual(parseStat(statLine({ comm: 'my (weird) proc' })), {
-    pid: 4242, ppid: 4200, comm: 'my (weird) proc', tty: true, starttime: 987654,
+    pid: 4242, ppid: 4200, comm: 'my (weird) proc', tty: true, ttyNr: 34816, starttime: 987654,
   });
 });
 
-test('Linux records normalize controlling terminal presence', () => {
+test('Linux records normalize controlling terminal presence and preserve device number', () => {
   assert.equal(parseStat(statLine({ ttyNr: 34816 })).tty, true);
+  assert.equal(parseStat(statLine({ ttyNr: 34816 })).ttyNr, 34816);
   assert.equal(parseStat(statLine({ ttyNr: 0 })).tty, null);
+  assert.equal(parseStat(statLine({ ttyNr: 0 })).ttyNr, null);
 });
 
 test('Darwin ps keeps comm last and canonicalizes tty', () => {

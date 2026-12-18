@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { applyEvent, normalizeEvent, readSnapshot } from 'relay';
 import { loadThemePack } from 'familiar-theme';
 import { observe, reconcile, acknowledgeEnded } from '../src/observe/run.js';
+import { reap } from '../src/cli/reap.js';
 import { paths as familiarPaths } from '../src/bus/paths.js';
 import { readSessions } from '../src/bus/sessions.js';
 import { readJson } from '../src/bus/store.js';
@@ -712,7 +713,7 @@ test('a session whose owner dies without a session-end has its terminal reset th
   const f = await fixture(t);
   f.deps.relayProcess.ancestors = () => [{ pid: 42, tty: true }, { pid: 84, tty: true }, { pid: 7, tty: true }];
   await f.publish(event()); await f.run();
-  assert.deepEqual((await readSessions(f.paths.sessionsPath)).sessions.s.holder, { pid: 7, starttime: 20 });
+  assert.deepEqual((await readSessions(f.paths.sessionsPath)).sessions.s.holders, [{ pid: 7, starttime: 20 }]);
   f.emitted.length = 0;
   // agy exits: relay reaps the row with no SessionEnd, and the owner (84) is gone.
   await f.publish(event('session-end'));
@@ -724,12 +725,104 @@ test('a session whose owner dies without a session-end has its terminal reset th
   assert.deepEqual((await readSessions(f.paths.sessionsPath)).ended, {});
 });
 
-test('an ended session whose holder is also gone, or still serves a live session, is not reset', async (t) => {
+test('a wrapped session whose wrapper exits with the agent resets through the surviving outer shell', async (t) => {
   const f = await fixture(t);
-  f.deps.relayProcess.ancestors = () => [{ pid: 42, tty: true }, { pid: 84, tty: true }, { pid: 7, tty: true }];
+  // hook (42) -> agent (84, pts/8) -> wrapper (70, pts/1) -> shell (7, pts/1) -> terminal (2, null)
+  f.deps.relayProcess.ancestors = () => [
+    { pid: 42, tty: true }, { pid: 84, tty: true }, { pid: 70, tty: true }, { pid: 7, tty: true }, { pid: 2, tty: null },
+  ];
+  const procRecords = new Map([
+    [84, { pid: 84, tty: true, ttyNr: 34824, starttime: 840 }],
+    [70, { pid: 70, tty: true, ttyNr: 34817, starttime: 700 }],
+    [7, { pid: 7, tty: true, ttyNr: 34817, starttime: 70 }],
+  ]);
+  f.deps.renderProcess.recordOf = (pid) => procRecords.get(pid) ?? null;
+  f.deps.renderProcess.startTimeOf = (pid) => procRecords.get(pid)?.starttime ?? 20;
+  await f.publish(event()); await f.run();
+  assert.deepEqual((await readSessions(f.paths.sessionsPath)).sessions.s.holders, [
+    { pid: 70, starttime: 700 },
+    { pid: 7, starttime: 70 },
+  ]);
+  f.emitted.length = 0;
+  await f.publish(event('session-end'));
+  // Both agent (84) and wrapper (70) die together; shell (7) survives.
+  f.deps.renderProcess.ownerAlive = (pid) => pid !== 84 && pid !== 70;
+  assert.equal((await f.run(null)).exitCode, 0);
+  assert.equal(f.emitted.length, 1);
+  assert.equal(f.emitted[0].next, null);
+  assert.equal(f.emitted[0].prev.pid, 7, 'the reset falls through the dead wrapper to the surviving outer shell');
+  assert.equal(f.emitted[0].prev.starttime, 70);
+  assert.deepEqual((await readSessions(f.paths.sessionsPath)).ended, {});
+});
+
+test('a wrapped ended session does not reset when its outer shell serves another live wrapped session', async (t) => {
+  const f = await fixture(t);
+  const procRecords = new Map([
+    [84, { pid: 84, tty: true, ttyNr: 34824, starttime: 840 }],
+    [70, { pid: 70, tty: true, ttyNr: 34817, starttime: 700 }],
+    [94, { pid: 94, tty: true, ttyNr: 34825, starttime: 940 }],
+    [80, { pid: 80, tty: true, ttyNr: 34817, starttime: 800 }],
+    [7, { pid: 7, tty: true, ttyNr: 34817, starttime: 70 }],
+  ]);
+  f.deps.renderProcess.recordOf = (pid) => procRecords.get(pid) ?? null;
+  f.deps.renderProcess.startTimeOf = (pid) => procRecords.get(pid)?.starttime ?? 20;
+  // Session s1 runs under wrapper 70 -> shell 7.
+  f.deps.relayProcess.ancestors = () => [
+    { pid: 42, tty: true }, { pid: 84, tty: true }, { pid: 70, tty: true }, { pid: 7, tty: true },
+  ];
+  await f.publish(event('session-start', 's1')); await f.run(event('session-start', 's1'));
+  // Session s1 dies (no SessionEnd) while session s2 starts under wrapper 80 -> same shell 7.
+  await f.publish(event('session-end', 's1'));
+  f.deps.adapterFor = () => ({ resolveSessionPid: () => 42, resolveTerminalPid: () => 94 });
+  f.deps.relayProcess.ancestors = () => [
+    { pid: 42, tty: true }, { pid: 94, tty: true }, { pid: 80, tty: true }, { pid: 7, tty: true },
+  ];
+  await f.publish(event('session-start', 's2')); await f.run(event('session-start', 's2'));
+  f.emitted.length = 0;
+  // Neither when the old wrapper died nor when it lingers: the outer shell serves live session s2.
+  for (const wrapperAlive of [false, true]) {
+    f.deps.renderProcess.ownerAlive = (pid) => pid !== 84 && (wrapperAlive || pid !== 70);
+    assert.equal((await f.run(null)).exitCode, 0);
+    assert.equal(f.emitted.length, 0, 'the shared outer shell serves live session s2, so s1 must not reset it');
+  }
+});
+
+test('reap resets a wrapped session through its surviving outer shell and drops the ended record', async (t) => {
+  const f = await fixture(t);
+  f.deps.relayProcess.ancestors = () => [
+    { pid: 42, tty: true }, { pid: 84, tty: true }, { pid: 70, tty: true }, { pid: 7, tty: true },
+  ];
+  const procRecords = new Map([
+    [84, { pid: 84, tty: true, ttyNr: 34824, starttime: 840 }],
+    [70, { pid: 70, tty: true, ttyNr: 34817, starttime: 700 }],
+    [7, { pid: 7, tty: true, ttyNr: 34817, starttime: 70 }],
+  ]);
+  f.deps.renderProcess.recordOf = (pid) => procRecords.get(pid) ?? null;
+  f.deps.renderProcess.startTimeOf = (pid) => procRecords.get(pid)?.starttime ?? 20;
+  await f.publish(event()); await f.run();
+  f.emitted.length = 0;
+  await f.publish(event('session-end'));
+  f.deps.renderProcess.ownerAlive = (pid) => pid !== 84 && pid !== 70;
+  const result = await reap({
+    deps: {
+      ...f.deps,
+      relay: { reapRegistry: async () => ({ reaped: ['claude-code:s'] }), readSnapshot: f.deps.relay.readSnapshot },
+    },
+  });
+  assert.deepEqual(result.ended, ['s']);
+  assert.equal(f.emitted.length, 1);
+  assert.equal(f.emitted[0].next, null);
+  assert.equal(f.emitted[0].prev.pid, 7);
+  assert.equal(f.emitted[0].prev.starttime, 70);
+  assert.deepEqual((await readSessions(f.paths.sessionsPath)).ended, {});
+});
+
+test('an ended session whose holders are all gone is not reset', async (t) => {
+  const f = await fixture(t);
+  f.deps.relayProcess.ancestors = () => [{ pid: 42, tty: true }, { pid: 84, tty: true }, { pid: 70, tty: true }, { pid: 7, tty: true }];
   await f.publish(event()); await f.run(); f.emitted.length = 0;
   await f.publish(event('session-end'));
-  f.deps.renderProcess.ownerAlive = (pid) => pid !== 84 && pid !== 7;
+  f.deps.renderProcess.ownerAlive = (pid) => pid !== 84 && pid !== 70 && pid !== 7;
   await f.run(null);
   assert.equal(f.emitted.length, 0);
 });

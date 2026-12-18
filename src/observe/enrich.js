@@ -36,15 +36,46 @@ async function projectFacts(old, repoRoot, lookupProjectColor, lookupFamily) {
 
 const PROCESS_READ_FAILURES = ['PROCESS_UNREADABLE', 'PROCESS_UNAVAILABLE'];
 
-// The process that keeps the terminal once the agent exits: the agent's parent when it
-// has a terminal too (the shell). Recorded so the tint can still be reset through it
-// after an owner that sent no session-end is gone; null when there is none to prove.
-function terminalHolder({ chain, pid, renderProcess }) {
+// Read one ancestor's process identity and controlling terminal. On Linux, relay's
+// ancestor rows carry `tty: true` without the device number, so read `recordOf` when
+// available to tell processes on the outer terminal apart from another terminal behind it.
+function holderFact(row, renderProcess) {
+  const hasRecord = typeof renderProcess.recordOf === 'function';
+  const record = hasRecord ? renderProcess.recordOf(row.pid) : undefined;
+  if (record === null) return null;
+  const starttime = Number.isInteger(record?.starttime)
+    ? record.starttime
+    : (!hasRecord || record?.starttime === undefined ? renderProcess.startTimeOf(row.pid) : null);
+  if (!Number.isInteger(starttime)) return null;
+  const tty = record !== undefined
+    ? (typeof record.tty === 'string' ? record.tty
+      : Number.isInteger(record.ttyNr) ? record.ttyNr
+      : record.tty === null ? null
+      : typeof row.tty === 'string' ? row.tty : row.tty === true ? true : null)
+    : (typeof row.tty === 'string' ? row.tty : row.tty === true ? true : null);
+  if (tty === null) return null;
+  return { pid: row.pid, starttime, tty };
+}
+
+// Processes that keep the outer terminal once the agent exits: the agent's direct parent
+// when it has a terminal, plus every contiguous ancestor on that same terminal (so a pty
+// wrapper that exits with the agent falls through to the surviving shell behind it, while
+// stopping before a terminal emulator launched from another tty). Ordered nearest-first.
+function terminalHolders({ chain, pid, renderProcess }) {
   const at = chain.findIndex((row) => row.pid === pid);
-  const parent = at >= 0 ? chain[at + 1] : undefined;
-  if (!parent || parent.tty === null) return null;
-  const starttime = renderProcess.startTimeOf(parent.pid);
-  return Number.isInteger(starttime) ? { pid: parent.pid, starttime } : null;
+  if (at < 0) return [];
+  const holders = [];
+  let outerTty = null;
+  for (let i = at + 1; i < chain.length; i += 1) {
+    const row = chain[i];
+    if (row.tty === null || row.tty === undefined) break;
+    const fact = holderFact(row, renderProcess);
+    if (!fact) break;
+    if (outerTty === null) outerTty = fact.tty;
+    else if (fact.tty !== outerTty) break;
+    holders.push({ pid: fact.pid, starttime: fact.starttime });
+  }
+  return holders;
 }
 
 export async function prepareEnrichment({
@@ -99,12 +130,12 @@ export async function prepareEnrichment({
   if (pid === null) return refused(1, noTerminalMessage(event.harness, relayProcess.ancestors(startPid)));
   const starttime = renderProcess.startTimeOf(pid);
   if (!Number.isInteger(starttime)) return refused(1, `could not read the start time of agent pid ${pid} — it is gone`);
-  const holder = terminalHolder({ chain: relayProcess.ancestors(startPid), pid, renderProcess });
+  const holders = terminalHolders({ chain: relayProcess.ancestors(startPid), pid, renderProcess });
 
   const context = await gitContext(row.cwd);
   const facts = await projectFacts(prior.sessions[sessionId], context.repoRoot, lookupProjectColor, lookupFamily);
   return {
-    ok: true, sessionId, basis, terminal: { pid, starttime }, holder,
+    ok: true, sessionId, basis, terminal: { pid, starttime }, holders,
     context: {
       cwd: row.cwd, projectKey: projectKeyFor({ ...context, cwd: row.cwd }),
       project: displayProject({ ...context, cwd: row.cwd }),
