@@ -37,14 +37,17 @@ The [Kitty graphics protocol](https://sw.kovidgoyal.net/kitty/graphics-protocol/
 is raster transport. Familiar encodes image data and emits complete chunked
 programs; it cannot apply native shaders, vector effects or image hit-testing.
 Encoded APC chunks are bounded at 4096 bytes. One image upload must finish before
-another program can write to that terminal. Avoid retransmitting unchanged state;
+another program can write to that terminal. Each graphics command names its session's
+one image id (a continuation chunk inherits it), and a placement's column and row
+counts are the sprite box's. Avoid retransmitting unchanged state;
 OpenCode uploads and reuses placements rather than uploading each frame.
 File/shared-memory transport is not assumed across SSH or containers. Proposed
 filters, preload strategies and performance measurements are not shipped features.
 
 Tint uses OSC 11 (background) and OSC 12 (cursor), terminated with ST, not BEL.
 BEL is reserved for an actual bell: needs-input, needs-approval and error ring;
-other presentation states do not. Normal session-end reset emits both OSC 111
+other presentation states do not. An event that leaves the presented state unchanged
+writes neither tint nor bell. Normal session-end reset emits both OSC 111
 and OSC 112. A reap reconciles files without terminal bytes, so an abandoned
 terminal can stay tinted until a later live event or manual terminal reset.
 Familiar does not own the terminal title.
@@ -122,12 +125,14 @@ See [compiler source](../src/render/codex/pets.js) and [installation](install.md
 ## Acceptance
 
 For physical acceptance, record exact OS/Node/agent/terminal versions and a separate
-human observation of position, tint and bell. Exercise launch/idle, work,
-input/approval where exposed, done/error, clean session-end reset and abnormal-death
-reap. A file-only reap must not emit terminal bytes. Record unavailable states as
-limitations rather than marking undriven states passed. Drive a graphics-disabled
-negative control by removing capability markers: no APC may appear, while valid
-TTY tint/bell still follows its contract. Include background/daemon ancestry cases.
+human observation of position, tint and bell. Keep a second terminal open throughout:
+it must not change, which shows that writes reached the launched window alone. Exercise
+launch/idle, work, input/approval where exposed, done/error, clean session-end reset and
+abnormal-death reap. A file-only reap must leave the terminal as it was, tint included.
+Record unavailable states as limitations rather than marking undriven states passed.
+Drive a graphics-disabled negative control by removing capability markers: no pet and no
+stray escape text may appear, while valid TTY tint/bell still follows its contract.
+Include background/daemon ancestry cases.
 
 Check tmux passthrough/full-width/colour and next-state-after-attach behavior.
 Observe cells around menus/dialogs and resize. A checklist pass does not qualify an
