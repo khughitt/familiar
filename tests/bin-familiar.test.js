@@ -22,7 +22,7 @@ import { sessionFilePath } from '../src/render/term/stagesession.js';
 import { startTimeOf } from '../src/bus/proc.js';
 import { setupDocument } from '../src/install/setup.js';
 import { reportCommandError } from '../bin/familiar.js';
-import { settleStatusline } from '../bin/familiar-commands.js';
+import { settleStatusline } from '../src/cli/statusline.js';
 import {
   bin, repoRoot, env, isolatedEnv, traceHook, traceSkip, heavyModule, statusline,
 } from './helpers/familiar-cli.js';
@@ -74,9 +74,7 @@ test('setup resolves an npm-style link to a checkout path containing spaces', (t
   mkdirSync(join(checkout, 'bin'), { recursive: true });
   mkdirSync(prefix, { recursive: true });
   cpSync(bin, join(checkout, 'bin', 'familiar'));
-  for (const name of ['familiar.js', 'familiar-commands.js']) {
-    cpSync(join(repoRoot, 'bin', name), join(checkout, 'bin', name));
-  }
+  cpSync(join(repoRoot, 'bin', 'familiar.js'), join(checkout, 'bin', 'familiar.js'));
   for (const name of ['src', 'integrations', 'node_modules']) {
     symlinkSync(join(repoRoot, name), join(checkout, name), 'dir');
   }
@@ -379,7 +377,7 @@ function reapFixture(t) {
     assert.deepEqual(result, { exitCode: 0, lines: [] });
   };
   const run = async () => {
-    const { reap } = await import('../bin/familiar-commands.js');
+    const { reap } = await import('../src/cli/reap.js');
     assert.equal(typeof reap, 'function', 'reap exposes the env-free presentation transaction');
     return reap({ deps });
   };

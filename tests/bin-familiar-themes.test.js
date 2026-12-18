@@ -16,7 +16,8 @@ import { STATES, loadThemePack, parseThemePack } from 'familiar-theme';
 import { preloadedThemes, writeTheme } from './helpers/themes.js';
 import { git, initRepo } from './fixtures/git-worktree.mjs';
 import { reportCosmeticError } from '../bin/familiar.js';
-import { makePrepareSprites, sheetRowCaptions } from '../bin/familiar-commands.js';
+import { sheetRowCaptions } from '../src/cli/theme.js';
+import { makePrepareSprites } from '../src/observe/context.js';
 import {
   bin, shippedThemesFixture, env, isolatedEnv, resolvedAs,
 } from './helpers/familiar-cli.js';
