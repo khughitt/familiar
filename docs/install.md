@@ -417,7 +417,8 @@ renderer need this section. A fresh installation follows the steps above.
 Familiar no longer ships an OpenCode renderer. If `familiar install opencode` ran on a
 host, first remove the entry ending in `integrations/opencode/sprite-plugin.tsx` from
 OpenCode's `tui.json` and the `familiar-opencode` entry from relay's `subscribers.json`.
-After updating, rerun `npm link` to drop the `familiar-opencode` command.
+After updating, delete the `familiar-opencode` link `npm link` made, which npm leaves
+dangling: `rm "$(npm prefix -g)/bin/familiar-opencode"`.
 
 Retain a working old Familiar checkout and dependencies, old plugin imports, theme
 pack, receipt and exact configuration preimages before changing code. Resolve every
