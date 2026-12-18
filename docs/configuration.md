@@ -159,11 +159,12 @@ chrome uses its hue, and the pet uses the nearest hue slot (greys use the grey
 familiar). A matching pin on a registered project with a colour must name that
 slot; a conflict is an error naming both the pinned slot and the colour's slot.
 
-Unregistered checkouts, projects without a colour, and hosts without `tasks`
-(or with `tasks` off the hook's `PATH`) keep pins and the hash. When tasks
-returns no colour, its warnings appear as `familiar: tasks:` lines. Familiar
-reads the colour once per session and checkout: an edit in tasks reaches a
-running session at its next checkout change or next session.
+Unregistered checkouts, projects without a colour, and hosts without `tasks` (or
+whose relay subscriber file does not list its directory in `searchPath`) keep
+pins and the hash. When tasks returns no colour, its warnings appear as
+`familiar: tasks:` lines. Familiar reads the colour once per session and
+checkout: an edit in tasks reaches a running session at its next checkout change
+or next session.
 Use `familiar --color auto projects` for coloured swatches in a TTY; the CLI
 defaults to plain output.
 

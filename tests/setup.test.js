@@ -86,7 +86,8 @@ test('relay setup includes the agy observer, and it fits every agy event budget'
     budgetFor({ harness: 'agy', nativeEvent: 'PreToolUse', outerMs }), { harness: 'agy', kind: 'before-tool' }).length;
   const guarded = (timeoutMs) => ({ ...document, subscribers: [...document.subscribers,
     { name: 'guard', role: 'guard', harnesses: ['agy'], kinds: ['before-tool'], argv: ['guard'], timeoutMs }] });
-  assert.throws(() => beforeTool(document, 10000), /fit inside 10000 ms/);
+  assert.throws(() => beforeTool(document, 10222), /fit inside 10222 ms/);
+  assert.equal(beforeTool(document, 10223), 1);
   assert.equal(beforeTool(guarded(7750)), 2);
   assert.throws(() => beforeTool(guarded(7751)), /fit inside 30000 ms/);
 });

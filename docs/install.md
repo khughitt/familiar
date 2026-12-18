@@ -181,19 +181,28 @@ https://github.com/khughitt/relay), including the platform evidence gates. Gener
 
 Review stdout and save the schema-3 document at `$SUBSCRIBERS`. Every relay that reads
 it must be 0.7.0 or later: an older relay refuses the file, which fails every guarded
-event for every harness. Its `searchPath` is a proposal: the first directory on your PATH
-that `familiar` is installed in (or this checkout's `bin/` when there is none), the
+event for every harness. Its `searchPath` is a proposal: the first directory on your
+PATH that `familiar` is installed in (or this checkout's `bin/` when there is none), the
 directory of the node that ran the command, and the system directories. Relay runs
 whatever those directories hold, from every working directory, so list only directories
-you trust and keep them in that order. The document includes an agy observer. agy's hooks
-give relay a 30-second default; installing agy's PreToolUse hook with `--outer-ms 10000`
-or less, or adding a before-tool guard with a `timeoutMs` over 7750 beside Familiar's
-observer, overruns the subscriber budget and refuses every agy tool call. Merge any other
-subscribers after migrating their entries to schema 3, and add the directories of their
-commands, interpreters and helpers to the list. Keep the parent directory
-privately owned with mode 0700 and the file mode 0600. Each Claude and Codex
-installer invocation names that file explicitly. Retain the prior relay and its
-subscriber file for rollback. Familiar accepts both envelope versions.
+you trust and keep them in that order.
+
+Check two entries before saving. Familiar's observer runs `tasks`, `git` and `tmux` by
+name, and relay gives it no other PATH than this list: add the directory of each that is
+missing (`command -v tasks git tmux`). Without `tasks`, registered projects silently
+lose their colour and family theme. A version manager's node directory, such as one
+under `~/.nvm/versions`, disappears with that version: replace it with a stable
+directory that holds node, or rerun setup after changing node.
+
+The document includes an agy observer. agy's hooks give relay a 30-second default;
+installing agy's PreToolUse hook with `--outer-ms 10222` or less, or adding a
+before-tool guard with a `timeoutMs` over 7750 beside Familiar's observer, overruns the
+subscriber budget and refuses every agy tool call. Merge any other subscribers after
+migrating their entries to schema 3, and add the directories of their commands,
+interpreters and helpers to the list. Keep the parent directory privately owned with
+mode 0700 and the file mode 0600. Each Claude and Codex installer invocation names that
+file explicitly. Retain the prior relay and its subscriber file for rollback. Familiar
+accepts both envelope versions.
 The generated snapshot observers include Claude Stop background facts and
 Codex worker events.
 
