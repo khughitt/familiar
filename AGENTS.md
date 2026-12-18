@@ -54,6 +54,10 @@ never edit them.
 - `bin/`: launchers and CLI implementations; `src/`: the engine.
 - `integrations/`: Niri, Noctalia and pi plugins.
 - `tests/`: the suite; `scripts/test-runner.mjs` runs it in isolated workers.
+  Deviation: a plugin its host loads (`niri-desktop`, `noctalia-plugin`, `opencode`, `pi`)
+  keeps its tests beside it as `integrations/*/*.test.mjs`, since they run the files that
+  host loads. `integrations/niri` and `integrations/noctalia`, which familiar runs itself,
+  are tested in `tests/`.
 - `scripts/`: test and setup scripts.
 - `tools/`: exact copies of shared ops tooling (tools/README.md).
 
