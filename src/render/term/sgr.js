@@ -60,7 +60,7 @@ export function sanitize(value) {
 
 export function width(s) {
   let n = 0;
-  for (const ch of strip(s)) n += ch.codePointAt(0) <= 0x7f ? 1 : 2;
+  for (const ch of strip(s)) n += ch <= '\x7f' ? 1 : 2;
   return n;
 }
 

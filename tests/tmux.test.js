@@ -14,7 +14,7 @@ test('no TMUX in the environment: the probe is null and nothing is spawned', () 
 });
 
 test('the probe refuses an implicit environment', () => {
-  assert.throws(() => tmuxFacts(), TypeError);
+  assert.throws(() => /** @type {any} */ (tmuxFacts)(), TypeError);
 });
 
 test('the probe asks the socket named by $TMUX about the pane named by $TMUX_PANE', () => {

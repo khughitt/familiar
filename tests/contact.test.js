@@ -144,6 +144,7 @@ writeTwelveMemberTheme(join(shippedThemesFixture, 'cats'));
 function cliEnv() {
   const configDir = mkdtempSync(join(tmpdir(), 'familiar-contact-cfg-'));
   writeFileSync(join(configDir, 'scheme.json'), JSON.stringify({ mode: 'dark', satScale: 1 }));
+  /** @type {NodeJS.ProcessEnv} */
   const env = { ...process.env, FAMILIAR_CONFIG_DIR: configDir,
     FAMILIAR_STATE_DIR: mkdtempSync(join(tmpdir(), 'familiar-contact-state-')),
     FAMILIAR_THEMES_DIR: shippedThemesFixture };

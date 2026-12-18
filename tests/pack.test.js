@@ -117,6 +117,7 @@ test('a leftover slots: names the change to roles instead of reading as a typo',
 });
 
 test('roles must be an array of valid, distinct role ids', () => {
+  /** @type {[string, RegExp][]} */
   const cases = [
     ['roles: default', /roles must be an array of role ids/],
     ['roles: [default, default]', /roles repeats default/],
@@ -178,7 +179,7 @@ test('a member id that escapes the pack directory is rejected at parse — asset
   const broken = YAML.replace('  - id: ginger-tabby', '  - id: ../../../../etc/passwd');
   assert.throws(
     () => parseThemePack(broken, '/themes/cats'),
-    (err) => err.message === 'theme "cats": member id "../../../../etc/passwd" is invalid — ids may only '
+    (/** @type {Error} */ err) => err.message === 'theme "cats": member id "../../../../etc/passwd" is invalid — ids may only '
       + 'contain lowercase letters, digits, and hyphens (e.g. "ginger-tabby")'
   );
 });
@@ -198,7 +199,7 @@ test('a THEME id that escapes its directory is rejected at parse — a downloade
   const broken = YAML.replace('id: cats', 'id: ../../../../home/k/.config/autostart');
   assert.throws(
     () => parseThemePack(broken, '/themes/cats'),
-    (err) => err.message === 'theme.yaml: id "../../../../home/k/.config/autostart" is invalid — '
+    (/** @type {Error} */ err) => err.message === 'theme.yaml: id "../../../../home/k/.config/autostart" is invalid — '
       + 'ids may only contain lowercase letters, digits, and hyphens (e.g. "cats")'
   );
 });
@@ -217,7 +218,7 @@ test('an id with an uppercase letter, underscore, or other char outside the char
   const broken = YAML.replace('  - id: ginger-tabby', '  - id: Ginger_Tabby');
   assert.throws(
     () => parseThemePack(broken, '/themes/cats'),
-    (err) => err.message === 'theme "cats": member id "Ginger_Tabby" is invalid — ids may only contain '
+    (/** @type {Error} */ err) => err.message === 'theme "cats": member id "Ginger_Tabby" is invalid — ids may only contain '
       + 'lowercase letters, digits, and hyphens (e.g. "ginger-tabby")'
   );
 });
@@ -226,7 +227,7 @@ test('a stray "-" under members (a blank list item) parses to a null entry and i
   const broken = YAML.replace('  - id: ginger-tabby', '  -\n  - id: ginger-tabby');
   assert.throws(
     () => parseThemePack(broken, '/themes/cats'),
-    (err) => err.message === 'theme "cats": member at index 0 is not an object (found null)'
+    (/** @type {Error} */ err) => err.message === 'theme "cats": member at index 0 is not an object (found null)'
   );
 });
 
@@ -262,7 +263,7 @@ test('rows: a per-state MAP is rejected with a message naming the migration', ()
   // must be TOLD to convert, not silently stranded at the default.
   assert.throws(
     () => parseThemePack(YAML.replace('members:', 'rows:\n  needs-input: 10\nmembers:'), '/themes/cats'),
-    (err) => err.message === 'theme "cats": rows must be a single whole number for the theme, not a '
+    (/** @type {Error} */ err) => err.message === 'theme "cats": rows must be a single whole number for the theme, not a '
       + 'per-state map — per-state rows: is no longer supported; the shared canvas makes one height '
       + 'per theme the honest shape',
   );
@@ -289,7 +290,7 @@ for (const [label, value, found] of [
     // per-state migration message to a value that is not a map.
     assert.throws(
       () => parseThemePack(rowsYaml(value), '/themes/cats'),
-      (err) => err.message === `theme "cats": rows must be a whole number (found ${found})`,
+      (/** @type {Error} */ err) => err.message === `theme "cats": rows must be a whole number (found ${found})`,
     );
   });
 }
@@ -299,7 +300,7 @@ for (const [label, value] of [['zero — an invisible cat', 0], ['41 — past a 
     // KILLS: dropping either half of the range test, and any CLAMPING to the bound.
     assert.throws(
       () => parseThemePack(rowsYaml(value), '/themes/cats'),
-      (err) => err.message === `theme "cats": rows is ${value} — rows must be between 1 and 40 inclusive`,
+      (/** @type {Error} */ err) => err.message === `theme "cats": rows is ${value} — rows must be between 1 and 40 inclusive`,
     );
   });
 }
@@ -397,13 +398,13 @@ test('D1: pre-id parser errors name the descriptor via the caller label', () => 
     /\/abs\/themes\/cats\/theme\.yaml: missing spec-version/);
   assert.throws(
     () => parseThemePack('label: x\n', '/abs/themes/cats', { descriptorLabel: 'theme.yaml' }),
-    (e) => { assert.match(e.message, /^theme\.yaml: missing spec-version/); return true; },
+    (/** @type {Error} */ e) => { assert.match(e.message, /^theme\.yaml: missing spec-version/); return true; },
   );
 });
 
 test('D10: a non-object poses names the shape, not "unknown key 0"', () => {
   const descriptor = `spec-version: 2\nid: t\nlabel: T\nmembers:\n  - id: m\n    label: M\n    roles: [default]\n    persona: p\n    asset-root: sprites/m\n    animation: {kind: static}\n    poses: [a, b]\n`;
-  assert.throws(() => parseThemePack(descriptor, '/x'), (e) => {
+  assert.throws(() => parseThemePack(descriptor, '/x'), (/** @type {Error} */ e) => {
     assert.equal(e.message,
       'theme "t": member "m": poses must be a map of the six states (found a,b)');
     assert.doesNotMatch(e.message, /unknown key "0"/);
@@ -414,7 +415,7 @@ test('D10: a non-object poses names the shape, not "unknown key 0"', () => {
 test('the gate stays pack-relative through the D1 label', async (t) => {
   const dir = writePack({ descriptor: 'label: broken\n' });
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  await assert.rejects(() => validateThemePack(dir), (e) => {
+  await assert.rejects(() => validateThemePack(dir), (/** @type {Error} */ e) => {
     assert.match(e.message, /^theme\.yaml: missing spec-version/);
     assert.ok(!e.message.includes(dir));
     return true;
@@ -451,6 +452,7 @@ test('the parsed pack exposes specVersion', () => {
 // --- closed key sets: unknown keys point at the wrong line if ignored -------
 
 test('unknown keys are rejected at all three levels', () => {
+  /** @type {[string, RegExp][]} */
   const cases = [
     [YAML.replace('id: cats', 'id: cats\nauthor: someone'), /theme.yaml: unknown key "author"/],
     [YAML.replace('persona: The Enthusiast', 'presona: The Enthusiast'), /member "ginger-tabby": unknown key "presona"/],

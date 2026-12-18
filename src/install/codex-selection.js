@@ -29,7 +29,7 @@ export function codexSelection({ repoRoot, themeId, memberId, codexHome }) {
   const path = join(repoRoot, EXCLUDE);
   const pet = `custom:${petId(themeId, memberId)}`;
   const { text, refusal, marker } = readConfig(repoRoot, path);
-  const current = text !== null && isManagedConfig(text) ? text.match(PET_LINE)[1] : null;
+  const current = text !== null && isManagedConfig(text) ? /** @type {RegExpMatchArray} */ (text.match(PET_LINE))[1] : null;
   const result = (state, reason) => ({ state, path, pet, current, reason });
   const tracked = (target) => result('tracked', `project config is tracked by Git; set it yourself: ${target}`);
 

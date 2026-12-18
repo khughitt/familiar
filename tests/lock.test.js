@@ -213,6 +213,7 @@ test('OLD budget (100 x 20ms = 2000ms) cannot outlast the same guard — pins th
 test('staleMs: Infinity never reclaims a live holder, however long the section runs', async () => {
   const lockPath = join(dir(), 'transmit.lock');
   let clock = Date.now();
+  /** @type {(value?: any) => void} */
   let release;
   let signalEntry;
   const acquired = new Promise((resolve) => { signalEntry = resolve; });

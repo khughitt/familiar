@@ -40,6 +40,7 @@ async function fixture(t) {
     renderProcess: { startTimeOf: () => 20, ownerAlive: () => true, lockHolderAlive: () => true, pidExists: () => true },
     adapterFor: () => ({ resolveSessionPid: () => 42, resolveTerminalPid: () => 84 }),
     gitContext: async () => git, lookupProjectColor: async () => ({ color: null, warnings: [] }),
+    /** @type {() => Promise<any>} */
     loadContext: async () => fakeContext(paths, pack),
     emitTransition: async (args) => { emitted.push(args); return { kind: args.next ? 'unchanged' : 'ended' }; },
     lockWith: withLock, now: () => 1000, env: { RELAY_STATE_DIR: relayDir },
@@ -93,7 +94,11 @@ test('ended survives capture, exceptions and unsuccessful reset; only matching a
 test('locked snapshot ordering: delayed X cannot overwrite Y with its pre-lock snapshot', async (t) => {
   const f = await fixture(t); let snapshot = await f.publish(event());
   f.deps.relay.readSnapshot = async () => structuredClone(snapshot);
-  let entered, release; const waiting = new Promise((r) => { entered = r; }); const gate = new Promise((r) => { release = r; });
+  /** @type {(value?: any) => void} */
+  let entered;
+  /** @type {(value?: any) => void} */
+  let release;
+  const waiting = new Promise((r) => { entered = r; }); const gate = new Promise((r) => { release = r; });
   const xDeps = { ...f.deps, lockWith: async (path, fn, opts) => { entered(); await gate; return withLock(path, fn, opts); } };
   const x = observe({ text: text(event(), snapshot), deps: xDeps }); await waiting;
   snapshot = await f.publish(event('prompt'));
@@ -321,7 +326,7 @@ test('emission takes the terminal lock before session lock, withdraws null inten
   const args = {
     prev: null, next: record, intent: null, seq: 2, harness: 'claude-code', paths: f.paths,
     renderProcess: { recordOf: () => ({ tty: 'ttys999' }), startTimeOf: () => 20, ownerAlive: () => false },
-    platform: 'darwin', hookEnv: {}, probe: () => null,
+    platform: /** @type {const} */ ('darwin'), hookEnv: {}, probe: () => null,
     lockWith: (path, fn, opts) => { locks.push(path); return withLock(path, fn, opts); },
   };
   assert.deepEqual(await emitTransition(args), { kind: 'withdrawn' });
@@ -341,7 +346,7 @@ test('enrichment carries only an own colour from the same session and checkout',
   const prepare = (old, repoRoot = '/repo') => prepareEnrichment({
     ...f.deps, envelope, snapshot, prior: { sessions: { s: old, other: { repoRoot, projectColor: '#abcdef', family: null } } },
     gitContext: async () => ({ remote: null, repoRoot, repositoryRoot: repoRoot }),
-    lookupProjectColor: async (dir) => { calls.push(dir); return { color: '#317d01', root: null, warnings: ['looked up'] }; },
+    lookupProjectColor: async (dir) => { calls.push(dir); return { prefix: null, color: '#317d01', root: null, warnings: ['looked up'] }; },
   });
   for (const old of [undefined, { repoRoot: '/different', projectColor: '#123456', family: null },
     { repoRoot: '/repo', family: null }, { repoRoot: '/repo', projectColor: '#123456' },
@@ -377,7 +382,7 @@ test('enrichment looks again after a checkout move, carries across subdirectorie
   for (const repoRoot of ['/api', '/api', '/web', '/web']) {
     const result = await prepareEnrichment({ ...f.deps, envelope, snapshot, prior,
       gitContext: async () => ({ remote: null, repoRoot, repositoryRoot: repoRoot }),
-      lookupProjectColor: async (dir) => { calls.push(dir); return { color: dir === '/api' ? '#317d01' : '#ff0000', root: null, warnings: ['looked up'] }; },
+      lookupProjectColor: async (dir) => { calls.push(dir); return { prefix: null, color: dir === '/api' ? '#317d01' : '#ff0000', root: null, warnings: ['looked up'] }; },
     });
     assert.deepEqual(result.warnings, prior.sessions.s?.repoRoot === repoRoot ? [] : ['looked up']);
     prior = { sessions: { s: result.context } };
@@ -469,7 +474,7 @@ async function savedApproval(f) {
   return { saved, rootKey, approvalId };
 }
 
-for (const [name, breakIt] of [
+for (const [name, breakIt] of /** @type {[string, (f: Awaited<ReturnType<typeof fixture>>) => void][]} */ ([
   ['a thrown theme load', (f) => { f.deps.loadContext = async () => { throw new Error('theme exploded'); }; }],
   ['a missing sprite', (f) => {
     const load = f.deps.loadContext;
@@ -477,7 +482,7 @@ for (const [name, breakIt] of [
   }],
   ['an enrichment failure', (f) => { f.deps.adapterFor = () => { throw new Error('enrichment exploded'); }; }],
   ['a terminal emission failure', (f) => { f.deps.emitTransition = async () => { throw new Error('emission exploded'); }; }],
-]) test(`a root request is captured despite ${name}`, async (t) => {
+])) test(`a root request is captured despite ${name}`, async (t) => {
   const f = await fixture(t); await f.publish(event()); await f.run();
   await f.publish(event('needs-approval'));
   breakIt(f);
@@ -542,6 +547,7 @@ test('a teardown drops its session before capturing attention', async (t) => {
 
 // A config naming two families' themes beside the default, each installed as its own pack
 // whose one member is `ginger`: the member ids collide across themes on purpose.
+/** @param {import('node:test').TestContext} t @param {{families?: string, extra?: (paths: ReturnType<typeof familiarPaths>) => void}} [options] */
 async function themedContext(t, { families = 'verifiably: forest', extra = () => {} } = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'familiar-themes-'));
   t.after(() => rm(dir, { recursive: true, force: true }));

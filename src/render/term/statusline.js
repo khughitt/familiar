@@ -22,6 +22,7 @@ import { boxFor } from './box.js';
 //
 // The text is vertically centred against the cat rather than parked on the first row: a
 // one-line status line beside a four-row cat looks like a caption on the cat's ear otherwise.
+/** @param {{id: number, cols: number, rows: number, text?: string[], gap?: number}} options */
 export function compose({ id, cols, rows, text = [], gap = 2 }) {
   const cells = placeholderLines({ id, cols, rows });
   const pad = ' '.repeat(gap);
@@ -54,6 +55,13 @@ export function textLines(stdout, rows) {
 // theme — which is exactly how the drift survived. It reads the sprite's bytes only to size
 // the box (boxFor reads the IHDR); it TRANSMITS NOTHING (the hook did that), so it keeps this
 // file's one-writer rule.
+/**
+ * @param {object} options
+ * @param {{motionPolicy: string, sprite: {terminal: string, rows: number}}} options.intent
+ * @param {string} options.sessionId
+ * @param {string | null} [options.rawOutput]
+ * @param {(path: string) => Buffer} [options.readSprite]
+ */
 export function composeForIntent({ intent, sessionId, rawOutput, readSprite = (p) => readFileSync(p) }) {
   if (intent.motionPolicy === 'off') {
     return rawOutput == null ? [] : textLines(rawOutput, Infinity);

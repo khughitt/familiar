@@ -100,6 +100,7 @@ export async function resolvePresentations({ state, intent, loadContext }) {
     const source = state.sources[episode.sourceKey];
     const root = episode.rootKey === null ? undefined : state.sources[episode.rootKey];
     const current = root ? intent[sessionIdOf(root.agentId)]?.current : undefined;
+    /** @type {{sprite: string | null, closeUp: string | null, [field: string]: unknown}} */
     const presentation = {
       pose, sprite: null, closeUp: null, color: current?.color?.base ?? null,
       label: current?.identity?.label ?? null, project: current?.identity?.project ?? null,

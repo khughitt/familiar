@@ -126,6 +126,7 @@ test('adding the themes directory itself is a named self-copy refusal', async ()
 
 test('a held lock makes the second add fail by name, not race', async () => {
   const p = scratch();
+  /** @type {(value?: any) => void} */
   let releaseFirst;
   const gate = new Promise((resolve) => { releaseFirst = resolve; });
   const first = addTheme({
@@ -384,6 +385,7 @@ test('remove refuses an id that is not a theme id before touching anything', asy
 test('remove waits for no one: a held install lock fails it by name', async () => {
   const p = scratch();
   await installOld(p);
+  /** @type {(value?: any) => void} */
   let releaseFirst;
   const gate = new Promise((resolve) => { releaseFirst = resolve; });
   const first = addTheme({
@@ -466,7 +468,7 @@ test('replace whose promotion rename throws puts the old pack and receipt back, 
   };
   await assert.rejects(
     addTheme({ paths: p, source: writePack(), replace: true, rename }),
-    (error) => /EXDEV: cross-device link not permitted/.test(error.message)
+    (/** @type {Error & {cause?: any}} */ error) => /EXDEV: cross-device link not permitted/.test(error.message)
       && /theme 'gate-fixture' is restored/.test(error.message)
       && error.cause?.code === 'EXDEV',
   );
@@ -484,7 +486,7 @@ test('replace whose receipt write throws removes the new pack and restores the o
       paths: p, source: writePack(), replace: true,
       writeReceiptFn: async () => { throw new Error('disk full'); },
     }),
-    (error) => /disk full/.test(error.message) && error.cause?.message === 'disk full',
+    (/** @type {Error & {cause?: any}} */ error) => /disk full/.test(error.message) && error.cause?.message === 'disk full',
   );
   assert.equal(oldPackIntact(p), true);
   assert.deepEqual(receiptSource(p), OLD_RECEIPT.source);
@@ -522,7 +524,7 @@ test('a restoration that fails keeps the backup, names it and the cause, and a l
       paths: p, source: writePack(), replace: true, rename, now: fixedNow,
       writeReceiptFn: async () => { throw new Error('disk full'); },
     }),
-    (error) => error.message.includes(backup) && /disk full/.test(error.message)
+    (/** @type {Error & {cause?: any}} */ error) => error.message.includes(backup) && /disk full/.test(error.message)
       && /EIO: i\/o error/.test(error.message) && error.cause?.message === 'disk full'
       && /move its pack to .* and its receipt\.json to /.test(error.message),
   );
@@ -579,7 +581,7 @@ test('a restoration that puts the pack back but not the receipt names only the r
       paths: p, source: writePack(), replace: true, rename, now: fixedNow,
       writeReceiptFn: async () => { throw new Error('disk full'); },
     }),
-    (error) => error.message.includes(`move its receipt.json to ${receiptPath(p, 'gate-fixture')}, or remove it`)
+    (/** @type {Error} */ error) => error.message.includes(`move its receipt.json to ${receiptPath(p, 'gate-fixture')}, or remove it`)
       && !/its pack to/.test(error.message),
   );
   assert.equal(oldPackIntact(p), true);
@@ -622,7 +624,7 @@ test('a restoration whose only failure is the backup directory says the theme is
         throw new Error('disk full');
       },
     }),
-    (error) => error.message.startsWith(`theme add: disk full — theme 'gate-fixture' is restored as it was, but its backup directory ${backup} could not be removed (`)
+    (/** @type {Error & {cause?: any}} */ error) => error.message.startsWith(`theme add: disk full — theme 'gate-fixture' is restored as it was, but its backup directory ${backup} could not be removed (`)
       && error.message.endsWith('); remove it')
       && !/restoring it failed/.test(error.message)
       && error.cause?.message === 'disk full',

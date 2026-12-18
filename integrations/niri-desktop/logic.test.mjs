@@ -7,10 +7,28 @@ import { STATES as PROTOCOL_STATES } from 'familiar-theme';
 import { healthStatus as nodeHealthStatus } from '../../src/attention/store.js';
 import { createRegistry, nativeEvent, traceAttention } from '../../tests/helpers/attention.js';
 
+/**
+ * What these tests use of logic.js. It is a QML library, so the type check cannot read it.
+ *
+ * @typedef {object} Logic
+ * @property {Record<string, object>} STATES
+ * @property {(text: string) => any} parseAttention
+ * @property {(health: any, live: object) => string} healthStatus
+ * @property {(state: object, healthText: string | null, live: object) => any} viewOf
+ * @property {(snapshot: object) => string[][]} initialBatches
+ * @property {(snapshot: object, activeJob?: object | null) => any} nextMoment
+ * @property {(job: object) => any} playbackFor
+ * @property {(activeJob: object | null, token: string) => object | null} jobAfterFinish
+ * @property {(request: object) => string} encodeRequest
+ * @property {(text: string, op: string) => any} parseReply
+ * @property {(text: string) => {name: string | null, error: string | null}} parseFocusedOutput
+ */
+
+/** @returns {Logic} */
 function loadLogic() {
   const path = fileURLToPath(new URL('./logic.js', import.meta.url));
   const source = readFileSync(path, 'utf8').replace(/^\s*\.pragma\s+library\s*$/m, '');
-  const context = {};
+  const context = /** @type {any} */ ({});
   vm.runInNewContext(source, context);
   return context;
 }
@@ -60,6 +78,7 @@ test('parseAttention accepts the reducer state and rejects malformed or unknown 
 test('healthStatus is the same rule as the Node store', () => {
   const live = { now: 55_000, instanceId: 'c1', bootId: 'b1', desktopSession: '/s' };
   const health = { schema: 2, instanceId: 'c1', epoch: { bootId: 'b1', desktopSession: '/s' }, owner: { pid: 7, start: '1' }, writtenAt: 50_000, stopped: false, crashedAt: [] };
+  /** @type {[any, any][]} */
   const cases = [
     [health, live], [null, live], [health, { ...live, now: 60_001 }], [{ ...health, writtenAt: 55_001 }, live],
     [health, { ...live, instanceId: 'c2' }], [health, { ...live, bootId: null }],

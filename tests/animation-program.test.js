@@ -55,7 +55,7 @@ function oneShot(state, name, middleDuration = 120) {
   const root = `/sprites/${state}.png`;
   return Object.freeze({
     state,
-    playback: 'once',
+    playback: /** @type {'once' | 'loop'} */ ('once'),
     frames: Object.freeze([
       frame('root', root, 100),
       frame(`${name}-motion`, `/animation/${name}/motion.png`, middleDuration),

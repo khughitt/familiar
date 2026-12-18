@@ -95,7 +95,7 @@ test('frame is applied to every command, and encodedBytes still measures the unw
 });
 
 test('frame must be a function', () => {
-  assert.throws(() => encodeKittyProgram(staticProgram(), { id: 7, placement: { kind: 'virtual', cols: 4, rows: 4 }, lifecycle: 'create', readFrame: reader({ '/root.png': tinyPng() }).readFrame, frame: 'wrap' }), /frame must be a function/);
+  assert.throws(() => encodeKittyProgram(staticProgram(), { id: 7, placement: { kind: 'virtual', cols: 4, rows: 4 }, lifecycle: 'create', readFrame: reader({ '/root.png': tinyPng() }).readFrame, frame: /** @type {any} */ ('wrap') }), /frame must be a function/);
 });
 
 function commandsOf(bytes) {
@@ -124,8 +124,8 @@ function keys(control) {
   }));
 }
 
-function encode(program, overrides = {}) {
-  const source = overrides.source ?? reader();
+/** @param {any} program @param {any} [options] */
+function encode(program, { source = reader(), ...overrides } = {}) {
   return {
     source,
     result: encodeKittyProgram(program, {
@@ -134,7 +134,6 @@ function encode(program, overrides = {}) {
       lifecycle: 'create',
       readFrame: source.readFrame,
       ...overrides,
-      source: undefined,
     }),
   };
 }
@@ -309,7 +308,7 @@ test('rejects missing bytes and malformed boundary inputs instead of emitting pa
     () => encode(staticProgram(), { source: reader({ '/root.png': Buffer.alloc(0) }) }),
     /empty/i,
   );
-  for (const lifecycle of [undefined, 'replace', '']) {
+  for (const lifecycle of /** @type {any[]} */ ([undefined, 'replace', ''])) {
     assert.throws(
       () => encodeKittyProgram(staticProgram(), {
         id: ID,
@@ -414,7 +413,7 @@ function preflightSet() {
   const root = (state) => `/sprites/${state}.png`;
   const shot = (state, role) => Object.freeze({
     state,
-    playback: 'once',
+    playback: /** @type {'once' | 'loop'} */ ('once'),
     frames: Object.freeze([
       frame('root', root(state), 100),
       frame(`${role}-motion`, `/animation/${role}.png`, 120),
@@ -469,19 +468,19 @@ test('preflight plans all six flagship states and proves create plus update with
 
   let independentWorst = { encodedBytes: 0, decodedBytes: 0, commands: 0, frames: 0 };
   for (const program of result.programs.values()) {
-    for (const lifecycle of ['create', 'update']) {
+    for (const lifecycle of /** @type {const} */ (['create', 'update'])) {
       const { metrics } = encodeKittyProgram(program, {
         id: 4_294_967_295,
         placement: MAX_PLACEMENT,
         lifecycle,
         readFrame: () => tinyPng(),
       });
-      independentWorst = Object.fromEntries(
+      independentWorst = /** @type {typeof independentWorst} */ (Object.fromEntries(
         Object.keys(independentWorst).map((key) => [
           key,
           Math.max(independentWorst[key], metrics[key]),
         ]),
-      );
+      ));
     }
   }
   assert.deepEqual(result.worst, independentWorst);

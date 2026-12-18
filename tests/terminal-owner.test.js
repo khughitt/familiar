@@ -16,7 +16,7 @@ const setup = (t) => {
 };
 
 test('claims require a strictly newer sequence, while settle requires the recorded session', () => {
-  for (const [current, claim, expected] of [
+  for (const [current, claim, expected] of /** @type {[any, any, string][]} */ ([
     [null, { sessionId: 'A', seq: 1 }, 'own'],
     [null, { sessionId: 'A', seq: 0 }, 'own'],
     [{ sessionId: 'A', seq: -2 }, { sessionId: 'B', seq: -1 }, 'own'],
@@ -28,7 +28,7 @@ test('claims require a strictly newer sequence, while settle requires the record
     [null, { sessionId: 'A', seq: null }, 'superseded'],
     [{ sessionId: 'A', seq: 10 }, { sessionId: 'B', seq: null }, 'superseded'],
     [{ sessionId: 'A', seq: 10 }, { sessionId: 'A', seq: null }, 'own'],
-  ]) assert.equal(decideClaim(current, claim), expected);
+  ])) assert.equal(decideClaim(current, claim), expected);
 });
 
 test('the sequence never decreases', async (t) => {

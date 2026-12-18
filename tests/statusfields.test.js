@@ -169,6 +169,7 @@ const serving = (body, fn) => repo((dir) => {
 });
 
 const lookup = (body) => {
+  /** @type {{result: ReturnType<typeof claimedTask>, warnings: string[]}} */
   let out;
   serving(body, (script) => {
     out = withTasks(script, ({ env, warn }) => claimedTask(SESSION, { env, warn }));
@@ -306,10 +307,10 @@ test('readFields asks for the payload session\'s claim through the injected runn
   const asked = [];
   const fields = readFields(PAYLOAD, {
     git: noGit,
-    claim: (session) => { asked.push(session); return { id: 'fam-ff5351', others: 0 }; },
+    claim: (session) => { asked.push(session); return { id: 'fam-ff5351', others: 0, worktree: '/w' }; },
   });
   assert.deepEqual(asked, ['abc']);
-  assert.deepEqual(fields.claim, { id: 'fam-ff5351', others: 0 });
+  assert.deepEqual(fields.claim, { id: 'fam-ff5351', others: 0, worktree: '/w' });
 });
 
 // --- the task stage and reported agents ----------------------------------

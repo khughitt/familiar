@@ -41,7 +41,7 @@ async function fakeNiri(t, reply) {
       }
     });
   });
-  await new Promise((resolve) => server.listen(socketPath, resolve));
+  await new Promise((resolve) => server.listen(socketPath, () => resolve()));
   t.after(async () => {
     await new Promise((resolve) => server.close(resolve));
     await rm(dir, { recursive: true, force: true });
@@ -100,11 +100,11 @@ test('replies split across reads are reassembled', async (t) => {
   assert.equal(niri.requests.length, 2);
 });
 
-for (const [name, reply, pattern] of [
+for (const [name, reply, pattern] of /** @type {[string, string, RegExp][]} */ ([
   ['a native error', '{"Err":"workspace vanished"}\n', /niri refused: workspace vanished/],
   ['a malformed reply', '{"Ok":\n', /malformed reply/],
   ['an unexpected reply', '{"Ok":{"Workspaces":[]}}\n', /unexpected reply/],
-]) test(`${name} to the action fails explicitly with no retry`, async (t) => {
+])) test(`${name} to the action fails explicitly with no retry`, async (t) => {
   const niri = await fakeNiri(t, standard(reply));
   await assert.rejects(focusWorkspace('21', { socketPath: niri.socketPath }), pattern);
   assert.equal(niri.requests.length, 2);

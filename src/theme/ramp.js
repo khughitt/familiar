@@ -58,6 +58,7 @@ export function identityHue({ slot, projectColor }) {
   return projectColor === null ? slotSpec(slot).hue : hexToHsl(projectColor).h;
 }
 
+/** @param {{slot: number, projectColor?: string | null}} identity @param {any} tone */
 export function identityColors({ slot, projectColor }, tone) {
   const colors = ramp(identityHue({ slot, projectColor }), slotSpec(slot).sat, tone);
   return { ...colors, project: projectColor ?? colors.light };

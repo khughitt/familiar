@@ -188,6 +188,7 @@ function writeTwoMemberTheme(dir) {
 // inside tmux for a reason that has nothing to do with themes.
 const GRAPHICAL = { graphical: true };
 
+/** @param {{theme?: string, userThemes?: Record<string, string>, graphical?: boolean}} [options] */
 function cliEnv({ theme, userThemes = {}, graphical = false } = {}) {
   const configDir = mkdtempSync(join(tmpdir(), 'familiar-catalog-cfg-'));
   writeFileSync(join(configDir, 'scheme.json'), JSON.stringify({ mode: 'dark', satScale: 1 }));
@@ -196,6 +197,7 @@ function cliEnv({ theme, userThemes = {}, graphical = false } = {}) {
     mkdirSync(join(configDir, 'themes'), { recursive: true });
     cpSync(from, join(configDir, 'themes', id), { recursive: true });
   }
+  /** @type {NodeJS.ProcessEnv} */
   const env = {
     ...process.env,
     FAMILIAR_CONFIG_DIR: configDir,
@@ -468,6 +470,7 @@ test('CLI color requires a TTY and honours NO_COLOR', () => {
 
 test('NO_COLOR keeps interactive kitty art but removes SGR swatches', () => {
   const sense = (noColor) => {
+    /** @type {NodeJS.ProcessEnv} */
     const env = cliEnv(GRAPHICAL);
     env.FAMILIAR_COLOR = 'auto';   // opt into TTY/NO_COLOR sensing; the flag's own default is 'never'
     if (noColor) env.NO_COLOR = '1';

@@ -502,7 +502,7 @@ test('emit opens the explicit terminal path', async () => {
 });
 
 test('emit requires an explicit terminal target', async () => {
-  await assert.rejects(emit({
+  await assert.rejects(emit(/** @type {any} */ ({
     ...section(),
     prev: agentAt('working'), next: agentAt('needs-input'), intent: intentAt('needs-input'),
     readSprite,
@@ -510,7 +510,7 @@ test('emit requires an explicit terminal target', async () => {
     write: (_fd, _bytes, _offset, length) => length,
     close: () => {},
     checkTty: () => true,
-  }), /emit requires terminal/);
+  })), /emit requires terminal/);
 });
 
 test('a non-tty fd produces no output at all — open() succeeding is not evidence of a terminal', async () => {
@@ -521,7 +521,7 @@ test('a non-tty fd produces no output at all — open() succeeding is not eviden
     prev: agentAt('working'), next: agentAt('needs-input'), intent: intentAt('needs-input'),
     readSprite, terminal: KITTY_TERMINAL,
     open: () => 99,
-    write: () => { wrote = true; },
+    write: (_fd, _bytes, _offset, length) => { wrote = true; return length; },
     close: (fd) => { assert.equal(fd, 99); closed = true; },
     checkTty: (fd) => { assert.equal(fd, 99); return false; },
   });
@@ -532,7 +532,7 @@ test('a non-tty fd produces no output at all — open() succeeding is not eviden
 });
 
 test('a tty fd receives the complete update and presentation bytes, then is closed', async () => {
-  let written = null;
+  let written = /** @type {{fd: number, bytes: Uint8Array} | null} */ (null);
   let closed = false;
   const result = await emit({
     ...section({ seq: 2, ledger: memoryLedger(stamp({ held: { ...directHeld(), intent: { ...directHeld().intent, animation: { kind: 'static' } } } }, { seq: 1, owner: OWNER })) }),
@@ -545,7 +545,7 @@ test('a tty fd receives the complete update and presentation bytes, then is clos
   });
   assert.ok(written);
   assert.equal(written.fd, 7);
-  const out = written.bytes.toString();
+  const out = Buffer.from(written.bytes).toString();
   assert.match(out, /a=a,i=\d+,s=1,q=2/);
   assert.match(out, /a=c,i=\d+,r=2,c=1,C=1,q=2/);
   assert.ok(out.endsWith(renderTransition({
@@ -597,7 +597,7 @@ test('emit defaults isatty to the real node:tty.isatty, and stays silent against
       prev: agentAt('working'), next: agentAt('needs-input'), intent: intentAt('needs-input'),
       readSprite, terminal: KITTY_TERMINAL,
       open: () => openSync(path, 'a'),
-      write: () => { wrote = true; },
+      write: (_fd, _bytes, _offset, length) => { wrote = true; return length; },
       // checkTty and close are NOT injected here: real node:tty.isatty and
       // real closeSync run, against the real fd opened above.
     });
@@ -748,6 +748,7 @@ test('off and no-graphics load no animation and preserve independent OSC output'
 });
 
 test('absent evidence and changed agent processes select create; an ordinary successor updates', async () => {
+  /** @type {[string, any, any, any, string][]} */
   const cases = [
     ['empty ledger', agentAt('idle'), EMPTY_ENTRY, agentAt('working'), 'create'],
     ['first hook', null, EMPTY_ENTRY, agentAt('working'), 'create'],
@@ -763,7 +764,7 @@ test('absent evidence and changed agent processes select create; an ordinary suc
 });
 
 test('bus record mismatches cannot substitute for terminal evidence', async () => {
-  for (const [label, mismatch] of [['session id', { sessionId: 'other-session' }], ['pid', { pid: 9999 }], ['state', { state: 'working' }]]) {
+  for (const [label, mismatch] of /** @type {[string, object][]} */ ([['session id', { sessionId: 'other-session' }], ['pid', { pid: 9999 }], ['state', { state: 'working' }]])) {
     const out = (await captureEmission({
       prev: { ...agentAt('idle'), ...mismatch },
       next: agentAt('working'),
@@ -868,7 +869,8 @@ test('a provisional event in an unchanged binding still transmits — held evide
 
 // --- settle(): the status line finishes a provisional transmission ---------
 
-async function captureSettle(overrides = {}) {
+/** @param {Pick<Parameters<typeof settle>[0], 'ledger'> & Partial<Parameters<typeof settle>[0]>} overrides */
+async function captureSettle(overrides) {
   const writes = [];
   const opens = [];
   const result = await settle({
@@ -907,14 +909,14 @@ test('settle re-creates a provisional image and publishes ordinary evidence with
 });
 
 test('settle touches nothing when the evidence is ordinary, absent, ended, or another owner\'s', async () => {
-  for (const [entry, label] of [
+  for (const [entry, label] of /** @type {[any, string][]} */ ([
     [stamp({ held: directHeld('idle') }, { seq: 3, owner: OWNER }), 'ordinary evidence'],
     [null, 'no entry'],
     [stamp({ held: null }, { seq: 3, owner: OWNER }), 'nothing held'],
     [{ ...provisionalEntry(), ended: true }, 'ended'],
     [stamp({ held: { ...directHeld('idle'), provisional: true } }, { seq: 3, owner: { pid: 4242, starttime: 1 } }), 'another process'],
     [stamp({ held: { ...directHeld('idle'), provisional: true, transport: 'tmux:/dev/pts/5:1:1' } }, { seq: 3, owner: OWNER }), 'another transport'],
-  ]) {
+  ])) {
     const ledger = memoryLedger(entry);
     const { result, opens } = await captureSettle({ ledger });
     assert.equal(result.kind, 'noop', label);
@@ -947,12 +949,12 @@ test('a same-transport, same-owner entry with a changed intent is an UPDATE unde
 });
 
 test('a different transport is a CREATE: another client, the same tty path reused, or direct vs tmux', async () => {
-  for (const [held, terminal, label] of [
+  for (const [held, terminal, label] of /** @type {[any, any, string][]} */ ([
     [{ ...directHeld('idle'), transport: 'tmux:/dev/pts/5:1:1' }, TMUX_TERMINAL, 'another client tty'],
     [{ ...directHeld('idle'), transport: 'tmux:/dev/pts/16:8000:1758100000' }, TMUX_TERMINAL, 'same tty path, new client incarnation'],
     [directHeld('idle'), TMUX_TERMINAL, 'direct evidence, tmux now'],
     [{ ...directHeld('idle'), transport: 'tmux:/dev/pts/16:9001:1758200000' }, KITTY_TERMINAL, 'tmux evidence, direct now'],
-  ]) {
+  ])) {
     const ledger = memoryLedger(stamp({ held }, { seq: 1, owner: OWNER }));
     const { result } = await captureEmission({ prev: agentAt('idle'), next: agentAt('working'), terminal, ...section({ seq: 2, ledger }) });
     assert.equal(result.lifecycle, 'create', label);
@@ -1045,6 +1047,7 @@ test('SessionEnd writes a tombstone with prev\'s identity, then the reset; a str
 
 test('the ownership gate withholds EVERY byte from a dead owner: graphics, tint, bell, reset', async () => {
   const dead = { ownerAlive: () => false };
+  /** @type {[string, object][]} */
   const shapes = [
     ['graphical', {}],
     ['NONE capability', { terminal: { path: '/proc/4242/fd/1', env: { TERM: 'dumb' }, tmux: null } }],
@@ -1070,6 +1073,7 @@ test('the ownership gate withholds EVERY byte from a dead owner: graphics, tint,
 test('the first write under a new owner drops the old owner\'s evidence; the next graphical hook CREATES', async () => {
   const ledger = memoryLedger(stamp({ held: directHeld('working') }, { seq: 5, owner: OWNER }));
   const B = { pid: 5150, starttime: 111 };
+  /** @type {[string, object][]} */
   const suppressedShapes = [
     ['NONE capability', { terminal: { path: '/proc/5150/fd/1', env: { TERM: 'dumb' }, tmux: null } }],
     ['tty gate', { checkTty: () => false }],
@@ -1339,10 +1343,10 @@ test('a later event after withdrawal creates normally', async () => {
 });
 
 test('teardown reports a reset it could not write', async () => {
-  for (const [reason, overrides] of [
+  for (const [reason, overrides] of /** @type {[string, object][]} */ ([
     ['open', { open: () => { throw new Error('unavailable'); } }],
     ['not-a-tty', { checkTty: () => false }],
-  ]) {
+  ])) {
     const ledger = memoryLedger(stamp({ held: directHeld(), presented: 'working' }, { seq: 1, owner: OWNER }));
     const { result, bytes } = await captureEmission({ prev: agentAt('working'), next: null, ...section({ seq: 2, ledger }), ...overrides });
     assert.deepEqual(result, { kind: 'suppressed', reason });

@@ -11,6 +11,10 @@ import {
 const GINGER = '#e5a33c';
 const TUXEDO = '#c464bc';
 
+/**
+ * @param {string} state
+ * @param {{urgency?: string, motion?: string, base?: string, theme?: string, member?: string, motionPolicy?: string}} [options]
+ */
 function intentFor(state, { urgency, motion, base = GINGER, theme = 'cats', member = 'ginger', motionPolicy = 'full' } = {}) {
   return {
     state, urgency, motion, motionPolicy,

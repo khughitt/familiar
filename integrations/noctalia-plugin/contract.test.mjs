@@ -69,6 +69,7 @@ function attentionScene() {
 // Files, decoded literals and environment for one Luau run. `events` replace a file's
 // bytes at a virtual time; every byte string gets its decoded literal.
 function desktop({ state, topology, health, events = [], env = {}, extraDecoded = [] }) {
+  /** @type {Record<string, string>} */
   const files = { '/proc/sys/kernel/random/boot_id': `${BOOT}\n` };
   const decoded = {};
   const put = (target, path, value) => {
@@ -86,7 +87,7 @@ function desktop({ state, topology, health, events = [], env = {}, extraDecoded 
     return { at, path: `${STATE}/${file}`, ...(bytes === null ? { remove: true } : { bytes }) };
   });
   for (const value of extraDecoded) decoded[JSON.stringify(value)] = value;
-  return { files, decoded, events: timed, env: { HOME, NIRI_SOCKET: SOCKET, ...env } };
+  return { files, decoded, events: timed, env: /** @type {Record<string, string>} */ ({ HOME, NIRI_SOCKET: SOCKET, ...env }) };
 }
 
 const PRELUDE = `
@@ -163,6 +164,7 @@ test('validateView accepts the real CLI status JSON with its nulls dropped, and 
 test('healthStatus in Luau is the Node rule', () => {
   const live = { now: 55_000, instanceId: 'c1', bootId: 'b1', desktopSession: '/s' };
   const health = { schema: 2, instanceId: 'c1', epoch: { bootId: 'b1', desktopSession: '/s' }, owner: { pid: 7, start: '1' }, writtenAt: 50_000, stopped: false, crashedAt: [] };
+  /** @type {[any, any][]} */
   const cases = [
     [health, live], [null, live], [health, { ...live, now: 60_001 }], [{ ...health, writtenAt: 55_001 }, live],
     [health, { ...live, instanceId: 'c2' }], [health, { ...live, bootId: null }],
@@ -190,6 +192,7 @@ test('crashCount in Luau is the Node rule', () => {
   const live = { now: W, bootId: 'b1', desktopSession: '/s' };
   const record = (extra = {}) => ({ schema: 2, instanceId: 'c1', epoch: { bootId: 'b1', desktopSession: '/s' }, owner: { pid: 7, start: '1' },
     writtenAt: W, stopped: false, crashedAt: [], ...extra });
+  /** @type {[any, any][]} */
   const cases = [
     [record({ crashedAt: [W - 5, W - 4] }), live], [record(), live], [record({ crashedAt: [W - 5, W - 4], stopped: true }), live],
     [record({ crashedAt: [W - 5, W - 4] }), { ...live, bootId: 'b2' }], [record({ crashedAt: [W - 5, W - 4] }), { ...live, desktopSession: '/other' }],
@@ -642,7 +645,7 @@ test('the boot ID is read with cat, since the host cannot read a sysctl file; an
 
 test('a mismatched boot, a future heartbeat or a stale one is disconnected; recovery clears it', () => {
   const { t } = attentionScene();
-  for (const [bad, early] of [[healthAt(T0, { epoch: { bootId: 'other', desktopSession: SOCKET } }), false], [healthAt(T0 + 60_000), true]]) {
+  for (const [bad, early] of /** @type {[any, boolean][]} */ ([[healthAt(T0, { epoch: { bootId: 'other', desktopSession: SOCKET } }), false], [healthAt(T0 + 60_000), true]])) {
     const scene = steady(t.state, 20_000);
     scene.health = bad;
     scene.events = scene.events.filter((e) => e.file !== 'attention-health.json');
@@ -694,7 +697,7 @@ test('a heartbeat left from the previous boot raises no alarm while the coordina
 
 // A coordinator restart: the saved state and the heartbeat change instance a moment
 // apart, in either order. Neither moment is a disconnection.
-for (const [name, stateAt, healthFrom] of [['state first', 20_000, 20_300], ['heartbeat first', 20_300, 20_000]]) {
+for (const [name, stateAt, healthFrom] of /** @type {[string, number, number][]} */ ([['state first', 20_000, 20_300], ['heartbeat first', 20_300, 20_000]])) {
   test(`a coordinator restart raises no alarm (${name})`, () => {
     const { t } = attentionScene();
     const scene = steady(t.state, 40_000);
@@ -873,7 +876,7 @@ test('the unstable node stays through a restart and clears when the episode ends
 // more than a minute after the episode's notice, so its own notice is sent. Recovery must
 // not start a new episode. The long outage recovers more than a minute after the
 // disconnected notice, where a second unstable notice would not be refused by the bound.
-for (const [name, build] of [
+for (const [name, build] of /** @type {[string, (t: any, scene: any) => void][]} */ ([
   ['a 4 s mismatched stretch', (t, scene) => {
     const restart = T0 + 70_000;
     for (let at = T0 + 2000; at <= T0 + 200_000; at += 2000) {
@@ -893,7 +896,7 @@ for (const [name, build] of [
     }
     scene.events.push({ at: back, file: 'attention.json', value: restartedState(t.state, 'coordinator-2') });
   }],
-]) {
+])) {
   test(`a restart that reads disconnected keeps the unstable episode (${name})`, () => {
     const { t } = attentionScene();
     const scene = feedOnly(steady(t.state, 2000), T0 + 2000, T0 + 200_000);

@@ -10,7 +10,7 @@ fast_cmd := "npm test"
 test_cmd := "npm test && npm run test:slow"
 one_cmd := "node scripts/test-runner.mjs one"
 check_cmd := "python3 tools/ops-check && python3 tools/ops-docs check && tasks check"
-check_code_cmd := "npx --no-install tsc --noEmit"
+check_code_cmd := "npx --no-install tsc --noEmit && npx --no-install tsc --noEmit -p tests/tsconfig.json"
 
 # Hosted full-suite coverage includes every origin branch and tag.
 ci_remote := "origin"

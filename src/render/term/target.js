@@ -14,7 +14,7 @@ function envOf(pid, read) {
  * @param {object} [options]
  * @param {NodeJS.Platform} [options.platform]
  * @param {string} [options.harness]
- * @param {{tty?: boolean | string}} [options.record]
+ * @param {ReturnType<import('../../bus/proc.js').TerminalProcessOps['recordOf']>} [options.record]
  * @param {NodeJS.ProcessEnv} [options.hookEnv]
  * @param {(path: string, encoding: 'utf8') => string} [options.readEnviron]
  * @param {typeof tmuxFacts} [options.probe]

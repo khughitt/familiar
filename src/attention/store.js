@@ -16,6 +16,7 @@ export const CRASH_WINDOW_MS = 600_000;
 export const CRASH_HISTORY_MAX = 8;
 
 const object = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+/** @type {(value: unknown) => value is string} */
 const text = (value) => typeof value === 'string' && value.length > 0;
 const integer = (value) => Number.isSafeInteger(value) && value >= 0;
 const sameKeys = (value, keys) => object(value) && Object.keys(value).length === keys.length

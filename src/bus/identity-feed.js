@@ -34,6 +34,17 @@ function publicIdentity(identity, tone) {
   return { theme, member, label, hue: identityHue(identity), color: identityColors(identity, tone) };
 }
 
+/** @typedef {Awaited<ReturnType<typeof import('../observe/context.js').loadContext>>} LoadedContext */
+
+/**
+ * @param {object} options
+ * @param {any} options.snapshot relay's registry snapshot
+ * @param {Record<string, any>} options.sessions
+ * @param {Pick<LoadedContext, 'themes' | 'catalog' | 'tone' | 'motionPolicy'> & {paths: Parameters<typeof bindPortraitTheme>[0]}} options.context
+ * @param {number} options.now
+ * @param {string | null} [options.agentId]
+ * @param {string} [options.mode]
+ */
 export async function identityFeed({ snapshot, sessions, context, now, agentId = null, mode = context.tone.mode }) {
   const rows = Object.values(snapshot?.agents ?? {});
   const roots = foldRootStates(rows);

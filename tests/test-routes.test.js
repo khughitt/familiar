@@ -13,7 +13,7 @@ const oid = 'a'.repeat(40);
 const zero = '0'.repeat(40);
 const push = (ref, local = oid) => `${ref} ${local} ${ref} ${oid}\n`;
 const jsonLines = (path) => existsSync(path)
-  ? readFileSync(path, 'utf8').trim().split('\n').filter(Boolean).map(JSON.parse) : [];
+  ? readFileSync(path, 'utf8').trim().split('\n').filter(Boolean).map((line) => JSON.parse(line)) : [];
 
 function fixture(t, { enabled = true, refs = '', policy = true } = {}) {
   const home = mkdtempSync(join(tmpdir(), 'routes-'));
@@ -56,6 +56,7 @@ process.exit(Number(kind === 'hygiene' ? process.env.HYGIENE_EXIT : process.env.
   };
   return { root, home, env, run,
     just: (args, extra) => run('just', args, extra),
+    /** @param {string} input @param {NodeJS.ProcessEnv & {remote?: string, url?: string}} [options] */
     hook: (input, { remote = 'origin', url = '/fixture/remote.git', ...extra } = {}) =>
       run('sh', ['.githooks/pre-push', remote, url], extra, input),
     rows: () => jsonLines(env.TT_LOG), markers: () => jsonLines(env.MARKERS),

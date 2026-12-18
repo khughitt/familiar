@@ -49,6 +49,7 @@ export function themeSet({ paths, config: { themeId, families }, loadPack = load
   return {
     themeId,
     families,
+    /** @param {string[]} ids @param {Parameters<typeof loadThemePack>[1]} [options] */
     async load(ids, options = undefined) {
       for (const id of ids) {
         if (entries.has(id)) continue;

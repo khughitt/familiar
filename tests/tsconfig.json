@@ -1,0 +1,17 @@
+{
+  // The tests, their helpers and fixtures, and the test modules beside each integration.
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    // Off here: a test reaches into values it has just arranged, and asserts on them.
+    "strictNullChecks": false
+  },
+  "include": [
+    "**/*",
+    "../integrations/**/*.test.*",
+    "../integrations/pi/host.d.ts"
+  ],
+  "exclude": [
+    // Retired by fam-e8c823, which also removes this line.
+    "../integrations/opencode/**/*"
+  ]
+}

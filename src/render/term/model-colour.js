@@ -8,16 +8,22 @@ if (palette.version !== 1) throw new Error(`unsupported HQ palette version ${pal
 const vendors = new Map(Object.entries(palette.vendor).map(([key, entry]) => [entry.prefix, key]));
 const families = new Map(Object.entries(palette.model).map(([key, entry]) => [entry.family, key]));
 
+/**
+ * @param {string | null | undefined} raw
+ * @returns {{key: string, match: 'family' | 'vendor' | 'none'}}
+ */
 export function modelIdentity(raw) {
   const [prefix, ...tokens] = (raw ?? '').toLowerCase().split('-');
-  if (vendors.has(prefix)) {
+  const vendor = vendors.get(prefix);
+  if (vendor !== undefined) {
     for (const token of tokens) {
       const key = `${prefix}-${token}`;
       if (Object.hasOwn(palette.model, key)) return { key, match: 'family' };
     }
-    return { key: vendors.get(prefix), match: 'vendor' };
+    return { key: vendor, match: 'vendor' };
   }
-  return families.has(prefix) ? { key: families.get(prefix), match: 'family' } : { key: '', match: 'none' };
+  const family = families.get(prefix);
+  return family === undefined ? { key: '', match: 'none' } : { key: family, match: 'family' };
 }
 
 export function modelColour(raw) {

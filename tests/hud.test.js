@@ -33,7 +33,7 @@ test('the HUD is four slots in a fixed order', () => {
 
 test("HUD agrees with the copied HQ classifier cases", () => {
   const data = parse(readFileSync(new URL("../tools/palette.toml", import.meta.url), "utf8"));
-  for (const row of data.case) {
+  for (const row of /** @type {any[]} */ (data.case)) {
     assert.deepEqual(modelIdentity(row.raw), {key: row.expect, match: row.match}, row.raw);
   }
 });

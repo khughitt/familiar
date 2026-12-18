@@ -117,6 +117,16 @@ export const configText = (member) => `${MANAGED_HEADER}\n${selectionText(member
 //
 // `member` is a `{ themeId, memberId }` pair, and so is the `member` every outcome
 // carries: two live themes may name a member alike, and the pet id keys on both.
+/**
+ * @param {object} options
+ * @param {string} options.path
+ * @param {boolean} options.pinned
+ * @param {any} options.catalog
+ * @param {any} options.themes
+ * @param {{themeId: string, memberId: string} | null} [options.member]
+ * @param {typeof defaultLookupProjectColor} [options.lookupProjectColor]
+ * @param {typeof defaultLookupFamily} [options.lookupFamily]
+ */
 export async function planCodexProjectForPath({
   path, pinned, catalog, themes, member: givenMember = null,
   lookupProjectColor = defaultLookupProjectColor, lookupFamily = defaultLookupFamily,
@@ -202,6 +212,14 @@ export async function planCodexProjectForPath({
 // nothing on exactly the machines that have never selected one. The current project is
 // therefore a target too, and takes the same route as a pin: same refusals, same conflict
 // rules, same exclusion. Pins are processed first, so an explicit pin still wins.
+/**
+ * @param {object} options
+ * @param {any} options.catalog
+ * @param {any} options.themes
+ * @param {string | null} [options.cwd]
+ * @param {typeof defaultLookupProjectColor} [options.lookupProjectColor]
+ * @param {typeof defaultLookupFamily} [options.lookupFamily]
+ */
 export async function planCodexProjectSync({
   catalog, themes, cwd = null,
   lookupProjectColor = defaultLookupProjectColor, lookupFamily = defaultLookupFamily,
@@ -226,7 +244,7 @@ export async function planCodexProjectSync({
       path, pinned, catalog, themes, lookupProjectColor, lookupFamily,
     });
 
-    if (planned.missing) { missing.push(planned.missing); continue; }
+    if ('missing' in planned) { missing.push(planned.missing); continue; }
     for (const warning of planned.warnings) warnings.add(warning);
     if (planned.skip) { if (!pinned) unpinnedSkip = planned.skip; continue; }
 

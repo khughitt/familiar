@@ -22,6 +22,11 @@ export const CLONE_DIR_NAME = 'clone';
 // secret. Private repos use a local clone plus `theme add ./dir`.
 // A leading `~/` names the home directory, so a home-relative receipt path is itself a
 // valid source even when quoting stops the shell from expanding it.
+/**
+ * @param {string} raw
+ * @param {{stat?: typeof statSync, homedir?: string}} [options]
+ * @returns {{kind: 'https', url: string} | {kind: 'local', path: string}}
+ */
 export function classifySource(raw, { stat = statSync, homedir = osHomedir() } = {}) {
   if (raw.startsWith('https://')) {
     let url;
@@ -293,7 +298,7 @@ function runGit(args, { env, signal, what }) {
     child.stdout.on('data', (chunk) => stdout.add(chunk));
     child.stderr.on('data', (chunk) => stderr.add(chunk));
     const onAbort = () => {
-      if (process.platform === 'win32') child.kill('SIGKILL');
+      if (process.platform === 'win32' || child.pid === undefined) child.kill('SIGKILL');
       else {
         try {
           process.kill(-child.pid, 'SIGKILL');

@@ -140,11 +140,11 @@ test('member root proof is isolated and stores missing, non-directory, and escap
   const pack = await loadThemePack(themeDir);
 
   assert.equal(memberAssetDir(pack, 'valid-cat'), resolve(themeDir, 'sprites/valid-cat'));
-  for (const [id, pattern] of [
+  for (const [id, pattern] of /** @type {[string, RegExp][]} */ ([
     ['escape-cat', /escapes.*theme|outside.*theme/i],
     ['missing-cat', /missing-cat.*does not exist|missing/i],
     ['not-a-directory', /not-a-directory.*directory/i],
-  ]) {
+  ])) {
     const found = pack.members.get(id);
     assert.ok(found.assetRootFault instanceof Error, `${id}: no stored root fault`);
     assert.equal(Object.hasOwn(found, 'assetDir'), false, `${id}: unproven assetDir survived`);

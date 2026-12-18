@@ -234,7 +234,7 @@ test('malformed metadata is an error, never "not a repository"', async () => {
     scripted(ok('/fixture/api\n'), fail({ code: 128 })),
   ];
   for (const { exec } of cases) {
-    await assert.rejects(gitContext('/fixture/api', { exec }), (error) => {
+    await assert.rejects(gitContext('/fixture/api', { exec }), (/** @type {Error} */ error) => {
       assert.doesNotMatch(error.message, /timed out/);
       return true;
     });
@@ -370,6 +370,7 @@ test('gitContext reports the PHYSICAL repo root exactly as git gives it, with no
 const realExecFile = promisify(execFile);
 function realGit() {
   const calls = [];
+  /** @param {string} file @param {string[]} args @param {import('node:child_process').ExecFileOptionsWithStringEncoding} options */
   const exec = (file, args, options) => {
     calls.push(args);
     assert.equal(args.includes('worktree'), false, `a worktree command was run: ${args.join(' ')}`);

@@ -74,6 +74,7 @@ test('slotForColor sends low chroma to the grey slot', () => {
 });
 
 // The spec's appendix: every registered colour on 2026-10-17 and its slot.
+/** @type {[string, number][]} */
 const REGISTERED = [
   ['#7995cd', 6], ['#d2647a', 10], ['#0ba880', 5], ['#70882e', 3], ['#776558', 11],
   ['#bc8369', 0], ['#db49af', 9], ['#cf6305', 0], ['#993ec8', 8], ['#2f9fb1', 5],

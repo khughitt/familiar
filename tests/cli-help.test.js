@@ -130,6 +130,7 @@ test('help color changes headings only and honours NO_COLOR', (t) => {
   assert.equal(colored.replace(/\x1b\[[0-9;]*m/g, ''), plain);
 
   const f = fixture(t);
+  /** @type {NodeJS.ProcessEnv} */
   const env = { ...f.env };
   delete env.NO_COLOR;
   // --color's own default is 'never' (the shared vocabulary's default for every
@@ -152,6 +153,7 @@ test('help color changes headings only and honours NO_COLOR', (t) => {
 
 test('help honors explicit and configured color independently on pipes and terminals', (t) => {
   const { env } = fixture(t);
+  /** @type {[string[], NodeJS.ProcessEnv, [boolean, boolean]][]} */
   const cases = [
     [[], {}, [false, false]],
     [[], { FAMILIAR_COLOR: 'always', NO_COLOR: '' }, [true, true]],
@@ -185,11 +187,11 @@ test('misplaced help flags reach strict parsing and point to the leaf', (t) => {
 
 test('empty and flag-shaped inline option values fail before work', (t) => {
   const f = fixture(t);
-  for (const [args, status, option, help] of [
+  for (const [args, status, option, help] of /** @type {[string[], number, string, string][]} */ ([
     [['theme', 'preview', 'ginger', '--state=--help'], 2, '--state', 'theme preview'],
     [['install', 'pets', '--out='], 2, '--out', 'install pets'],
     [['statusline', '--with='], 0, '--with', 'statusline'],
-  ]) {
+  ])) {
     const result = run(args, f.env);
     assert.equal(result.status, status, args.join(' '));
     assert.equal(result.stdout, '');

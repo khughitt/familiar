@@ -103,8 +103,11 @@ export function reduceTopology(topology, event, { now, instanceId, epoch }) {
 
 // One writer per file that only ever writes the newest value it has been given: a
 // burst collapses to its last value, and an older write never lands after a newer one.
+/** @param {{path: string, writeAtomic?: typeof writeJsonAtomic, onError?: (error: Error) => void}} options */
 export function createLatestWriter({ path, writeAtomic = writeJsonAtomic, onError = () => {} }) {
+  /** @type {{value: unknown, waiters: Array<() => void>} | null} */
   let pending = null;
+  /** @type {Promise<void> | null} */
   let running = null;
   const drain = async () => {
     while (pending !== null) {
@@ -121,14 +124,14 @@ export function createLatestWriter({ path, writeAtomic = writeJsonAtomic, onErro
   };
   return {
     publish(value) {
-      return new Promise((resolve) => {
+      return /** @type {Promise<void>} */ (new Promise((resolve) => {
         if (pending === null) pending = { value, waiters: [resolve] };
         else {
           pending.value = value;
           pending.waiters.push(resolve);
         }
         running ??= drain();
-      });
+      }));
     },
     idle: () => running ?? Promise.resolve(),
   };

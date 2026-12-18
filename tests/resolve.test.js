@@ -467,13 +467,13 @@ test('an unknown state throws rather than defaulting to idle', () => {
 test('resolveIntent rejects a missing motionPolicy before resolving any member data', () => {
   let touchedMember = false;
   assert.throws(
-    () => resolveIntent({
+    () => resolveIntent(/** @type {any} */ ({
       record: record(),
       identity,
       tone: DARK,
       spriteFor: () => { touchedMember = true; },
       animationFor: () => { touchedMember = true; },
-    }),
+    })),
     /resolveIntent: motionPolicy must be exactly full, reduced, or off \(found undefined\)/,
   );
   assert.equal(touchedMember, false);
@@ -482,14 +482,14 @@ test('resolveIntent rejects a missing motionPolicy before resolving any member d
 test('resolveIntent rejects an unknown motionPolicy before resolving any member data', () => {
   let touchedMember = false;
   assert.throws(
-    () => resolveIntent({
+    () => resolveIntent(/** @type {any} */ ({
       record: record(),
       identity,
       tone: DARK,
       spriteFor: () => { touchedMember = true; },
       animationFor: () => { touchedMember = true; },
       motionPolicy: 'sometimes',
-    }),
+    })),
     /resolveIntent: motionPolicy must be exactly full, reduced, or off \(found "sometimes"\)/,
   );
   assert.equal(touchedMember, false);
@@ -498,13 +498,13 @@ test('resolveIntent rejects an unknown motionPolicy before resolving any member 
 test('resolveIntent names a missing animationFor dependency before building an intent', () => {
   let touchedSprite = false;
   assert.throws(
-    () => resolveIntent({
+    () => resolveIntent(/** @type {any} */ ({
       record: record(),
       identity,
       tone: DARK,
       spriteFor: () => { touchedSprite = true; },
       motionPolicy,
-    }),
+    })),
     /resolveIntent: animationFor must be a function \(found undefined\)/,
   );
   assert.equal(touchedSprite, false);
@@ -513,14 +513,14 @@ test('resolveIntent names a missing animationFor dependency before building an i
 test('resolveIntent rejects a non-function animationFor dependency by name', () => {
   let touchedSprite = false;
   assert.throws(
-    () => resolveIntent({
+    () => resolveIntent(/** @type {any} */ ({
       record: record(),
       identity,
       tone: DARK,
       spriteFor: () => { touchedSprite = true; },
       animationFor: { kind: 'static' },
       motionPolicy,
-    }),
+    })),
     /resolveIntent: animationFor must be a function \(found object\)/,
   );
   assert.equal(touchedSprite, false);
@@ -755,9 +755,9 @@ test('a worldFor that throws faults the record with its own message', () => {
     record: record(), identity, tone: DARK, spriteFor, animationFor, motionPolicy,
     worldFor: () => { throw new Error('theme "cats": world: locale "home" image missing'); },
   }), /world: locale "home"/);
-  assert.throws(() => resolveIntent({
+  assert.throws(() => resolveIntent(/** @type {any} */ ({
     record: record(), identity, tone: DARK, spriteFor, animationFor, motionPolicy,
-  }), /worldFor must be a function/);
+  })), /worldFor must be a function/);
 });
 
 test('resolveAll passes worldFor through', () => {

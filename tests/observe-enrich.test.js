@@ -36,6 +36,7 @@ function fixture(name = 'interactive-codex') {
       },
       renderProcess: { startTimeOf: (pid) => { calls.push(['starttime', pid]); return 456; } },
       gitContext: async (cwd) => { calls.push(['git', cwd]); return git; },
+      /** @returns {Promise<any>} */
       lookupProjectColor: async (root) => {
         calls.push(['color', root]);
         return { prefix: 'repo', color: '#abcdef', root: '/registered', warnings: ['warning'] };
@@ -203,6 +204,7 @@ test('project colour and family carry together for the same repoRoot, and are lo
     assert.deepEqual(calls.filter(([kind]) => ['color', 'family'].includes(kind)), []);
   }
   const { args, calls } = fixture();
+  /** @type {any} */
   let prior = { sessions: {} };
   for (const repoRoot of ['/api', '/api', '/web', '/web']) {
     args.prior = prior;

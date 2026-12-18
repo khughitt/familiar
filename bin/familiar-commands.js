@@ -86,7 +86,8 @@ import { now } from '../src/clock.js';
 // is reported ONCE, ON ONE LINE.
 function runWrapped(command, input) {
   const result = spawnSync(command, { input, encoding: 'utf8', shell: '/bin/sh' });
-  if (result.error && result.error.code !== 'EPIPE') throw result.error;
+  const error = /** @type {NodeJS.ErrnoException | undefined} */ (result.error);
+  if (error && error.code !== 'EPIPE') throw error;
   const named = JSON.stringify(command);
   if (result.signal) throw new Error(`--with command was killed by ${result.signal}: ${named}`);
   if (result.status !== 0) throw new Error(`--with command exited ${result.status}: ${named}`);
@@ -97,6 +98,17 @@ function runWrapped(command, input) {
 // src/render/term/emit.js). The unlocked read is the common path: every refresh of every
 // session pays one small file read, and only provisional evidence goes on to probe the
 // terminal, which may spawn tmux, and take the lock.
+/**
+ * @param {object} options
+ * @param {any} options.record
+ * @param {any} options.intent
+ * @param {{transmitDir: string}} options.paths
+ * @param {import('../src/bus/proc.js').TerminalProcessOps} [options.processOps]
+ * @param {NodeJS.Platform} [options.platform]
+ * @param {NodeJS.ProcessEnv} [options.hookEnv]
+ * @param {typeof tmuxFacts} [options.probe]
+ * @param {typeof withLock} [options.lockWith]
+ */
 export async function settleStatusline({
   record, intent, paths,
   processOps = defaultProcessOps,
@@ -200,17 +212,16 @@ export async function renderStatusline({ stdin, payload, wrapped, fields, at }) 
   // and no state — so the HUD renders uncoloured, with the state slot reading as absent, at
   // the full four rows (there is no cat here to fit against).
   if (!intent) {
-    const output = wrapped !== null ? rawOutput
-      : hudLines({ intent: null, fields, rows: 4 }).join('\n') + '\n';
+    const output = rawOutput
+      ?? hudLines({ intent: null, fields, rows: 4 }).join('\n') + '\n';
     return { output, fault, expiresAt: null, settle: null };
   }
 
   // The HUD is fitted to the number of rows the composed output will actually occupy: the
   // cat's height when there is a cat, and the full four when motion is off and there is not.
   const hudRows = intent.motionPolicy === 'off' ? 4 : intent.sprite.rows;
-  const text = wrapped !== null
-    ? rawOutput
-    : hudLines({
+  const text = rawOutput
+    ?? hudLines({
       intent,
       // THE PROJECT IS THE IDENTITY'S, NOT THE DIRECTORY'S. identity.project is the repo the
       // familiar resolved — the thing that chose the slot, the hue and the member. In
@@ -233,7 +244,7 @@ export async function renderStatusline({ stdin, payload, wrapped, fields, at }) 
 // declaration order. A member with none is reachable only by a project's pin.
 export function rolesText(roles) {
   if (roles.length === 0) return '(pin only)';
-  return [...roles].sort((a, b) => (b === DEFAULT_ROLE) - (a === DEFAULT_ROLE)).join(', ');
+  return [...roles].sort((a, b) => Number(b === DEFAULT_ROLE) - Number(a === DEFAULT_ROLE)).join(', ');
 }
 
 // The `theme sheet` caption row: label, id, then the member's roles. No swatch: since
@@ -726,7 +737,8 @@ export async function main({ command, args: rest, color, mode }) {
     const { positionals, values } = parseLeaf(rest, leafOptions);
     // Validated against the declared enum, not a hand-kept list: the same row completion
     // offers dark/light from.
-    const [{ name: schemeArgName, values: schemeValues }] = commandAt(['scheme', 'set']).args;
+    const [{ name: schemeArgName, values: schemeValues }] =
+      /** @type {{name: string, values: string[]}[]} */ (commandAt(['scheme', 'set'])?.args);
     if (!schemeValues.includes(positionals[0])) {
       throw usageError(
         `${schemeArgName} must be one of ${schemeValues.join(', ')}, got ${JSON.stringify(positionals[0])}`,

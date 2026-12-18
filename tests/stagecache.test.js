@@ -310,6 +310,7 @@ test('the render side\'s stage modules add nothing to the hit path but themselve
   const bus = (name) => fileURLToPath(new URL(`../src/bus/${name}`, import.meta.url));
   const hitPath = [term('ledger.js'), bus('store.js'), bus('memo.js')];
   const forbidden = [term('stagerefresh.js'), term('stage.js'), term('hud.js'), term('sgr.js'), bus('paths.js')];
+  /** @type {[string, string[]][]} */
   const cases = [
     [term('stagesession.js'), [term('stagesession.js')]],
     [term('stagecache.js'), [term('stagecache.js'), term('stagesession.js'), term('absent.js')]],

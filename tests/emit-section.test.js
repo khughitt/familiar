@@ -36,7 +36,7 @@ test('two concurrent sections for one session serialize under the real lock and 
     readSprite: () => PNG, readFrame: () => PNG,
     open: () => { inside += 1; if (inside > 1) overlap += 1; return 7; },
     write: (_fd, bytes, offset, length) => {
-      if (bytes.subarray(offset, offset + length).includes('_G')) painted.push({ seq, state });
+      if (Buffer.from(bytes.subarray(offset, offset + length)).includes('_G')) painted.push({ seq, state });
       return length;
     },
     close: () => { inside -= 1; },
@@ -59,6 +59,7 @@ test("a captured reset paused across another session's paint writes nothing", as
   const transmitDir = join(dir, 'transmit');
   const terminal = { pid: 4242, starttime: 1 };
   const lockOptions = transmitLockOptions({ ownerAlive: () => true, startTimeOf: () => 1 });
+  /** @type {(value?: any) => void} */
   let release;
   const deferred = new Promise((resolve) => { release = resolve; });
   const painted = [];

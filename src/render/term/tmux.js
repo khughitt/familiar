@@ -26,6 +26,7 @@ const failure = (reason) => Object.freeze({ ok: false, reason });
 
 // No default env, for the reason graphicsCapability() has none: the environment that
 // says "inside tmux" belongs to the agent process, not to whoever is asking.
+/** @param {NodeJS.ProcessEnv} env @param {{exec?: (file: string, args: string[], options: object) => string | Buffer}} [options] */
 export function tmuxFacts(env, { exec = execFileSync } = {}) {
   if (env === undefined || env === null || typeof env !== 'object') {
     throw new TypeError('tmuxFacts requires an explicit environment');

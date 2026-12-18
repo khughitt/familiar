@@ -174,6 +174,24 @@ function restore(backup, { paths, rename, rm, promoted, cause }) {
   }
 }
 
+/**
+ * The last eight options are seams for tests.
+ *
+ * @param {object} options
+ * @param {ReturnType<typeof import('../bus/paths.js').paths>} options.paths
+ * @param {string} options.source
+ * @param {boolean} [options.replace]
+ * @param {string} [options.caFile]
+ * @param {number} [options.timeoutMs]
+ * @param {number} [options.growthLimitBytes]
+ * @param {object} [options.lockOpts]
+ * @param {typeof validateThemePack} [options.validate]
+ * @param {typeof writeReceipt} [options.writeReceiptFn]
+ * @param {typeof renameSync} [options.rename]
+ * @param {typeof rmSync} [options.rm]
+ * @param {() => Date} [options.now]
+ * @param {string} [options.homedir]
+ */
 export async function addTheme({
   paths,
   source,
@@ -203,7 +221,9 @@ export async function addTheme({
     }
 
     const runDir = mkdtempSync(join(stagingRoot, 'run-'));
+    /** @type {{id: string, dir: string, members: number, provenance: Awaited<ReturnType<typeof acquireSource>>['provenance'], cleanupError: Error | null} | null} */
     let installed = null;
+    /** @type {unknown} */
     let installError = null;
     try {
       const { provenance: acquired, packDir } = await acquireSource(classified, runDir, {

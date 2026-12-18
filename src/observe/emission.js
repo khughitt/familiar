@@ -9,6 +9,21 @@ import { printsPlaceholderCells } from '../render/harness.js';
 
 // Probe before taking the transmission lock: tmux and Darwin process queries spawn.
 // Await the whole emission section so its failures reach the hook's error boundary.
+/**
+ * @param {object} options
+ * @param {any} options.prev
+ * @param {any} options.next
+ * @param {any} options.intent
+ * @param {number} options.seq
+ * @param {string} options.harness
+ * @param {boolean} [options.provisional]
+ * @param {{transmitDir: string}} options.paths
+ * @param {import('../bus/proc.js').TerminalProcessOps} [options.renderProcess]
+ * @param {NodeJS.Platform} [options.platform]
+ * @param {NodeJS.ProcessEnv} [options.hookEnv]
+ * @param {typeof tmuxFacts} [options.probe]
+ * @param {typeof withLock} [options.lockWith]
+ */
 export async function emitTransition({
   prev, next, intent, seq, harness, provisional = false,
   paths,

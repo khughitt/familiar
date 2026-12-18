@@ -117,7 +117,7 @@ test('dnd prints the validated live status', () => {
 });
 
 test('dnd reports an unusable answer as unknown and exits 1', () => {
-  for (const [output, status] of [['maybe\n', 0], ['', 3]]) {
+  for (const [output, status] of /** @type {[string, number][]} */ ([['maybe\n', 0], ['', 3]])) {
     const result = runEnv(fakeNoctalia(output, status), ['dnd']);
     assert.equal(result.status, 1);
     assert.equal(result.stdout, '');

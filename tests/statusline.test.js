@@ -178,7 +178,7 @@ test('composeForIntent sizes the cat from the intent\'s rows — two heights, no
   // would fail both.
   const png = sprite('pip', 'idle');
   for (const rows of [7, 20]) {
-    const intent = { sprite: { terminal: '/x.png', rows } };
+    const intent = /** @type {any} */ ({ sprite: { terminal: '/x.png', rows } });
     const lines = composeForIntent({ intent, sessionId: 's', rawOutput: null, readSprite: () => png });
     assert.equal(lines.length, rows, `the statusline did not size the cat from rows=${rows}`);
   }

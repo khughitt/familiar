@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
+/** @param {{root?: string, exists?: (path: string) => boolean, read?: (path: string, encoding: 'utf8') => string}} [options] */
 export function missingDependencies({
   root = projectRoot, exists = existsSync, read = readFileSync,
 } = {}) {
@@ -22,6 +23,14 @@ export function missingDependencies({
 
 // One line, naming the project and the command that fixes it: hook stderr is all a
 // Claude Code or OpenCode user sees, and they see it once per hook until it is fixed.
+/**
+ * @param {object} [options]
+ * @param {string} [options.root]
+ * @param {(path: string) => boolean} [options.exists]
+ * @param {(path: string, encoding: 'utf8') => string} [options.read]
+ * @param {(line: string) => unknown} [options.write]
+ * @param {(code: number) => unknown} [options.exit]
+ */
 export function requireDependencies({
   root = projectRoot,
   exists = existsSync,

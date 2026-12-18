@@ -25,9 +25,11 @@ const session = {
 };
 const snapshot = (...rows) => ({ generation: 'gen', agents: Object.fromEntries(rows.map(row => [row.id, row])) });
 const context = () => ({
+  paths: null, // only a point read opens the theme's files
   themes: preloadedThemes({fixture: pack}), catalog: parseIdentities('identities: []'),
   tone: { mode: 'dark', satScale: 0.6 }, motionPolicy: 'reduced',
 });
+/** @param {Partial<Parameters<typeof identityFeed>[0]>} [options] */
 const feed = (options = {}) => identityFeed({
   context: context(), snapshot: snapshot(root, worker), sessions: {r: session}, now: 50, ...options,
 });
@@ -51,7 +53,7 @@ test('workers inherit only their named root identity; rows sort by complete ID a
 });
 
 test('expired effective state uses idle, including the exact expiry instant', async () => {
-  for (const [state,motion,ttl] of [['idle','breathe'],['working','pulse'],['needs-input','pulse'],['needs-approval','flash'],['done','static',8000],['error','flash',30000]]) {
+  for (const [state,motion,ttl] of /** @type {[string, string, number?][]} */ ([['idle','breathe'],['working','pulse'],['needs-input','pulse'],['needs-approval','flash'],['done','static',8000],['error','flash',30000]])) {
     const source = snapshot({...root,state,updatedAt:100});
     const before = await feed({snapshot:source,now:ttl ? 99+ttl : 100});
     assert.deepEqual([before.agents[0].state,before.agents[0].motion],[state,motion]);

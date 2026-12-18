@@ -66,6 +66,7 @@ export function clipsManifest(rootBytes) {
   };
 }
 
+/** @param {{manifest?: object, frameBytes?: Uint8Array}} [options] */
 export function writeClipsPack({ manifest, frameBytes } = {}) {
   const rootBytes = TINY_PNG();
   const dir = writePack({ descriptor: DESCRIPTOR.replace('kind: static', 'kind: clips') });

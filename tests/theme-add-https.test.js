@@ -22,6 +22,9 @@ import { fixtureGitEnv, git as fixtureGit, initRepo } from './fixtures/git-workt
 const CERT = fileURLToPath(new URL('./fixtures/tls/cert.pem', import.meta.url));
 const KEY = fileURLToPath(new URL('./fixtures/tls/key.pem', import.meta.url));
 
+/** @param {import('node:https').Server} server listening on a TCP port */
+const portOf = (server) => /** @type {import('node:net').AddressInfo} */ (server.address()).port;
+
 const scratch = () => {
   const cfg = mkdtempSync(join(tmpdir(), 'https-add-'));
   return paths({ FAMILIAR_CONFIG_DIR: cfg, HOME: cfg });
@@ -123,9 +126,9 @@ async function serveBare(bareDir) {
     sockets.add(socket);
     socket.once('close', () => sockets.delete(socket));
   });
-  await new Promise((ready) => server.listen(0, '127.0.0.1', ready));
+  await new Promise((ready) => server.listen(0, '127.0.0.1', () => ready()));
   return {
-    url: `https://127.0.0.1:${server.address().port}/repo.git`,
+    url: `https://127.0.0.1:${portOf(server)}/repo.git`,
     close: async () => {
       for (const child of children) child.kill('SIGKILL');
       for (const socket of sockets) socket.destroy();
@@ -189,12 +192,12 @@ test('a hung HTTPS remote is cut off by the named wall clock and cleaned', async
     sockets.add(socket);
     socket.once('close', () => sockets.delete(socket));
   });
-  await new Promise((ready) => server.listen(0, '127.0.0.1', ready));
+  await new Promise((ready) => server.listen(0, '127.0.0.1', () => ready()));
   t.after(async () => {
     for (const socket of sockets) socket.destroy();
     await new Promise((closed) => server.close(closed));
   });
-  const url = `https://127.0.0.1:${server.address().port}`;
+  const url = `https://127.0.0.1:${portOf(server)}`;
 
   await assert.rejects(
     addTheme({ paths: p, source: url, caFile: CERT, timeoutMs: 1500 }),
@@ -207,6 +210,7 @@ test('a held HTTPS add makes a zero-retry HTTPS add fail by name', async (t) => 
   const p = scratch();
   const { url, close } = await serveBare(bareRepoFrom(writePack()));
   t.after(close);
+  /** @type {(value?: any) => void} */
   let releaseFirst;
   let markEntered;
   const gate = new Promise((resolve) => { releaseFirst = resolve; });

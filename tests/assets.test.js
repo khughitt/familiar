@@ -69,7 +69,7 @@ test('a missing asset throws, naming the member AND the state', () => {
   // KILLS: `throw new Error(`assets: missing ${pair[kind]}`)` -- which names neither.
   const missing = (p) => {
     if (!p.endsWith('error.png')) return fileStat;
-    const error = new Error('missing');
+    const error = /** @type {NodeJS.ErrnoException} */ (new Error('missing'));
     error.code = 'ENOENT';
     throw error;
   };
@@ -84,7 +84,7 @@ test('a missing terminal master says it is missing', () => {
     () => assetsFor(pack, 'ginger-tabby', 'dark', {
       lstat: (p) => {
         if (!p.endsWith('idle.png')) return fileStat;
-        const error = new Error('missing');
+        const error = /** @type {NodeJS.ErrnoException} */ (new Error('missing'));
         error.code = 'ENOENT';
         throw error;
       },
@@ -110,7 +110,7 @@ test('an unknown member throws before it touches the filesystem', () => {
 test('light mode takes a light master when present and otherwise uses the base master', () => {
   const onlyIdleLight = (path) => {
     if (!path.includes('.light.') || path.endsWith('idle.light.png')) return fileStat;
-    const error = new Error('missing');
+    const error = /** @type {NodeJS.ErrnoException} */ (new Error('missing'));
     error.code = 'ENOENT';
     throw error;
   };
@@ -159,7 +159,7 @@ test('a light resolve with every variant absent costs one failed probe plus one 
   const lstat = (p) => {
     lstatSeen.push(p);
     if (p.includes('.light.')) {
-      const error = new Error('missing');
+      const error = /** @type {NodeJS.ErrnoException} */ (new Error('missing'));
       error.code = 'ENOENT';
       throw error;
     }
@@ -300,7 +300,7 @@ test('animation admission validates and preflights one clips member once for eve
     },
     preflightKittyPrograms: (animationSet, options) => {
       preflighted.push({ animationSet, options });
-      return { programs: new Map(), worst: { frames: 1 } };
+      return { programs: new Map(), worst: { encodedBytes: 0, decodedBytes: 0, commands: 0, frames: 1 } };
     },
   });
 
@@ -339,7 +339,7 @@ test('a malformed animation faults only its member even for Ghostty; static is e
         set: { kind: 'clips', clips: new Map() },
       };
     },
-    preflightKittyPrograms: () => ({ programs: new Map(), worst: {} }),
+    preflightKittyPrograms: () => ({ programs: new Map(), worst: { encodedBytes: 0, decodedBytes: 0, commands: 0, frames: 0 } }),
   });
 
   const prepared = await prepare({
