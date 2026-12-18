@@ -132,7 +132,7 @@ export async function themeRemoveCommand({ positionals, mode }) {
 
 /** @param {import('./options.js').Invocation} invocation */
 export async function themeListCommand({ mode }) {
-  // Deliberately NOT context(): a broken theme on disk must not stop you
+  // Deliberately NOT loadContext(): a broken theme on disk must not stop you
   // LISTING what is on disk — that is exactly when you need the list. Each
   // pack is loaded independently and a failure is reported on its own row.
   const paths = resolvePaths();

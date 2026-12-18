@@ -128,7 +128,8 @@ async function statuslineCommand({ values }) {
 }
 
 // A bounded user click: no attention lock, no state, one socket exchange. The integration is
-// loaded from here, not src/, which names no desktop.
+// loaded only here, so other commands never pay for it, and not from src/, which imports no
+// integration.
 /** @param {Invocation} invocation */
 async function niriFocusCommand({ positionals: [id] }) {
   const { focusWorkspace, parseWorkspaceId } = await import('../integrations/niri/ipc.js');
