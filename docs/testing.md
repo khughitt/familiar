@@ -44,7 +44,8 @@ through Node's standard spec reporter and verify required Darwin coverage.
 Under tt the worker also writes JUnit to the `TT_JUNIT_DIR` tt offers, so each run
 records its slowest tests (`slowest` in the shared log). Node runs test files in
 parallel but a file's tests in turn, so split a module whose tests each spawn the CLI
-by surface (`tests/bin-familiar*.test.js`, sharing `tests/helpers/familiar-cli.js`),
+by surface (`tests/bin-familiar*.test.js`, sharing `tests/helpers/familiar-cli.js`;
+`integrations/noctalia-plugin/*.test.mjs`, sharing `tests/helpers/noctalia-contract.mjs`),
 and run a test's many independent short subprocesses through
 `tests/helpers/spawn-all.js`.
 
