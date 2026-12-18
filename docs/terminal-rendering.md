@@ -9,7 +9,7 @@ automated test front door.
 
 Relay supplies ordered lifecycle observations. Familiar resolves presentation
 intent; the emitter owns terminal writes and its per-session transmit ledger.
-Claude's frontend owns statusline cells; the OpenCode TUI owns its sidebar box.
+Claude's frontend owns statusline cells.
 Codex draws its own pet and receives no Familiar pet graphics stream.
 
 The intent is what Familiar wants; the ledger records what reached the terminal.
@@ -39,8 +39,7 @@ programs; it cannot apply native shaders, vector effects or image hit-testing.
 Encoded APC chunks are bounded at 4096 bytes. One image upload must finish before
 another program can write to that terminal. Each graphics command names its session's
 one image id (a continuation chunk inherits it), and a placement's column and row
-counts are the sprite box's. Avoid retransmitting unchanged state;
-OpenCode uploads and reuses placements rather than uploading each frame.
+counts are the sprite box's. Avoid retransmitting unchanged state.
 File/shared-memory transport is not assumed across SSH or containers. Proposed
 filters, preload strategies and performance measurements are not shipped features.
 
@@ -100,17 +99,6 @@ A newly attached client gets a pet at the next state change. Mixed outer-termina
 multiple clients remain unaddressed. These limits do not qualify Codex's native
 renderer; see [native ownership](surfaces.md#codex).
 
-## OpenCode
-
-The TUI reserves a sidebar rectangle, queues state from timers/watchers and emits
-only inside OpenTUI's post-process frame callback. Normal placements are used
-because that layout path cannot express the placeholder combining structure.
-Reasserting a placement follows the current box and hides it when the box is absent.
-A placement envelope is **save cursor, one absolute row/column move, one a=p APC,
-restore cursor**, in that order. Bare hide/free commands are outside the envelope.
-Only this writer may emit those cursor controls; a hook writer must not move it.
-TUI API coupling and physical rendering limits remain [explicit](surfaces.md#opencode).
-
 ## Native pet boundary
 
 The Codex compiler makes an 8×9 grid of 192×208 frames, 1536×1872 overall.
@@ -143,4 +131,4 @@ Native acceptance needs the host owner's authorization; this guide does not run 
 
 Familiar has no byte capture or offline trace check, so acceptance rests on the
 observations above. Portable [tests](testing.md) cover engine behavior; they do not
-supply fresh physical Mac, OpenCode or live desktop evidence.
+supply fresh physical Mac or live desktop evidence.

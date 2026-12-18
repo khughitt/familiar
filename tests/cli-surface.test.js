@@ -173,7 +173,6 @@ test('output mode is honoured by every non-protocol, non-family command', () => 
     'theme sheet': () => ['theme', 'sheet', '--member', 'pip'],
     'scheme set': () => ['scheme', 'set', 'dark'],
     'install pets': () => ['install', 'pets', '--out', scratch()],
-    'install opencode': () => ['install', 'opencode', '--config-dir', scratch()],
     reap: () => ['reap'],
     'niri focus': () => ['niri', 'focus', '21'],
   };

@@ -16,7 +16,6 @@ that registry and publishes presentation intent; renderers own the space they dr
 | Claude Code | Familiar statusline prints owned cells; the observer replaces the image underneath. |
 | agy | The same statusline arrangement; agy configuration is managed outside Familiar's installer. |
 | Codex | Native pet renderer; Familiar installs sheets and maintains eligible project selections. |
-| OpenCode | Relay server plugin supplies events; Familiar TUI plugin renders intent in its sidebar box. |
 | pi | Familiar's pi extension replaces pi's footer with the statusline's lines; no pet until pi's events reach Familiar. |
 | Niri moments | Quickshell reserves eligible episodes from attention.json on the focused output. |
 | Noctalia pills | Plugin reads attention.json and niri-workspaces.json, with trusted health. |
@@ -40,10 +39,7 @@ Current [capability policy](terminal-rendering.md#capabilities) uses Kitty anima
 and Ghostty static graphics, with separate retransmission and visual-acceptance limits.
 Intel Macs, macOS 13 and other terminal combinations remain unclaimed.
 
-OpenCode's own renderer remains provisional: that gate found a pose-change fault
-and a missing approval mapping. Both fixes landed afterward but have not been
-retested on physical hardware. Hook-side tint/bell passed the old gate. Fixtures
-and current CI establish portable rules, not physical rendering or gestures.
+Fixtures and current CI establish portable rules, not physical rendering or gestures.
 Use the [terminal acceptance checklist](terminal-rendering.md#acceptance) before
 relying on an unclaimed combination. Dated raw measurements remain private evidence.
 
@@ -137,13 +133,9 @@ for attribution/convergence; native drawing does not depend on Familiar's observ
 
 ## OpenCode
 
-Relay's server plugin publishes lifecycle state; Familiar's TUI plugin reads
-intent.json. Its sidebar rectangle owns normal image placements, reasserted in
-the OpenTUI post-process frame callback. Timers only queue changes; they never
-stream alongside the frontend. Combining-diacritic placeholders are not portable
-through that layout path. TUI API integration is version-coupled; an isolated
-fixture does not replace real-OpenCode acceptance. Install server then renderer;
-JSONC/unverifiable entries require the [documented manual edits](install.md#opencode).
+Familiar has no OpenCode renderer. It still accepts relay's OpenCode events and rows,
+so a registry holding one stays readable and its session counts in attention and the
+desktop surfaces.
 
 ## pi
 
@@ -189,8 +181,6 @@ are Linux-only. Native urgency is separate from Familiar's attention markers.
 
 Graphics placements provide no Familiar hit-testing or independent mouse input.
 Claude and Codex own stdin; Familiar does not enable mouse capture there.
-OpenCode also owns frontend input; new interaction would require a separate
-feature through its APIs, not a Kitty-image click handler.
 
 ## Scope
 

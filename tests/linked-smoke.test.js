@@ -79,7 +79,7 @@ test('the macOS linked-command smoke rejects stale or malformed setup outputs an
       claude: validClaude,
       relay: JSON.stringify({
         schema: 1,
-        subscribers: ['familiar', 'familiar-opencode', 'familiar-teardown', 'familiar-teardown-codex'].map((name) => ({
+        subscribers: ['familiar', 'familiar-teardown', 'familiar-teardown-codex'].map((name) => ({
           name, role: 'observer', argv: ['/opt/familiar/bin/familiar', 'observe'],
         })),
       }),

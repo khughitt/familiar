@@ -267,7 +267,6 @@ one toast:
 - Claude: input (idle prompt), approval, error, completion — focused and unfocused.
 - Codex: root approval, worker approval (root marker survives worker activity), root
   completion, and a missing worker stop (withheld-completion diagnostic, no toast).
-- OpenCode: approval (closed by the reply), error, completion through `done → idle`.
 - Seen: visiting stops motion; requests stay static; errors and completions clear.
 - Dismissal: right click and the Alerts panel; a request arriving meanwhile survives.
 - Clicks during the 16 ms arrival and 200 ms pulse re-renders: repeat left and right

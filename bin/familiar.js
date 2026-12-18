@@ -57,9 +57,7 @@ export function resolveCommand(argv) {
     if (second === undefined || HELP_FLAGS.has(second)) return { command: null, args: [], help: first };
     if (!children.has(second)) throw usageError(`unknown ${first} command ${JSON.stringify(second)}`, first);
     const command = `${first} ${second}`;
-    if (HELP_FLAGS.has(tail[0])) return command === 'install opencode'
-      ? { command, args: [tail[0]], help: null }
-      : { command, args: [], help: command };
+    if (HELP_FLAGS.has(tail[0])) return { command, args: [], help: command };
     return { command, args: tail, help: null };
   }
   if (!ROOT_LEAVES.has(first)) throw usageError(`unknown command ${JSON.stringify(first)}`, 'root');
@@ -128,7 +126,6 @@ Explore
 Set up
   scheme set dark|light        Set the terminal colour scheme
   install pets                 Install every configured theme as Codex pets
-  install opencode             Install the OpenCode integration
   setup claude-code            Print Claude Code integration settings
   setup relay                  Print familiar's relay observer entries
 
@@ -355,11 +352,9 @@ Usage:
 
 Commands:
   pets            Install every configured theme as Codex pets
-  opencode        Install the OpenCode integration
 
 Examples:
   familiar install pets
-  familiar install opencode
 `,
   'install pets': `Compile the active theme into Codex native pets.
 

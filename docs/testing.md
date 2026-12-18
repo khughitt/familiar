@@ -60,10 +60,10 @@ push route then calls `just test`, and the fast push route calls `just test-fast
 maintenance code (`src/`, `bin/`, `scripts/`, the integrations) with
 `strictNullChecks`. `tests/tsconfig.json` covers the tests, their helpers and the test
 modules beside each integration, without it. Unchecked are the extensionless launchers
-in `bin/` and what the configs' `exclude` lists: the QML library
-`integrations/niri-desktop/logic.js`, which TypeScript cannot parse, and the OpenCode
-integration. The configs include whole directories, so a new `.js`, `.mjs` or `.ts`
-file there is checked from its first commit. Run `just check-code` after changing any of them.
+in `bin/` and the QML library `integrations/niri-desktop/logic.js`, which TypeScript
+cannot parse and `tsconfig.json` excludes. The configs include whole directories, so a
+new `.js`, `.mjs` or `.ts` file there is checked from its first commit. Run
+`just check-code` after changing any of them.
 
 Type a seam in JSDoc where the code is defined rather than suppressing an error at its
 caller: no `@ts-nocheck`, and `@ts-expect-error` only where a test passes a wrong type on

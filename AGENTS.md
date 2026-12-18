@@ -52,18 +52,17 @@ never edit them.
 ## Layout
 
 - `bin/`: launchers and CLI implementations; `src/`: the engine.
-- `integrations/`: Niri, Noctalia, OpenCode and pi plugins.
+- `integrations/`: Niri, Noctalia and pi plugins.
 - `tests/`: the suite; `scripts/test-runner.mjs` runs it in isolated workers.
 - `scripts/`: test and setup scripts.
 - `tools/`: exact copies of shared ops tooling (tools/README.md).
 
 ## Rules
 
-- `bin/familiar` and `bin/familiar-opencode` are launchers: they call
-  `requireDependencies()` from `src/deps.js` and then dynamically import the
-  implementation beside them (`bin/familiar.js`, `bin/familiar-opencode.js`). A missing
-  bare specifier fails at resolution, before any module runs, so a check inside those
-  files could never report it. Keep the launchers importing nothing but `src/deps.js`,
+- `bin/familiar` is a launcher: it calls `requireDependencies()` from `src/deps.js` and
+  then dynamically imports the implementation beside it (`bin/familiar.js`). A missing
+  bare specifier fails at resolution, before any module runs, so a check inside that
+  file could never report it. Keep the launcher importing nothing but `src/deps.js`,
   and add new CLI code to the `.js` implementations.
 - `bin/familiar.js` is the CLI's front door: parsing, help, completion and routing. It
   runs `observe` (every hook event, and SessionEnd under relay's tightest teardown budget)
