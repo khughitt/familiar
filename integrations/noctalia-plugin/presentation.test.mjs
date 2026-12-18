@@ -1,5 +1,5 @@
-// The Noctalia plugin's pure presentation against the Node producers it restates: every
-// production Luau module runs under the pinned Luau 0.743 runtime inside
+// The Noctalia plugin's pure presentation against the Node producers it restates. Its
+// production Luau runs under the pinned Luau 0.743 runtime inside
 // tests/fixtures/noctalia-host.luau, a mock of Noctalia's host. Fixtures are real:
 // attention states from the production reducer and store writer, and `familiar attention
 // status` output from the real CLI.

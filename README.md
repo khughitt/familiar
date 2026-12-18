@@ -74,7 +74,7 @@ names the default theme and maps families to themes. See [configuration](docs/co
 - `src/`: the engine: observation, theme loading, animation and rendering.
 - `integrations/`: Niri, Noctalia and OpenCode plugins.
 - `tests/`: the suite; `scripts/test-runner.mjs` runs it.
-- `scripts/`: test, setup and gate scripts.
+- `scripts/`: test and setup scripts.
 - `tools/`: shared tooling vendored from [ops](https://github.com/khughitt/ops)
   (see [tools/README.md](tools/README.md)).
 
@@ -85,7 +85,7 @@ names the default theme and maps families to themes. See [configuration](docs/co
 - [Desktop attention](docs/attention.md): the Niri popup, Noctalia workspace pills
   and toasts.
 - [Configuration](docs/configuration.md): themes, identity, roles and project colour.
-- [Terminal rendering](docs/terminal-rendering.md): emission and trace contract, acceptance limits.
+- [Terminal rendering](docs/terminal-rendering.md): emission contract, acceptance limits.
 - [Testing](docs/testing.md): focused tests, mandatory gates and hosted evidence.
 - [Desktop operations](docs/runbooks/desktop-attention.md): startup, recovery and rollback.
 
