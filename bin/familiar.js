@@ -610,8 +610,7 @@ async function statuslineCommand(args) {
   if (wrapped === null) {
     const { taskForSession } = await import('../src/render/term/stagesession.js');
     const warn = (message) => process.stderr.write(`familiar: statusline: ${message.replace(/[\r\n]+/g, ' ')}\n`);
-    /** @type {import('../src/render/term/statusfields.js').TaskClaim} */
-    let shown = null;
+    let shown = /** @type {import('../src/render/term/statusfields.js').TaskClaim | null} */ (null);
     fields = readFields(payload, {
       taskOf: (live) => taskForSession({ stateDir: p.stateDir, sessionId, claim: live, now: at, warn }),
       stageOf: (task) => {

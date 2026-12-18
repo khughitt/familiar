@@ -6,9 +6,8 @@
     "strictNullChecks": false
   },
   "include": [
-    "**/*.js",
-    "**/*.mjs",
-    "../integrations/**/*.mjs",
+    "**/*",
+    "../integrations/**/*.test.*",
     "../integrations/pi/host.d.ts"
   ],
   "exclude": [

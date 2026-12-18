@@ -14,13 +14,14 @@
     "types": ["node"]
   },
   "include": [
-    "src/**/*.js",
-    "bin/*.js",
-    "scripts/**/*.mjs",
-    "integrations/**/*.js",
-    "integrations/**/*.ts"
+    "src",
+    "bin",
+    "scripts",
+    "integrations"
   ],
   "exclude": [
+    // Checked by tests/tsconfig.json.
+    "integrations/**/*.test.*",
     // QML's .pragma library directive is outside TypeScript's grammar, so this file can never
     // join the program; logic.test.mjs types what it loads from it.
     "integrations/niri-desktop/logic.js",
