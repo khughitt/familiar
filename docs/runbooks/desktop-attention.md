@@ -220,8 +220,9 @@ From here until notification suppression both the coordinator and the harnesses'
 can announce the same event: expect duplicates in that window, and keep it short by
 having the reviewed notification-setting change ready to apply right after readiness passes.
 
-A transient unit does not survive a reboot or a new Niri session. Making it start with
-the desktop (and removing the old `spawn-sh-at-startup` line) is the dotfiles change.
+A transient unit does not survive a reboot or a new Niri session. To start it with the
+desktop, change your own startup configuration and remove the `spawn-sh-at-startup` line
+that starts the watcher there.
 
 ## Plugin setup
 
@@ -297,7 +298,7 @@ one toast:
   click latency.
 
 Obtain approval for the desktop window and record each result, harness/terminal
-versions and captured evidence with the operation. No new native run is claimed here. A duplicate native and familiar toast,
+versions and captured evidence with the operation. A duplicate native and familiar toast,
 a missed request marker, or an undetected dead coordinator fails acceptance.
 
 ## Restart and upgrade
@@ -332,7 +333,7 @@ stop_and_wait() {  # stop_and_wait <pid>
    systemctl --user restart familiar-attention
    ```
 
-   Where only the Niri-started watcher runs (a SIGTERM is now a clean stop that nothing
+   Where only the Niri-started watcher runs (a SIGTERM is a clean stop that nothing
    restarts), stop it and relaunch it through Niri:
 
    ```sh
@@ -381,8 +382,8 @@ familiar attention status | jq -r '.health.status, .health.crashes'
 On the first schema-1 upgrade, expect one coordinator log line containing
 `health record unusable; crash history reset`. A missing record starts empty without
 that line; a restart after an unclean exit may legitimately report a nonzero crash
-count. Downgrading across the heartbeat schema boundary crosses the same schema boundary in reverse
-and requires the same three restarts immediately after the downgrade.
+count. Downgrading crosses the same schema boundary in reverse and requires the same
+three restarts immediately after the downgrade.
 
 ## Corrupt-state recovery
 

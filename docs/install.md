@@ -40,8 +40,8 @@ above. Relay finds subscriber commands only in the directories the subscriber fi
 command in it.
 
 `theme add` accepts a public HTTPS repository or a local directory. It copies only
-`theme.yaml`, licence files and each member's sprite directory, validates that copy
-and atomically installs it under `~/.config/familiar/themes/<id>`. Checkout docs,
+`theme.yaml`, licence files and the members' and world's image directories, validates
+that copy and atomically installs it under `~/.config/familiar/themes/<id>`. Checkout docs,
 workspaces and build output are excluded. A second add refuses unless replacing.
 
 Each install writes a receipt under `~/.config/familiar/theme-receipts/<id>.json`
@@ -231,7 +231,7 @@ Existing guard subscribers may also require `--evidence`.
 
 ## Claude Code
 
-Familiar's Claude Code settings fragment now carries only its status line:
+Familiar's Claude Code settings fragment carries only its status line:
 
 ```sh
 "$FAMILIAR_BIN" setup claude-code
