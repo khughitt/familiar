@@ -1,7 +1,6 @@
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  planCodexProjectForPath, applyCodexProjectSync, configText, EXCLUDE, lstatIfPresent,
+  planCodexProjectForPath, applyCodexProjectSync, configText, EXCLUDE, inspectCodexConfig,
 } from './codex.js';
 import { petUsable } from './pet-stamp.js';
 
@@ -47,56 +46,18 @@ export async function convergeCodexProject({
     };
   }
 
-  // TYPE-CHECK BEFORE OPENING. readFileSync on a FIFO blocks forever and this
-  // code has no timeout of its own, so the path is lstat'd before it is read.
-  // None of this spawns a process.
-  const configDir = join(repoRoot, '.codex');
-  const dirStat = lstatIfPresent(configDir);
-  if (dirStat?.isSymbolicLink()) {
-    return {
-      changed: false, member, outcome: 'error',
-      reason: `refusing symlinked Codex config directory ${configDir}`,
-    };
+  // The one inspection, before the planner: it spawns no process, so a config that already
+  // names this pair costs no git. The zero-byte `.codex` marker reads as no text and goes on
+  // to the planner, which has the git it needs to decide whether that marker is tracked.
+  let inspected;
+  try {
+    inspected = inspectCodexConfig(repoRoot);
+  } catch (error) {
+    return { changed: false, member, outcome: 'error', reason: `${target}: ${error.message}` };
   }
-
-  // The zero-byte `.codex` FILE is a marker the full planner migrates into a
-  // directory (assertConfigTarget's allowEmptyMarker). Reading through it would
-  // yield ENOTDIR and turn a supported migration into a reported error, so hand
-  // it straight to the write path -- which knows how, and has the git it needs
-  // to decide whether that marker is tracked.
-  const emptyMarker = Boolean(dirStat?.isFile() && dirStat.size === 0);
-  if (dirStat && !dirStat.isDirectory() && !emptyMarker) {
-    return {
-      changed: false, member, outcome: 'error',
-      reason: `Codex config path is not a directory: ${configDir}`,
-    };
-  }
-
-  if (!emptyMarker) {
-    const fileStat = lstatIfPresent(target);
-    if (fileStat?.isSymbolicLink()) {
-      return {
-        changed: false, member, outcome: 'error',
-        reason: `refusing symlinked project config ${target}`,
-      };
-    }
-    if (fileStat && !fileStat.isFile()) {
-      return {
-        changed: false, member, outcome: 'error',
-        reason: `Codex project config is not a regular file: ${target}`,
-      };
-    }
-    let current = null;
-    if (fileStat) {
-      try {
-        current = readFileSync(target, 'utf8');
-      } catch (error) {
-        return { changed: false, member, outcome: 'error', reason: `${target}: ${error.message}` };
-      }
-    }
-    if (current === configText({ themeId, memberId: member })) {
-      return { changed: false, member, outcome: 'unchanged' };
-    }
+  if (inspected.refusal) return { changed: false, member, outcome: 'error', reason: inspected.refusal };
+  if (inspected.text === configText({ themeId, memberId: member })) {
+    return { changed: false, member, outcome: 'unchanged' };
   }
 
   let planned;

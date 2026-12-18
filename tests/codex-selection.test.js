@@ -3,12 +3,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  mkdtempSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync,
+  chmodSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync,
 } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { homedir, tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { codexSelection } from '../src/install/codex-selection.js';
-import { configText } from '../src/install/codex.js';
+import { convergeCodexProject } from '../src/install/codex-converge.js';
+import { codexHomePath, configText } from '../src/install/codex.js';
 import { stampFor, STAMP_FILE } from '../src/install/pet-stamp.js';
 import { SPRITESHEET_PATH, FRAME, petId } from '../src/render/codex/pets.js';
 import { git, initRepo } from './fixtures/git-worktree.mjs';
@@ -163,12 +164,71 @@ test('a repository whose project config is the user-wide one says so', (t) => {
   assert.deepEqual([result.state, result.reason], ['user-wide', 'its Codex config is the user-wide one']);
 });
 
+// What convergence says about the same file, so the two are compared rather than restated.
+const converge = (root, codexHome) => convergeCodexProject({
+  repoRoot: root, themeId: THEME, member: 'beta', catalog: { identities: [] }, themes: null,
+  petsDir: join(codexHome, 'pets'),
+});
+
+// A repository whose `.codex` is the Codex home itself, with this pet compiled in it.
+function homeRooted(t) {
+  const root = repo(t);
+  const home = join(root, '.codex');
+  mkdirSync(home);
+  renameSync(join(petsWith(t, 'beta'), 'pets'), join(home, 'pets'));
+  return { root, home };
+}
+
+// The user-wide skip is the planner's, which convergence reaches after the refusals and the
+// exact-selection check.
+test('a symlinked or already correct user-wide config reads as convergence reads it', async (t) => {
+  const linked = homeRooted(t);
+  const elsewhere = join(temp(t, 'elsewhere'), 'config.toml');
+  writeFileSync(elsewhere, 'model = "o3"\n');
+  symlinkSync(elsewhere, join(linked.home, 'config.toml'));
+  const refused = select(linked.root, linked.home);
+  assert.deepEqual([refused.state, refused.reason],
+    ['unmanaged', `refusing symlinked project config ${join(linked.home, 'config.toml')}`]);
+  const convergence = await converge(linked.root, linked.home);
+  assert.deepEqual([convergence.outcome, convergence.reason], ['error', refused.reason]);
+
+  const exact = homeRooted(t);
+  withConfig(exact.root, configText({ themeId: THEME, memberId: 'beta' }));
+  assert.equal(select(exact.root, exact.home).state, 'selected');
+  assert.equal((await converge(exact.root, exact.home)).outcome, 'unchanged');
+});
+
 // The planner refuses to migrate a `.codex` marker Git tracks, so the advice to sync would fail.
-test('a tracked empty .codex marker is the user\'s, not absent', (t) => {
+test('a tracked empty .codex marker is refused in convergence\'s words, not absent', async (t) => {
   const root = repo(t);
   writeFileSync(join(root, '.codex'), '');
   git(root, ['add', '-f', '.codex']);
-  const result = select(root, petsWith(t, 'beta'));
+  const pets = petsWith(t, 'beta');
+  const result = select(root, pets);
   assert.deepEqual([result.state, result.reason],
-    ['tracked', `project config is tracked by Git; set it yourself: ${join(root, '.codex')}`]);
+    ['tracked', `Codex config path is not a directory: ${join(root, '.codex')}`]);
+  const convergence = await converge(root, pets);
+  assert.deepEqual([convergence.outcome, convergence.reason], ['error', result.reason]);
+});
+
+// An unreadable file is a fault of the machine, not a state of the selection: convergence
+// returns it, since it runs inside a hook, and a foreground command throws it.
+test('an unreadable config is an error outcome to convergence and a throw to whoami',
+  { skip: process.getuid?.() === 0 && 'root reads any file' }, async (t) => {
+    const root = repo(t);
+    const target = join(root, '.codex', 'config.toml');
+    withConfig(root, 'model = "o3"\n');
+    chmodSync(target, 0);
+    const pets = petsWith(t, 'beta');
+    assert.throws(() => select(root, pets), { code: 'EACCES' });
+    const convergence = await converge(root, pets);
+    assert.equal(convergence.outcome, 'error');
+    assert.ok(convergence.reason.startsWith(`${target}: EACCES`), convergence.reason);
+  });
+
+// The planner, whoami and the pets directory compare and join this path, so it is one value.
+test('the Codex home is CODEX_HOME made absolute, or ~/.codex', () => {
+  assert.equal(codexHomePath({ CODEX_HOME: 'relative/home' }), resolve('relative/home'));
+  assert.equal(codexHomePath({ CODEX_HOME: '/srv/codex' }), '/srv/codex');
+  assert.equal(codexHomePath({}), join(homedir(), '.codex'));
 });
