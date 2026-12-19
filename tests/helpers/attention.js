@@ -47,13 +47,13 @@ export function nativeEvent(harness, native, { session, worker, background, exec
 }
 
 // The registry rows relay would hold after applying events, using relay's adapters for
-// every state reduction. Only the bookkeeping a test needs is modelled.
+// current state reductions. Only the bookkeeping a test needs is modelled.
 /** @param {{now?: () => number}} [options] */
 export function createRegistry({ now = () => 1000 } = {}) {
   const rows = new Map();
   return {
     rows: () => [...rows.values()].map((row) => structuredClone(row)),
-    apply(event, { process = handle() } = {}) {
+    apply(event, { process = handle(), storedInput = false } = {}) {
       const adapter = adapterFor(event.harness);
       const level = adapter.stateForEvent(event.nativeEvent);
       if (level === null) {
@@ -62,10 +62,13 @@ export function createRegistry({ now = () => 1000 } = {}) {
       }
       const previous = rows.get(event.agentId);
       const background = event.background === undefined ? previous?.background : event.background ?? undefined;
-      const state = adapter.reduceState(level, previous?.state ?? null, { background });
+      // Old Claude registries could contain needs-input after idle_prompt.
+      // Exercise those stored rows even with a producer that keeps the prior state.
+      if (storedInput && event.nativeEvent !== 'Notification:idle_prompt') throw new Error('expected idle prompt');
+      const state = storedInput ? 'needs-input' : adapter.reduceState(level, previous?.state ?? null, { background });
       rows.set(event.agentId, {
         id: event.agentId, harness: event.harness, sessionId: event.sessionId,
-        scope: event.harness === 'opencode' ? 'process' : event.root === undefined ? 'session' : 'worker',
+        scope: event.root === undefined ? 'session' : 'worker',
         ...(event.root === undefined ? {} : { root: event.root }),
         ...(background === undefined ? {} : { background }),
         process: previous?.process ?? process, cwd: CWD, repoRoot: CWD, remote: null,

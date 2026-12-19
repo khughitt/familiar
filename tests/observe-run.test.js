@@ -826,3 +826,28 @@ test('an ended session whose holders are all gone is not reset', async (t) => {
   await f.run(null);
   assert.equal(f.emitted.length, 0);
 });
+
+test('reconciliation round-trips historical process rows with current sessions and attention', async t => {
+  const f = await fixture(t);
+  const snapshot = await f.publish(event());
+  await f.run();
+  const id = 'opencode:opencode:42', sessionId = 'opencode:42';
+  const historical = { ...snapshot.agents['claude-code:s'], id, sessionId, harness: 'opencode', scope: 'process' };
+  snapshot.agents[id] = historical;
+  snapshot.revision++;
+  await writeFile(f.relayPaths.agentsPath, JSON.stringify(snapshot));
+  const stored = await readSessions(f.paths.sessionsPath);
+  const current = stored.sessions.s;
+  stored.sessions[sessionId] = { ...current, sessionId, agentId: id, harness: 'opencode',
+    basis: { ...current.basis, agentId: id }, seq: current.seq + 1 };
+  await writeFile(f.paths.sessionsPath, JSON.stringify(stored));
+  for (let pass = 0; pass < 2; pass++) {
+    assert.deepEqual(await f.deps.relay.readSnapshot(), snapshot);
+    await reconcile({ deps: f.deps });
+    const sessions = (await readSessions(f.paths.sessionsPath)).sessions;
+    assert.equal(sessions[sessionId].harness, 'opencode');
+    assert.equal(sessions.s.harness, 'claude-code');
+    const attention = await readAttention(f.paths);
+    assert.deepEqual(Object.values(attention.sources).map(s => s.agentId).sort(), ['claude-code:s', id]);
+  }
+});

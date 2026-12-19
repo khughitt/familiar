@@ -394,8 +394,11 @@ operation record if needed for diagnosis, then remove only
 state files and the relay registry intact. The next relay observation or reconcile
 restores current requests as static markers, without popups, toasts or historical
 completions. Confirm that observation succeeded and the requests appear; if none is
-expected soon, trigger relay's normal reconcile with `relay reap` (requires the
-familiar reconcile observer entry from `familiar setup relay` to be installed).
+expected soon, run `"$RELAY_BIN" reap --subscribers "$SUBSCRIBERS"` with the
+absolute private file containing the reconcile observer from `familiar setup relay`.
+Verify the observer diagnostics and projection. For an older release that rejects
+the flag, retain the previous config-home selection and its matching recipe. See
+[installation and upgrade](../install.md).
 
 ## Rollback
 

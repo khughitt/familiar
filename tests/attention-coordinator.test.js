@@ -209,7 +209,7 @@ async function harness(t, { dnd = () => 'off', send = async () => {}, windows = 
   // What relay and the observer would do: publish a row and capture it.
   const capture = async (harnessName, native, ids, pid) => {
     const event = nativeEvent(harnessName, native, ids);
-    registry.apply(event, { process: handle(pid) });
+    registry.apply(event, { process: handle(pid), storedInput: ids.storedInput });
     revision += 1;
     await mutateAttention({ paths }, async (state) => reduceAttention(state, {
       type: 'observe', snapshot: snapshotOf(registry.rows(), { revision }), envelope: null, now: clock.now(),
@@ -712,7 +712,7 @@ test('a toast about one identified agent carries its close-up; a grouped toast c
   await writeIdentities(h, ['a', 'b', 'c']);
   await h.boot();
   await h.capture('claude-code', 'UserPromptSubmit', { session: 'a' }, 101);
-  await h.capture('claude-code', 'Notification:idle_prompt', { session: 'a' }, 101);
+  await h.capture('claude-code', 'Notification:idle_prompt', { storedInput: true, session: 'a' }, 101);
   await h.capture('codex', 'PermissionRequest', { session: 'b' }, 201);
   await h.capture('codex', 'PermissionRequest', { session: 'c' }, 301);
   h.touch('attention.json');
@@ -1249,7 +1249,7 @@ for (const [change, expected] of [
     await mkdir(dirname(h.paths.intentPath), { recursive: true });
     const lock = h.deps.lockWith;
     h.deps.lockWith = async (path, fn, options) => {
-      if (race && path === h.paths.presentationLockPath && episodeOf(await h.state(), 'opencode:a').delivery.toast.status === 'delivered') {
+      if (race && path === h.paths.presentationLockPath && episodeOf(await h.state(), 'claude-code:a').delivery.toast.status === 'delivered') {
         race = false;
         await mutateAttention({ paths: h.paths }, async (state) => reduceAttention(state, {
           type: 'dismiss', ids: [episodeOf(state, 'codex:c').id], now: h.clock.now(),
@@ -1259,7 +1259,7 @@ for (const [change, expected] of [
     };
     await writeIdentities(h, ['b', 'c', 'd']);
     await h.boot();
-    await h.capture('opencode', 'session.error', { session: 'a' }, 101);
+    await h.capture('claude-code', 'StopFailure', { session: 'a' }, 101);
     for (const [session, pid] of [['b', 201], ['c', 301], ['d', 401]]) {
       if (change === 'finished') await h.capture('codex', 'UserPromptSubmit', { session }, pid);
       await h.capture('codex', change === 'finished' ? 'Stop' : 'PermissionRequest', { session }, pid);

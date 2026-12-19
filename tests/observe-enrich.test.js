@@ -123,7 +123,7 @@ test('wrapped agent on Darwin ttys stops at a different controlling tty or null'
 
 test('relay ancestry fixtures keep session proof separate from the rendered terminal', async () => {
   for (const name of ['background-daemon-under-interactive', 'nested-headless-claude', 'version-binary-interactive',
-    'version-session-under-interactive', 'darwin-codex', 'darwin-opencode', 'interactive-agy']) {
+    'version-session-under-interactive', 'darwin-codex', 'interactive-agy']) {
     const { args, calls } = fixture(name);
     const chain = chains.find((entry) => entry.name === name);
     const result = await prepareEnrichment(args);

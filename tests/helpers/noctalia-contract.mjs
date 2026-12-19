@@ -35,11 +35,11 @@ export function attentionScene() {
   t.observe([]);
   const send = (harness, native, ids) => {
     const event = nativeEvent(harness, native, ids);
-    r.apply(event);
+    r.apply(event, { storedInput: ids.storedInput });
     t.observe(r.rows(), event);
   };
   send('codex', 'PermissionRequest', { session: 'a' });
-  send('claude-code', 'Notification:idle_prompt', { session: 'b' });
+  send('claude-code', 'Notification:idle_prompt', { storedInput: true, session: 'b' });
   send('codex', 'UserPromptSubmit', { session: 'c' });
   send('codex', 'SubagentStart', { session: 'c', worker: 'w1' });
   send('codex', 'PermissionRequest', { session: 'c', worker: 'w1' });

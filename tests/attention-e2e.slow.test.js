@@ -134,6 +134,13 @@ async function world(t, { inspectLock = () => {} } = {}) {
     const event = normalizeEvent(harness, native, JSON.stringify(data));
     const result = await applyEvent(event, { paths: relayPaths, processOps, resolveSessionPid: () => host.agent,
       gitContext: async () => ({ remote: null, repoRoot: null }) });
+    // Feed the observer a stored pre-change Claude input row. Newer idle
+    // notifications preserve the prior state instead of producing that row.
+    if (ids.storedInput) {
+      const snapshot = structuredClone(result.snapshot);
+      snapshot.agents[event.agentId].state = 'needs-input';
+      writeFileSync(relayPaths.agentsPath, JSON.stringify(snapshot));
+    }
     const envelope = { schema: 1, type: 'event', subscriber: 'familiar', event: { ...event, tool: event.tool ? { name: event.tool.name } : null },
       registry: { generation: result.snapshot?.generation ?? null, revision: result.snapshot?.revision ?? null }, changed: true, reaped: [] };
     return observe({ text: JSON.stringify(envelope), deps });
@@ -242,14 +249,14 @@ test('one marker, one popup and one toast per episode, through repeat, rename, r
   await w.startCoordinator();
   const popup = popupConsumer(w);
   assert.equal(await popup.step(), 'attached');
-  // One event per capability each harness actually reports.
+  // Exercise current events alongside a stored Claude input request.
   const events = [
     ['claude-code', 'Notification:permission_prompt', { session: 'a' }, w.t1],
-    ['claude-code', 'Notification:idle_prompt', { session: 'b' }, w.t1],
+    ['claude-code', 'Notification:idle_prompt', { storedInput: true, session: 'b' }, w.t1],
     ['codex', 'UserPromptSubmit', { session: 'c' }, w.t2],
     ['codex', 'SubagentStart', { session: 'c', worker: 'w1' }, w.t2],
     ['codex', 'PermissionRequest', { session: 'c', worker: 'w1' }, w.t2],
-    ['opencode', 'session.error', { session: 'o' }, w.t2],
+    ['claude-code', 'StopFailure', { session: 'o' }, w.t2],
     ['codex', 'UserPromptSubmit', { session: 'd' }, w.t2],
     ['codex', 'Stop', { session: 'd' }, w.t2],
   ];

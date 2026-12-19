@@ -133,10 +133,11 @@ for attribution/convergence; native drawing does not depend on Familiar's observ
 
 ## OpenCode
 
-Familiar has no OpenCode renderer. It still accepts relay's OpenCode events and rows,
-so a registry holding one stays readable and its session counts in attention and the
-desktop surfaces. Timely alerts need a relay subscriber that runs `familiar observe` on
-those events; without one, an OpenCode row is read only when something else observes.
+Familiar has no OpenCode renderer. Existing process rows remain readable alongside
+active sessions in `agents.json`, `sessions.json` and `attention.json`. They can
+still contribute to desktop attention during reconciliation. Relay releases that
+retire the v1 adapter no longer publish these events. Omit `familiar-opencode`
+from new files and use [standalone reconciliation](install.md) with the matching release.
 
 ## pi
 

@@ -208,11 +208,18 @@ accepts both envelope versions.
 The generated snapshot observers include Claude Stop background facts and
 Codex worker events.
 
-`relay reap` reads the default `relay/subscribers.json` under its config home.
-To use it with schema 3 while retaining a default of an earlier schema, give the reaper a
-separate `XDG_CONFIG_HOME` with the schema-3 document at that default relative
-path. Keep the relay state location the same. The scheduled
-`familiar reap` jobs below read the registry directly.
+For standalone reconciliation with a Relay release that accepts `reap --subscribers`,
+use the absolute paths selected above and keep the same Relay state directory.
+
+```sh
+"$RELAY_BIN" reap --subscribers "$SUBSCRIBERS"
+```
+
+Check stderr for observer failures even on exit 0 and verify Familiar's projection.
+Keep the matching file and command together. Older releases including v0.14.0
+read `relay/subscribers.json` under their config home and reject the flag.
+Keep their previous `XDG_CONFIG_HOME` selection until upgrading. The scheduled
+`familiar reap` jobs below use the registry directly and need no subscriber file.
 
 Relay's installer plans by default. Inspect the JSON plan, then repeat the same
 arguments with `--apply --artifact <file>` to write the configuration and save a
@@ -429,15 +436,17 @@ status lines or services. Never bypass its drift refusal.
 
 ## Upgrade
 
-Only existing installs using pre-relay hooks, spec-version 1 themes or the OpenCode
-renderer need this section. A fresh installation follows the steps above.
+When upgrading to explicit subscriber files, save a new private schema-3 document,
+update any flagless hook or reaper commands and retain the old executable, settings
+and subscriber file together for rollback. Never overwrite the previous deployment.
+Restore its command and file selection with its release if you roll back.
 
 Familiar no longer ships an OpenCode renderer. If `familiar install opencode` ran on a
 host, first remove the plugin entry ending in `integrations/opencode/sprite-plugin.tsx`
 from OpenCode's `tui.json` or `tui.jsonc`: the global one, and any under a project's
-`.opencode/` or another directory the installer was pointed at. The `familiar-opencode`
-entry in relay's `subscribers.json` runs `familiar observe`, which still works. Keep it
-for timely desktop alerts from OpenCode sessions, or remove it to stop them.
+`.opencode/` or another directory the installer was pointed at. Omit `familiar-opencode` from new subscriber files.
+Relay releases without the v1 adapter reject that selector. Leave historical
+registry, session and attention rows intact.
 After updating, delete the `familiar-opencode` link `npm link` made, which npm leaves
 dangling: `rm "$(npm prefix -g)/bin/familiar-opencode"`.
 

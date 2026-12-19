@@ -50,11 +50,11 @@ test('setup observers fit the relay installer budgets', () => {
     assert.equal(observer.registry, 'snapshot');
     assert.deepEqual(observer.argv, ['familiar', 'observe']);
   }
-  for (const harness of ['claude-code', 'codex', 'opencode']) {
+  for (const harness of ['claude-code', 'codex']) {
     for (const [nativeEvent, { kind }] of Object.entries(adapterFor(harness).hookEvents)) {
       const outerMs = nativeEvent === 'SessionEnd' ? (harness === 'claude-code' ? 60000 : 3000) : undefined;
       const observers = checkBudget(config, budgetFor({ harness, nativeEvent, outerMs }), { harness, kind, nativeEvent });
-      if (harness === 'opencode' || (harness === 'codex' && nativeEvent === 'SessionEnd')
+      if ((harness === 'codex' && nativeEvent === 'SessionEnd')
         || ['after-tool', 'tool-error', 'model-change', 'compact-start', 'compact-end'].includes(kind)
         || (harness === 'claude-code' && ['child-start', 'child-stop'].includes(kind))) {
         assert.deepEqual(observers, [], `${harness} ${nativeEvent}`);

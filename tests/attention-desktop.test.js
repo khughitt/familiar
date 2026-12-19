@@ -35,7 +35,7 @@ function scene() {
   t.observe([]);
   const send = (harness, native, ids, pid) => {
     const event = nativeEvent(harness, native, ids);
-    r.apply(event, { process: handle(pid) });
+    r.apply(event, { process: handle(pid), storedInput: ids.storedInput });
     t.observe(r.rows(), event);
   };
   return { t, send };
@@ -99,7 +99,7 @@ function summarised({ focused = '9', mapped = true } = {}) {
   const { t, send } = scene();
   send('codex', 'UserPromptSubmit', { session: 's1' }, 101);
   send('codex', 'Stop', { session: 's1' }, 101);
-  send('claude-code', 'Notification:idle_prompt', { session: 's2' }, 201);
+  send('claude-code', 'Notification:idle_prompt', { storedInput: true, session: 's2' }, 201);
   send('claude-code', 'Notification:permission_prompt', { session: 's2' }, 201);
   const windows = mapped ? [{ id: 5, pid: 100, workspace_id: 2 }, { id: 6, pid: 200, workspace_id: 2 }] : [];
   const desktop = project(t, { windows, workspaces: [workspace('2', { focused: focused === '2' }), workspace('9', { focused: focused === '9' })] });
@@ -119,7 +119,7 @@ test('priority is error, approval, input, completion; ties go to the newest epis
   const { t, send } = scene();
   send('codex', 'UserPromptSubmit', { session: 's1' }, 101);
   send('codex', 'Stop', { session: 's1' }, 101);
-  send('opencode', 'session.error', { session: 's2' }, 201);
+  send('claude-code', 'StopFailure', { session: 's2' }, 201);
   const windows = [{ id: 5, pid: 100, workspace_id: 2 }, { id: 6, pid: 200, workspace_id: 2 }];
   const state = apply(t, project(t, { windows, workspaces: [workspace('2'), workspace('9', { focused: true })] }));
   assert.equal(attentionByWorkspace(state).workspaces['2'].kind, 'error');
@@ -133,7 +133,7 @@ test('priority is error, approval, input, completion; ties go to the newest epis
 test('seen errors and completions clear; seen requests stay; dismissed ones leave the count', () => {
   const { t, send } = scene();
   send('codex', 'PermissionRequest', { session: 's1' }, 101);
-  send('opencode', 'session.error', { session: 's2' }, 201);
+  send('claude-code', 'StopFailure', { session: 's2' }, 201);
   const windows = [{ id: 5, pid: 100, workspace_id: 2 }, { id: 6, pid: 200, workspace_id: 2 }];
   const seen = apply(t, project(t, { windows, workspaces: [workspace('2', { focused: true })] }));
   const view = attentionByWorkspace(seen).workspaces['2'];
@@ -209,8 +209,8 @@ test('a worker approval while the root shows working uses the approval pose and 
 
 test('an unseen error after the art expired still uses the error pose', async () => {
   const { t, send } = scene();
-  send('opencode', 'session.error', { session: 's2' }, 201);
-  const id = t.episodesOf('opencode:s2')[0].id;
+  send('claude-code', 'StopFailure', { session: 's2' }, 201);
+  const id = t.episodesOf('claude-code:s2')[0].id;
   const expired = intentFor('s2', { state: 'idle', sprite: { terminal: '/elsewhere/idle.png' } });
   const { presentations } = await resolvePresentations({ state: t.state, intent: expired, loadContext: async () => ctx });
   assert.equal(presentations[id].pose, 'error');
@@ -270,9 +270,9 @@ test('each episode takes art from its identity\'s theme, and an uninstalled them
 
   const { t: trace, send } = scene();
   send('codex', 'PermissionRequest', { session: 's1' }, 101);
-  send('opencode', 'session.error', { session: 's2' }, 201);
+  send('claude-code', 'StopFailure', { session: 's2' }, 201);
   const forestId = trace.episodesOf('codex:s1')[0].id;
-  const missingId = trace.episodesOf('opencode:s2')[0].id;
+  const missingId = trace.episodesOf('claude-code:s2')[0].id;
   const identity = (theme) => ({ identity: { theme, member: 'ginger', label: 'Ginger', project: 'repo', slot: 0 } });
   const intent = { ...intentFor('s1', identity('forest')), ...intentFor('s2', identity('x')) };
   let contexts = 0;
@@ -289,7 +289,7 @@ test('each episode takes art from its identity\'s theme, and an uninstalled them
 test('presentation loads the themes its open episodes name in one call', async () => {
   const { t, send } = scene();
   send('codex', 'PermissionRequest', { session: 's1' }, 101);
-  send('opencode', 'session.error', { session: 's2' }, 201);
+  send('claude-code', 'StopFailure', { session: 's2' }, 201);
   const themes = preloadedThemes({ fixture: pack });
   const intent = { ...intentFor('s1'), ...intentFor('s2') };
   const { diagnostics } = await resolvePresentations({ state: t.state, intent, loadContext: async () => ({ ...ctx, themes }) });
@@ -313,7 +313,7 @@ test('an identified episode presents the close-up for its own pose', async (t) =
   const { profileDir, context } = await profiled(t);
   const { t: trace, send } = scene();
   send('claude-code', 'UserPromptSubmit', { session: 's1' }, 101);
-  send('claude-code', 'Notification:idle_prompt', { session: 's1' }, 101);
+  send('claude-code', 'Notification:idle_prompt', { storedInput: true, session: 's1' }, 101);
   send('codex', 'UserPromptSubmit', { session: 's2' }, 201);
   send('codex', 'Stop', { session: 's2' }, 201);
   const input = trace.episodesOf('claude-code:s1')[0];

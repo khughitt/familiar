@@ -15,12 +15,12 @@ function scenario() {
   /**
    * @param {string} harness
    * @param {string} native
-   * @param {object} [ids]
+   * @param {{session?:string, worker?:string, storedInput?:boolean, background?:any, executionNum?:number, fullyIdle?:boolean}} [ids]
    * @param {{process?: any}} [options]
    */
   const send = (harness, native, ids = {}, { process } = {}) => {
     const event = nativeEvent(harness, native, ids);
-    r.apply(event, { process });
+    r.apply(event, { process, storedInput: ids.storedInput });
     return t.observe(r.rows(), event);
   };
   return { t, r, send };
@@ -190,26 +190,26 @@ test('a source without process identity gets a new incarnation after it disappea
 
 // --- completed turns ---------------------------------------------------------------
 
-test('OpenCode working → done → idle → idle keeps one completed turn through restart', () => {
+test('pi working → done → idle → idle keeps one completed turn through restart', () => {
   const { t, send } = scenario();
-  send('opencode', 'init', { session: 'oc' });
-  send('opencode', 'session.busy', { session: 'oc' });
-  send('opencode', 'session.idle', { session: 'oc' });
-  const completed = only(t.episodesOf('opencode:oc'));
+  send('pi', 'session_start', { session: 'oc' });
+  send('pi', 'agent_start', { session: 'oc' });
+  send('pi', 'agent_settled', { session: 'oc' });
+  const completed = only(t.episodesOf('pi:oc'));
   assert.equal(completed.kind, 'completion');
-  const rootKey = t.sourceKeyOf('opencode:oc');
-  t.desktop({ focused: '1', origins: { 'opencode:oc': '2' } });
+  const rootKey = t.sourceKeyOf('pi:oc');
+  t.desktop({ focused: '1', origins: { 'pi:oc': '2' } });
   t.claim('toast', 'coordinator-1', 'tok');
   t.finish('toast', 'tok', 'delivered');
-  send('opencode', 'session.idle', { session: 'oc' });
-  send('opencode', 'session.idle', { session: 'oc' });
+  send('pi', 'agent_settled:aborted', { session: 'oc' });
+  send('pi', 'agent_settled:aborted', { session: 'oc' });
   t.restart();
   const afterPassiveIdle = t.state;
   assert.equal(afterPassiveIdle.turns[rootKey].episodeId, completed.id);
   assert.equal(afterPassiveIdle.episodes[completed.id].closed, false);
   assert.equal(afterPassiveIdle.episodes[completed.id].delivery.toast.status, 'delivered');
   assert.equal(t.claim('toast', 'coordinator-2', 'tok-2').ids.length, 0);
-  send('opencode', 'session.busy', { session: 'oc' });
+  send('pi', 'agent_start', { session: 'oc' });
   assert.equal(t.state.episodes[completed.id].closed, true);
   assert.equal(Object.hasOwn(t.state.turns, rootKey), false);
 });
@@ -323,7 +323,7 @@ test('an agy in-flight hold outlasts unrelated observations and ends at its row\
 });
 
 // Claude Code starts another turn when a background shell or monitor ends, so a Stop that
-// leaves one running has not finished the work; relay's row reads done all the same.
+// leaves one running has not finished the work; the older relay pin still reports done.
 const inFlight = (...types) => types.map((type, i) => ({ id: `t${i}`, type, status: 'running', description: 'work' }));
 
 test('a Claude Stop with a shell or monitor still running opens no completion until one ends with none', () => {
@@ -387,24 +387,25 @@ test('a repeated Stop from a harness that reports working is not a second comple
   assert.equal(completed.closed, false);
 });
 
-test('OpenCode init → idle and error → idle are not completions', () => {
-  const { t, send } = scenario();
-  send('opencode', 'init', { session: 'oc' });
-  send('opencode', 'session.idle', { session: 'oc' });
-  assert.equal(t.episodesOf('opencode:oc').length, 0);
-  send('opencode', 'session.busy', { session: 'oc' });
-  send('opencode', 'session.error', { session: 'oc' });
-  send('opencode', 'session.idle', { session: 'oc' });
-  const episodes = t.episodesOf('opencode:oc');
-  assert.deepEqual(episodes.map((episode) => [episode.kind, episode.closed]), [['error', false]]);
+test('historical OpenCode idle and repeated error snapshots never create a completion', () => {
+  const { t } = scenario();
+  const id = 'opencode:opencode:42';
+  const row = { id, harness: 'opencode', sessionId: 'opencode:42', scope: 'process', process: handle(42) };
+  // The old adapter retained error on a later idle observation.
+  for (const state of ['idle', 'idle', 'working', 'error', 'error']) {
+    t.tick(1);
+    t.observe([{ ...row, state, updatedAt: t.now }]);
+    if (state === 'idle') assert.equal(t.episodesOf(id).length, 0);
+  }
+  assert.deepEqual(t.episodesOf(id).map(episode => [episode.kind, episode.closed]), [['error', false]]);
 });
 
-test('an OpenCode permission reply closes the approval through the aggregate update', () => {
+test('a Codex Stop after a permission request closes the approval through the aggregate update', () => {
   const { t, send } = scenario();
-  send('opencode', 'session.busy', { session: 'oc' });
-  send('opencode', 'permission.pending', { session: 'oc' });
-  send('opencode', 'session.idle', { session: 'oc' });
-  const [approval, completion] = t.episodesOf('opencode:oc');
+  send('codex', 'UserPromptSubmit', { session: 'oc' });
+  send('codex', 'PermissionRequest', { session: 'oc' });
+  send('codex', 'Stop', { session: 'oc' });
+  const [approval, completion] = t.episodesOf('codex:oc');
   assert.equal(approval.kind, 'needs-approval');
   assert.equal(approval.closed, true);
   assert.equal(completion.kind, 'completion');
@@ -431,7 +432,7 @@ test('a late idle-input upgrades the same completed turn without a new opportuni
   t.claim('popup', 'popup-1', 'p1');
   t.finish('popup', 'p1', 'delivered');
   t.restart();
-  send('claude-code', 'Notification:idle_prompt', { session: 's' });
+  send('claude-code', 'Notification:idle_prompt', { storedInput: true, session: 's' });
   t.desktop({ focused: '1', origins: { 'claude-code:s': '1' } });
   const afterFocusedThenIdleInput = t.state;
   const upgraded = only(t.episodesOf('claude-code:s'));
@@ -450,7 +451,7 @@ test('a dismissed completion stays dismissed through the late idle-input upgrade
   t.desktop({ focused: '1', origins: { 'claude-code:s': '2' } });
   const completedId = only(t.episodesOf('claude-code:s')).id;
   t.dismiss([completedId]);
-  send('claude-code', 'Notification:idle_prompt', { session: 's' });
+  send('claude-code', 'Notification:idle_prompt', { storedInput: true, session: 's' });
   const afterDismissThenIdleInput = t.state;
   assert.equal(afterDismissThenIdleInput.episodes[completedId].dismissed, true);
   assert.equal(afterDismissThenIdleInput.episodes[completedId].kind, 'needs-input');
@@ -464,7 +465,7 @@ test('genuine new root activity ends the turn association (control)', () => {
   const completedId = only(t.episodesOf('claude-code:s')).id;
   send('claude-code', 'UserPromptSubmit', { session: 's' });
   assert.deepEqual(t.state.turns, {});
-  send('claude-code', 'Notification:idle_prompt', { session: 's' });
+  send('claude-code', 'Notification:idle_prompt', { storedInput: true, session: 's' });
   const episodes = t.episodesOf('claude-code:s');
   assert.equal(episodes.length, 2);
   assert.equal(episodes[0].id, completedId);
@@ -517,7 +518,7 @@ test('approval episodes from every harness share one kind', () => {
   send('codex', 'PermissionRequest', { session: 'x' });
   send('codex', 'SubagentStart', { session: 'x', worker: 'w' });
   send('codex', 'PermissionRequest', { session: 'x', worker: 'w' });
-  send('opencode', 'permission.pending', { session: 'o' });
+  send('codex', 'PermissionRequest', { session: 'o' });
   const kinds = Object.values(t.state.episodes).map((episode) => episode.kind);
   assert.deepEqual(kinds, ['needs-approval', 'needs-approval', 'needs-approval', 'needs-approval']);
 });
@@ -705,9 +706,9 @@ test('only currently eligible episodes can be reserved', () => {
 test('popup claims take one episode at a time, error before approval', () => {
   const { t, send } = scenario();
   send('codex', 'PermissionRequest', { session: 'a' });
-  send('opencode', 'session.error', { session: 'o' });
-  t.desktop({ focused: '1', origins: { 'codex:a': '2', 'opencode:o': '2' } });
-  assert.deepEqual(t.claim('popup', 'popup-1', 'p1').ids, [only(t.episodesOf('opencode:o')).id]);
+  send('claude-code', 'StopFailure', { session: 'o' });
+  t.desktop({ focused: '1', origins: { 'codex:a': '2', 'claude-code:o': '2' } });
+  assert.deepEqual(t.claim('popup', 'popup-1', 'p1').ids, [only(t.episodesOf('claude-code:o')).id]);
   assert.deepEqual(t.claim('popup', 'popup-1', 'p2').ids, [only(t.episodesOf('codex:a')).id]);
 });
 
@@ -723,10 +724,10 @@ test('an old token cannot finish a newer reservation', () => {
 
 test('the popup plays only the kinds config enables; toasts are unaffected', () => {
   const { t, send } = scenario();
-  send('opencode', 'session.error', { session: 'o' });
+  send('claude-code', 'StopFailure', { session: 'o' });
   send('codex', 'PermissionRequest', { session: 'a' });
-  t.desktop({ focused: '1', origins: { 'opencode:o': '2', 'codex:a': '2' }, popupKinds: ['error'] });
-  const error = only(t.episodesOf('opencode:o'));
+  t.desktop({ focused: '1', origins: { 'claude-code:o': '2', 'codex:a': '2' }, popupKinds: ['error'] });
+  const error = only(t.episodesOf('claude-code:o'));
   const approval = only(t.episodesOf('codex:a'));
   assert.equal(error.kind, 'error');
   assert.deepEqual(error.delivery, { popup: { status: 'eligible' }, toast: { status: 'eligible' } });
