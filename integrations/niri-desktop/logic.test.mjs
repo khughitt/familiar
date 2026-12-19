@@ -44,7 +44,7 @@ function scene() {
   t.observe([]);
   const send = (harness, native, ids = {}) => {
     const event = nativeEvent(harness, native, ids);
-    r.apply(event);
+    r.apply(event, { storedInput: ids.storedInput });
     t.observe(r.rows(), event);
   };
   return { t, r, send };
@@ -131,10 +131,10 @@ test('the first snapshot attaches by suppressing what it already shows, in bound
 test('after attaching, each eligible kind leads to a claim; nothing eligible leads nowhere', () => {
   for (const [harness, native, kind] of [
     ['claude-code', 'Notification:idle_prompt', 'needs-input'], ['codex', 'PermissionRequest', 'needs-approval'],
-    ['opencode', 'session.error', 'error'],
+    ['claude-code', 'StopFailure', 'error'],
   ]) {
     const { t, send } = scene();
-    send(harness, native, { session: 's' });
+    send(harness, native, { session: 's', storedInput: kind === 'needs-input' });
     t.desktop({ focused: '1', origins: { [`${harness}:s`]: '2' } });
     assert.equal(episodeOf(t, `${harness}:s`).kind, kind);
     assert.equal(L.nextMoment(view(t.state), null).action, 'claim');
@@ -204,18 +204,18 @@ test('a new error preempts a lower-priority moment and the queued request stays 
   const claimed = t.claim('popup', 'popup-1', 'p1');
   const approval = episodeOf(t, 'codex:a');
   assert.deepEqual(claimed.ids, [approval.id]);
-  send('opencode', 'session.error', { session: 'o' });
-  t.desktop({ focused: '1', origins: { 'codex:c': '2', 'codex:a': '2', 'opencode:o': '2' } });
+  send('claude-code', 'StopFailure', { session: 'o' });
+  t.desktop({ focused: '1', origins: { 'codex:c': '2', 'codex:a': '2', 'claude-code:o': '2' } });
   const errorPreemptsCompletion = L.nextMoment(view(t.state), job(approval));
   assert.equal(errorPreemptsCompletion.action, 'preempt');
-  assert.equal(errorPreemptsCompletion.episodeId, episodeOf(t, 'opencode:o').id);
+  assert.equal(errorPreemptsCompletion.episodeId, episodeOf(t, 'claude-code:o').id);
   t.finish('popup', 'p1', 'interrupted');
   assert.equal(episodeOf(t, 'codex:c').delivery.popup.status, 'eligible');
   assert.equal(t.state.episodes[approval.id].closed, false);
-  assert.equal(L.nextMoment(view(t.state), job(episodeOf(t, 'opencode:o'))).action, 'none');
-  const errorPlaying = job(episodeOf(t, 'opencode:o'));
-  send('opencode', 'session.error', { session: 'p' });
-  t.desktop({ focused: '1', origins: { 'codex:c': '2', 'codex:a': '2', 'opencode:o': '2', 'opencode:p': '2' } });
+  assert.equal(L.nextMoment(view(t.state), job(episodeOf(t, 'claude-code:o'))).action, 'none');
+  const errorPlaying = job(episodeOf(t, 'claude-code:o'));
+  send('claude-code', 'StopFailure', { session: 'p' });
+  t.desktop({ focused: '1', origins: { 'codex:c': '2', 'codex:a': '2', 'claude-code:o': '2', 'claude-code:p': '2' } });
   assert.equal(L.nextMoment(view(t.state), errorPlaying).action, 'none');
 });
 
@@ -226,7 +226,8 @@ test('a late idle-input for a delivered completion and a worker finishing start 
   t.desktop({ focused: '1', origins: { 'claude-code:s': '1' } });
   t.claim('popup', 'popup-1', 'p');
   t.finish('popup', 'p', 'delivered');
-  send('claude-code', 'Notification:idle_prompt', { session: 's' });
+  send('claude-code', 'Notification:idle_prompt', { session: 's', storedInput: true });
+  assert.equal(episodeOf(t, 'claude-code:s').kind, 'needs-input');
   t.desktop({ focused: '1', origins: { 'claude-code:s': '1' } });
   const lateSameTurnInput = L.nextMoment(view(t.state), null);
   assert.equal(lateSameTurnInput.action, 'none');

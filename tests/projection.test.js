@@ -381,9 +381,9 @@ for (const { name, steps } of [
     { nativeEvent: 'Stop', types: ['shell'], state: 'idle' },
     { nativeEvent: 'Notification:idle_prompt', state: 'idle' },
   ] },
-  { name: 'an agent Stop projects working and its agent-only idle prompt projects needs-input', steps: [
+  { name: 'an agent Stop projects working and an idle prompt projects the published state', steps: [
     { nativeEvent: 'Stop', types: ['subagent'], state: 'working' },
-    { nativeEvent: 'Notification:idle_prompt', state: 'needs-input' },
+    { nativeEvent: 'Notification:idle_prompt', state: ['working', 'needs-input'] },
   ] },
   { name: 'mixed work, a shell-only Stop and a Stop with nothing running project working, idle and done', steps: [
     { nativeEvent: 'Stop', types: ['subagent', 'shell'], state: 'working' },
@@ -413,10 +413,21 @@ for (const { name, steps } of [
       resolveVisuals: visualResolver({ themes: preloadedThemes({ fixture: pack }), catalog: { identities: [] }, tone: { mode: 'dark', satScale: 1 }, motionPolicy: 'full' }),
     });
     assert.deepEqual(result.faults, new Map());
-    assert.equal(result.intent.a.current.state, state, nativeEvent);
-    assert.equal(result.sessions.sessions.a.state, state, nativeEvent);
+    const expected = Array.isArray(state) ? snapshot.agents[event.agentId].state : state;
+    if (Array.isArray(state)) assert.ok(state.includes(expected), expected);
+    assert.equal(result.intent.a.current.state, expected, nativeEvent);
+    assert.equal(result.sessions.sessions.a.state, expected, nativeEvent);
     assert.equal(Object.hasOwn(result.sessions.sessions.a, 'background'), false);
     previous = result.sessions;
+  }
+});
+
+test('stored Claude agent-only idle prompts preserve both published states', async () => {
+  for (const state of ['working', 'needs-input']) {
+    const agent = row('a', { id: 'claude-code:a', harness: 'claude-code', state,
+      background: { agents: 1, other: 0 } });
+    const result = await project({ snapshot: snapshot(agent), prior: prior(session(agent, { state: 'working' })) });
+    assert.equal(result.sessions.sessions.a.state, state);
   }
 });
 

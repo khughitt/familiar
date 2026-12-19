@@ -162,10 +162,17 @@ Do not count the per-PATH lookup syscalls as separate control requests.
 Restore with `ln -s "$repo/bin/familiar" "$demo/bin/familiar"`, without restarting
 the popup. Confirm failures stop and the queue resumes. Attachment may suppress the
 episode already present; publish `UserPromptSubmit`, then a fresh
-`Notification:permission_prompt` and require its popup to play once. For each remaining
-kind, publish `UserPromptSubmit` before `Notification:idle_prompt` (input),
-`StopFailure` (error), or `Stop` (completion). Move focus to another workspace before
-publishing to check unseen markers and completion toasts.
+`Notification:permission_prompt` and require its popup to play once. Move focus
+to another workspace to check unseen markers and completion toasts. Publish
+`UserPromptSubmit` before `StopFailure` (error) or `Stop` (completion).
+
+For input, publish `UserPromptSubmit` then `Notification:idle_prompt`. With the
+v0.14.0 pin the registry changes to `needs-input` and the popup should play.
+A Relay that preserves the prior `working` state should produce no input popup.
+Check the stored `needs-input` case separately with
+`just test-one integrations/niri-desktop/logic.test.mjs tests/projection.test.js`
+from the checkout. This checks eligibility and projection without changing
+the demonstration registry.
 
 Record: left click focuses the clicked output's workspace; right click dismisses (or,
 if intercepted, the Alerts panel does); middle click opens settings; the popup takes
