@@ -84,8 +84,6 @@ jobs:
           grep -F 'Darwin real per-pid reads keep this process identity stable' "$RUNNER_TEMP/familiar-tests.log"
           grep -F 'Darwin ps keeps comm last and canonicalizes tty' "$RUNNER_TEMP/familiar-tests.log"
           grep -F 'Darwin copies a stable local pack through its pathname walker' "$RUNNER_TEMP/familiar-tests.log"
-          grep -F 'an atomic intent commit wakes a directory watcher on this platform' "$RUNNER_TEMP/familiar-tests.log"
-          grep -F 'intent-watch filenames on darwin:' "$RUNNER_TEMP/familiar-tests.log"
           grep -F 'without a readable boot ID a saved health record never reads healthy and claims nothing' "$RUNNER_TEMP/familiar-tests.log"
       - name: linked command smoke
         run: |

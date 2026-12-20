@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { parse } from 'yaml';
-import { reporterArgs } from '../scripts/test-runner.mjs';
+import { reporterArgs, testFiles } from '../scripts/test-runner.mjs';
 import { fixtureGitEnv, seedRepo } from './fixtures/git-worktree.mjs';
 
 const REPO = fileURLToPath(new URL('..', import.meta.url));
@@ -18,8 +18,6 @@ const capabilities = [
   'Darwin real per-pid reads keep this process identity stable',
   'Darwin ps keeps comm last and canonicalizes tty',
   'Darwin copies a stable local pack through its pathname walker',
-  'an atomic intent commit wakes a directory watcher on this platform',
-  'intent-watch filenames on darwin:',
   'without a readable boot ID a saved health record never reads healthy and claims nothing',
 ];
 
@@ -75,6 +73,28 @@ test('jobs do not borrow a tasks registry and smoke does not run unhydrated hygi
   }
   const smoke = workflow.jobs.smoke.steps.map(s => s.run ?? '').join('\n');
   assert.doesNotMatch(smoke, /fetch-luau|ops-check|ops-docs/);
+});
+
+test('macOS suite step greps only capabilities present in discovered fast tests', () => {
+  const step = workflow.jobs.macos.steps.find(s => s.name === 'fast suite with Darwin tests enforced');
+  const skipGuard = `if grep -F 'requires Darwin' "$RUNNER_TEMP/familiar-tests.log"; then exit 1; fi`;
+  const grepLines = step.run.split('\n').map(line => line.trim()).filter(line => !line.startsWith('#') && /\bgrep\b/.test(line));
+  assert.equal(grepLines.filter(line => line === skipGuard).length, 1);
+  const enforced = grepLines
+    .filter(line => line !== skipGuard)
+    .map((line) => {
+      const match = line.match(/^grep -F (?:'([^']+)'|"([^"]+)") "\$RUNNER_TEMP\/familiar-tests\.log"$/);
+      assert.ok(match, `unexpected grep assertion in macOS workflow: ${line}`);
+      return match[1] ?? match[2];
+    });
+  assert.deepEqual(enforced, capabilities);
+  const fastSources = testFiles(REPO, 'fast')
+    .filter(file => file !== 'tests/workflow.test.js')
+    .map(file => readFileSync(join(REPO, file), 'utf8'));
+  for (const capability of enforced) {
+    assert.ok(fastSources.some(source => source.includes(capability)),
+      `macOS workflow greps for ${JSON.stringify(capability)}, which is absent from discovered fast tests`);
+  }
 });
 
 test('macOS suite step enforces each Darwin capability, refuses skips and preserves pipeline failure', (t) => {
