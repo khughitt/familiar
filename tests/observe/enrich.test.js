@@ -7,11 +7,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { adapterFor } from 'relay';
-import { EMPTY_SESSIONS } from '../src/bus/sessions.js';
-import { NO_PROJECT } from '../src/bus/project-color.js';
-import { prepareEnrichment, roleFromEnv } from '../src/observe/enrich.js';
-import { printsPlaceholderCells, noTerminalMessage } from '../src/render/harness.js';
-import { HARNESSES } from '../src/bus/harnesses.js';
+import { EMPTY_SESSIONS } from '../../src/bus/sessions.js';
+import { NO_PROJECT } from '../../src/bus/project-color.js';
+import { prepareEnrichment, roleFromEnv } from '../../src/observe/enrich.js';
+import { printsPlaceholderCells, noTerminalMessage } from '../../src/render/harness.js';
+import { HARNESSES } from '../../src/bus/harnesses.js';
 
 const { chains } = JSON.parse(readFileSync(new URL(import.meta.resolve('relay/fixtures/ancestry.json')), 'utf8'));
 const handle = { platform: 'linux', host: 'host', bootId: 'boot', pid: 7, start: '123' };
@@ -347,8 +347,8 @@ test('enrichment puts the hook environment\'s role on the record and refuses an 
 // The family file's TOML parser loads only once a family file is found, so a hook for a
 // root without one (most checkouts) never pays for it. The control proves the trace sees
 // the parser when a file is read, so the absence is meaningful.
-const traceHook = fileURLToPath(new URL('fixtures/trace-imports.mjs', import.meta.url));
-const enrichUrl = new URL('../src/observe/enrich.js', import.meta.url).href;
+const traceHook = fileURLToPath(new URL('../fixtures/trace-imports.mjs', import.meta.url));
+const enrichUrl = new URL('../../src/observe/enrich.js', import.meta.url).href;
 const enrichScript = `
 const { prepareEnrichment } = await import(${JSON.stringify(enrichUrl)});
 const own = { platform: 'linux', host: 'host', bootId: 'boot', pid: 7, start: '1' };

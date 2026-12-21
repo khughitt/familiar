@@ -195,7 +195,7 @@ for (const input of ['', 'not json']) test(`invalid envelope ${JSON.stringify(in
 // each drop-only SessionEnd takes three locks, reads relay's snapshot twice, skips
 // enrichment and visuals, and burns single-digit milliseconds of process CPU time.
 // Cold-process imports and relay's 400 ms subscriber deadline are covered in
-// tests/bin-familiar.test.js, tests/setup.test.js and tests/relay-e2e.slow.test.js.
+// tests/bin-familiar.test.js, tests/install/setup.test.js and tests/relay-e2e.slow.test.js.
 test('session-end drop-only bounds locks, snapshot reads and CPU time without enrichment or visuals', async (t) => {
   const f = await fixture(t);
   let locks = 0;

@@ -4,17 +4,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadThemePack } from 'familiar-theme';
-import { reduceAttention } from '../src/attention/model.js';
-import { attentionByWorkspace, projectDesktop, resolvePresentations } from '../integrations/niri/attention.js';
-import { createRegistry, handle, nativeEvent, traceAttention } from './helpers/attention.js';
+import { reduceAttention } from '../../../src/attention/model.js';
+import { attentionByWorkspace, projectDesktop, resolvePresentations } from '../../../integrations/niri/attention.js';
+import { createRegistry, handle, nativeEvent, traceAttention } from '../../helpers/attention.js';
 import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { loadContext } from '../src/observe/context.js';
-import { paths as familiarPaths } from '../src/bus/paths.js';
-import { preloadedThemes, writeProfile, writeTheme } from './helpers/themes.js';
+import { loadContext } from '../../../src/observe/context.js';
+import { paths as familiarPaths } from '../../../src/bus/paths.js';
+import { preloadedThemes, writeProfile, writeTheme } from '../../helpers/themes.js';
 
-const pack = await loadThemePack(new URL('./fixtures/theme-pack', import.meta.url).pathname);
+const pack = await loadThemePack(new URL('../../fixtures/theme-pack', import.meta.url).pathname);
 
 // Terminal T(pid) hosts agent A(pid+1); niri knows the terminal's window.
 const ancestry = (chains) => (pid) => {

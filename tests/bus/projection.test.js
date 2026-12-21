@@ -1,12 +1,12 @@
-import { parseIdentities } from '../src/bus/pins.js';
-import { visualResolver } from '../src/observe/context.js';
-import { preloadedThemes } from './helpers/themes.js';
+import { parseIdentities } from '../../src/bus/pins.js';
+import { visualResolver } from '../../src/observe/context.js';
+import { preloadedThemes } from '../helpers/themes.js';
 import { loadThemePack } from 'familiar-theme';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { projectSnapshot } from '../src/bus/projection.js';
-import { planWindowSignals } from '../integrations/niri/signal.js';
-import { EMPTY_SESSIONS } from '../src/bus/sessions.js';
+import { projectSnapshot } from '../../src/bus/projection.js';
+import { planWindowSignals } from '../../integrations/niri/signal.js';
+import { EMPTY_SESSIONS } from '../../src/bus/sessions.js';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -347,7 +347,7 @@ test('prepared enrichment whose row disappeared is stale and cannot emit', async
 
 // Worktree pin precedence survives the relay snapshot -> presentation -> intent boundary.
 test('projection keeps checkout labels and repository anchors for path and remote pins', async () => {
-  const pack = await loadThemePack(new URL('./fixtures/theme-pack', import.meta.url).pathname);
+  const pack = await loadThemePack(new URL('../fixtures/theme-pack', import.meta.url).pathname);
   const cases = [
     { pins: [{ path: '/fixture/api', slot: 7 }], remote: null, slot: 7 },
     { pins: [{ path: '/fixture/api', slot: 7 }, { path: '/fixture/fix-api', slot: 3 }], remote: null, slot: 3 },
@@ -393,7 +393,7 @@ for (const { name, steps } of [
 ]) test(name, async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'familiar-background-projection-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
-  const pack = await loadThemePack(new URL('./fixtures/theme-pack', import.meta.url).pathname);
+  const pack = await loadThemePack(new URL('../fixtures/theme-pack', import.meta.url).pathname);
   const processHandle = { ...handle, bootId: '11111111-1111-4111-8111-111111111111' };
   const options = {
     paths: { stateDir: dir, agentsPath: join(dir, 'agents.json'), lockPath: join(dir, 'agents.lock') },

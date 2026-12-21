@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
-import { installedDirectory, shellQuote, setupDocument } from '../src/install/setup.js';
+import { installedDirectory, shellQuote, setupDocument } from '../../src/install/setup.js';
 import { adapterFor, validateSubscribers, budgetFor, checkBudget } from 'relay';
 
-const bin = realpathSync(new URL('../bin/familiar', import.meta.url));
+const bin = realpathSync(new URL('../../bin/familiar', import.meta.url));
 test('shellQuote preserves spaces and single quotes', () => {
   assert.equal(shellQuote("/tmp/Familiar's Build/bin/familiar"), "'/tmp/Familiar'\\''s Build/bin/familiar'");
 });

@@ -23,7 +23,7 @@ Notification, permission and lifecycle hooks and unrelated notifications. Confir
 native attribution/concurrency evidence for the harness versions being accepted;
 workers may withhold root completion. Record that limitation rather than infer a
 completion from silence. Follow [testing](../testing.md) for focused checks and policy;
-`tests/attention-e2e.slow.test.js` covers fixture behavior, not native layout or gestures.
+`tests/attention/e2e.slow.test.js` covers fixture behavior, not native layout or gestures.
 Complete the isolated check below before the approved native pilot.
 
 ## Preimages
@@ -63,7 +63,7 @@ at a worktree.
 ## Isolated check
 
 First run the relevant focused checks through the checkout's documented test front door, following its execution policy. In particular,
-`tests/attention-e2e.slow.test.js` exercises real relay publication, observer capture,
+`tests/attention/e2e.slow.test.js` exercises real relay publication, observer capture,
 coordinator attribution, popup protocol and plugin presentation without a compositor.
 It does not prove native layout or gestures.
 
@@ -170,7 +170,7 @@ For input, publish `UserPromptSubmit` then `Notification:idle_prompt`. With the
 v0.14.0 pin the registry changes to `needs-input` and the popup should play.
 A Relay that preserves the prior `working` state should produce no input popup.
 Check the stored `needs-input` case separately with
-`just test-one integrations/niri-desktop/logic.test.mjs tests/projection.test.js`
+`just test-one integrations/niri-desktop/logic.test.mjs tests/bus/projection.test.js`
 from the checkout. This checks eligibility and projection without changing
 the demonstration registry.
 

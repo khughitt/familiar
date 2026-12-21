@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { adapterFor } from 'relay';
-import { initialAttention, reduceAttention, validateAttention } from '../src/attention/model.js';
+import { initialAttention, reduceAttention, validateAttention } from '../../src/attention/model.js';
 import {
   OTHER_GENERATION, createRegistry, handle, nativeEvent, traceAttention,
-} from './helpers/attention.js';
+} from '../helpers/attention.js';
 
 // A trace past its initial snapshot, so later requests are live opportunities rather than
 // restored history.

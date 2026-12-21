@@ -9,21 +9,21 @@ import { readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { loadThemePack } from 'familiar-theme';
-import { reduceAttention } from '../src/attention/model.js';
-import { EPISODE_KINDS } from '../src/attention/kinds.js';
-import { loadConfig } from '../src/config.js';
-import { healthStatus, mutateAttention, readAttention } from '../src/attention/store.js';
-import { paths as familiarPaths } from '../src/bus/paths.js';
-import { withLock } from '../src/bus/lock.js';
-import { writeJsonAtomic } from '../src/bus/store.js';
-import { runCoordinator, syncOnce } from '../integrations/niri/coordinator.js';
+import { reduceAttention } from '../../../src/attention/model.js';
+import { EPISODE_KINDS } from '../../../src/attention/kinds.js';
+import { loadConfig } from '../../../src/config.js';
+import { healthStatus, mutateAttention, readAttention } from '../../../src/attention/store.js';
+import { paths as familiarPaths } from '../../../src/bus/paths.js';
+import { withLock } from '../../../src/bus/lock.js';
+import { writeJsonAtomic } from '../../../src/bus/store.js';
+import { runCoordinator, syncOnce } from '../../../integrations/niri/coordinator.js';
 
 const test = (name, fn) => nodeTest(name, { timeout: 30_000 }, fn);
-import { niriWorkspacesPath } from '../integrations/niri/topology.js';
-import { createRegistry, handle, nativeEvent, snapshotOf } from './helpers/attention.js';
-import { preloadedThemes, writeProfile, writeTheme } from './helpers/themes.js';
+import { niriWorkspacesPath } from '../../../integrations/niri/topology.js';
+import { createRegistry, handle, nativeEvent, snapshotOf } from '../../helpers/attention.js';
+import { preloadedThemes, writeProfile, writeTheme } from '../../helpers/themes.js';
 
-const pack = await loadThemePack(new URL('./fixtures/theme-pack', import.meta.url).pathname);
+const pack = await loadThemePack(new URL('../../fixtures/theme-pack', import.meta.url).pathname);
 const EPOCH = { bootId: '11111111-1111-4111-8111-111111111111', desktopSession: '/run/niri-test.sock' };
 const START = 1_000_000;
 
@@ -1212,7 +1212,7 @@ test('approval keeps generic text and stable ID without a profile', async (t) =>
   h.touch('attention.json');
   await h.until(async () => h.calls.toasts.length === 1, 'approval');
   await h.stop();
-  const fixture = readFileSync(new URL('./fixtures/ohai-approval.json', import.meta.url), 'utf8');
+  const fixture = readFileSync(new URL('../../fixtures/ohai-approval.json', import.meta.url), 'utf8');
   assert.equal(h.calls.toasts[0][2], fixture.trimEnd());
 });
 
