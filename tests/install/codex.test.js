@@ -10,14 +10,14 @@ import { loadThemePack } from 'familiar-theme';
 import {
   applyCodexProjectSync, configText, isManagedConfig, planCodexProjectForPath, planCodexProjectSync,
   MANAGED_CONFIG,
-} from '../src/install/codex.js';
-import { addWorktree, git, initRepo, seedRepo } from './fixtures/git-worktree.mjs';
-import { preloadedThemes } from './helpers/themes.js';
+} from '../../src/install/codex.js';
+import { addWorktree, git, initRepo, seedRepo } from '../fixtures/git-worktree.mjs';
+import { preloadedThemes } from '../helpers/themes.js';
 
 const THEME = await loadThemePack(
-  fileURLToPath(new URL('./fixtures/theme-roles', import.meta.url)));
+  fileURLToPath(new URL('../fixtures/theme-roles', import.meta.url)));
 const OTHER = await loadThemePack(
-  fileURLToPath(new URL('./fixtures/theme-pack', import.meta.url)));
+  fileURLToPath(new URL('../fixtures/theme-pack', import.meta.url)));
 // The default theme alone, as the planner sees a config with no `families:`.
 const THEMES = preloadedThemes({ 'roles-fixture': THEME });
 const pair = (memberId, themeId = 'roles-fixture') => ({ themeId, memberId });
