@@ -1,4 +1,4 @@
-import { prepareEnrichment } from '../src/observe/enrich.js';
+import { prepareEnrichment } from '../../src/observe/enrich.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, readFile, writeFile, rm, chmod } from 'node:fs/promises';
@@ -7,20 +7,20 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { applyEvent, normalizeEvent, readSnapshot } from 'relay';
 import { loadThemePack } from 'familiar-theme';
-import { observe, reconcile, acknowledgeEnded } from '../src/observe/run.js';
-import { reap } from '../src/cli/reap.js';
-import { paths as familiarPaths } from '../src/bus/paths.js';
-import { readSessions } from '../src/bus/sessions.js';
-import { readJson } from '../src/bus/store.js';
-import { withLock } from '../src/bus/lock.js';
-import { readAttention } from '../src/attention/store.js';
-import { loadContext, makePrepareSprites, themeSet, visualResolver } from '../src/observe/context.js';
-import { loadConfig } from '../src/config.js';
-import { preloadedThemes, writeTheme } from './helpers/themes.js';
+import { observe, reconcile, acknowledgeEnded } from '../../src/observe/run.js';
+import { reap } from '../../src/cli/reap.js';
+import { paths as familiarPaths } from '../../src/bus/paths.js';
+import { readSessions } from '../../src/bus/sessions.js';
+import { readJson } from '../../src/bus/store.js';
+import { withLock } from '../../src/bus/lock.js';
+import { readAttention } from '../../src/attention/store.js';
+import { loadContext, makePrepareSprites, themeSet, visualResolver } from '../../src/observe/context.js';
+import { loadConfig } from '../../src/config.js';
+import { preloadedThemes, writeTheme } from '../helpers/themes.js';
 
 const handle = { platform: 'linux', host: 'test', bootId: '11111111-1111-4111-8111-111111111111', pid: 42, start: '10' };
 const git = { remote: null, repoRoot: null, repositoryRoot: null };
-const pack = await loadThemePack(new URL('./fixtures/theme-pack', import.meta.url).pathname);
+const pack = await loadThemePack(new URL('../fixtures/theme-pack', import.meta.url).pathname);
 // The context loadContext returns, over the one preloaded fixture pack as the default theme.
 const fakeContext = (paths, fixturePack) => ({
   paths, config: { themeId: 'fixture', families: {}, motionPolicy: 'full' }, motionPolicy: 'full',
@@ -318,9 +318,9 @@ test('late session-end preserves a re-admitted live session and emits nothing', 
 });
 
 test('emission takes the terminal lock before session lock, withdraws null intent, and rejects older owners', async (t) => {
-  const { emitTransition } = await import('../src/observe/emission.js');
-  const { terminalOwnerPaths } = await import('../src/render/term/terminal-owner.js');
-  const { ledgerPaths } = await import('../src/render/term/ledger.js');
+  const { emitTransition } = await import('../../src/observe/emission.js');
+  const { terminalOwnerPaths } = await import('../../src/render/term/terminal-owner.js');
+  const { ledgerPaths } = await import('../../src/render/term/ledger.js');
   const f = await fixture(t);
   const record = { sessionId: 's', pid: 84, starttime: 20, project: 'repo', state: 'idle' };
   const locks = [];
@@ -650,7 +650,7 @@ async function addWorld(paths, id) {
     '    home: { image: home.png, places: [[0, 0]] }', 'members:',
   ].join('\n')));
   await mkdir(join(dir, 'world'));
-  const { TINY_PNG } = await import('./helpers/fixture.js');
+  const { TINY_PNG } = await import('../helpers/fixture.js');
   await writeFile(join(dir, 'world', 'home.png'), TINY_PNG());
   return join(dir, 'world', 'home.png');
 }

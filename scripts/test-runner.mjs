@@ -5,7 +5,7 @@ import {
 } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
-import { basename, join, relative, resolve } from 'node:path';
+import { basename, join, relative, resolve, sep } from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { withLock } from '../src/bus/lock.js';
@@ -228,14 +228,28 @@ export function reapSuiteRoots(tempRoot, {
   }
 }
 
+function collectTestFiles(dir, prefix, files) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const rel = `${prefix}/${entry.name}`;
+    if (entry.isDirectory()) {
+      if (rel === 'tests/fixtures') continue;
+      collectTestFiles(join(dir, entry.name), rel, files);
+    } else if (entry.isFile() && entry.name.endsWith('.test.js')) {
+      files.push(rel);
+    }
+  }
+}
+
 export function testInventory(root = process.cwd()) {
-  const files = readdirSync(join(root, 'tests'))
-    .filter((name) => name.endsWith('.test.js')).sort()
-    .map((name) => `tests/${name}`);
+  /** @type {string[]} */
+  const files = [];
+  collectTestFiles(join(root, 'tests'), 'tests', files);
+  files.sort();
   for (const integration of readdirSync(join(root, 'integrations'), { withFileTypes: true })
     .filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort()) {
-    files.push(...readdirSync(join(root, 'integrations', integration))
-      .filter((name) => name.endsWith('.test.mjs')).sort()
+    files.push(...readdirSync(join(root, 'integrations', integration), { withFileTypes: true })
+      .filter((entry) => entry.isFile() && entry.name.endsWith('.test.mjs'))
+      .map((entry) => entry.name).sort()
       .map((name) => `integrations/${integration}/${name}`));
   }
   return files;
@@ -253,7 +267,7 @@ export function focusedTestFiles(root, args) {
   const inventory = new Set(testInventory(root));
   const selected = new Set();
   for (const arg of args) {
-    const file = relative(resolve(root), resolve(root, arg));
+    const file = relative(resolve(root), resolve(root, arg)).split(sep).join('/');
     if (arg.startsWith('-') || !inventory.has(file)) {
       throw new Error(`not a discovered test file: ${arg}`);
     }

@@ -15,8 +15,11 @@ import { fixtureGitEnv, seedRepo } from './fixtures/git-worktree.mjs';
 
 const REPO = fileURLToPath(new URL('..', import.meta.url));
 
-test('inventory finds this test', () => {
-  assert.ok(testInventory(REPO).includes('tests/test-runner.test.js'));
+test('inventory finds this test and nested observer test', () => {
+  const inventory = testInventory(REPO);
+  assert.ok(inventory.includes('tests/test-runner.test.js'));
+  assert.ok(inventory.includes('tests/observe/run.test.js'));
+  assert.equal(inventory.includes('tests/observe-run.test.js'), false);
 });
 
 test('focused selection accepts both partitions and integrations in caller order', () => {
@@ -38,16 +41,61 @@ test('focused selection refuses empty, options, directories, unknown, duplicate 
 test('focused selection leaves fast and slow inventory membership unchanged', (t) => {
   const root = mkdtempSync(join(tmpdir(), 'selection-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  mkdirSync(join(root, 'tests'));
+  mkdirSync(join(root, 'tests/observe'), { recursive: true });
+  mkdirSync(join(root, 'tests/attention/nested'), { recursive: true });
+  mkdirSync(join(root, 'tests/fixtures/sample'), { recursive: true });
+  mkdirSync(join(root, 'tests/dir.test.js'), { recursive: true });
   mkdirSync(join(root, 'integrations/example'), { recursive: true });
-  for (const file of ['tests/a.test.js', 'tests/b.slow.test.js',
-    'integrations/example/c.test.mjs', 'integrations/example/d.slow.test.mjs']) {
+  for (const file of [
+    'tests/a.test.js', 'tests/b.slow.test.js',
+    'tests/observe/run.test.js', 'tests/attention/nested/e2e.slow.test.js',
+    'tests/observe/helper.js', 'tests/fixtures/fake.test.js', 'tests/fixtures/sample/deep.test.js',
+    'integrations/example/c.test.mjs', 'integrations/example/d.slow.test.mjs',
+  ]) {
     writeFileSync(join(root, file), '');
   }
-  assert.deepEqual(testFiles(root, 'fast'), ['tests/a.test.js', 'integrations/example/c.test.mjs']);
-  assert.deepEqual(testFiles(root, 'slow'), ['tests/b.slow.test.js', 'integrations/example/d.slow.test.mjs']);
-  assert.deepEqual(focusedTestFiles(root, ['integrations/example/d.slow.test.mjs', 'tests/a.test.js']),
-    ['integrations/example/d.slow.test.mjs', 'tests/a.test.js']);
+  assert.deepEqual(testFiles(root, 'fast'), [
+    'tests/a.test.js', 'tests/observe/run.test.js', 'integrations/example/c.test.mjs',
+  ]);
+  assert.deepEqual(testFiles(root, 'slow'), [
+    'tests/attention/nested/e2e.slow.test.js', 'tests/b.slow.test.js',
+    'integrations/example/d.slow.test.mjs',
+  ]);
+  assert.deepEqual(focusedTestFiles(root, [
+    'integrations/example/d.slow.test.mjs', './tests/observe/run.test.js',
+    join(root, 'tests/attention/nested/e2e.slow.test.js'), 'tests/a.test.js',
+  ]), [
+    'integrations/example/d.slow.test.mjs', 'tests/observe/run.test.js',
+    'tests/attention/nested/e2e.slow.test.js', 'tests/a.test.js',
+  ]);
+  for (const bad of [
+    ['tests/observe'], ['tests/dir.test.js'], ['tests/fixtures/fake.test.js'],
+    ['tests/fixtures/sample/deep.test.js'], ['tests/observe/helper.js'],
+    ['tests/observe/run.test.js', './tests/observe/../observe/run.test.js'],
+  ]) {
+    assert.throws(() => focusedTestFiles(root, bad), /test|file|duplicate/i, JSON.stringify(bad));
+  }
+});
+
+test('nested discovery ignores symlinked directories and symlinked test files', async (t) => {
+  const { symlinkSync } = await import('node:fs');
+  const root = mkdtempSync(join(tmpdir(), 'selection-symlink-'));
+  const outside = mkdtempSync(join(tmpdir(), 'selection-outside-'));
+  t.after(() => {
+    rmSync(root, { recursive: true, force: true });
+    rmSync(outside, { recursive: true, force: true });
+  });
+  mkdirSync(join(root, 'tests/observe'), { recursive: true });
+  mkdirSync(join(root, 'integrations'), { recursive: true });
+  writeFileSync(join(root, 'tests/observe/run.test.js'), '');
+  writeFileSync(join(outside, 'escaped.test.js'), '');
+  symlinkSync(outside, join(root, 'tests/linked-dir'));
+  symlinkSync(join(outside, 'escaped.test.js'), join(root, 'tests/observe/linked.test.js'));
+  symlinkSync(join(root, 'tests'), join(root, 'tests/observe/loop'));
+
+  assert.deepEqual(testInventory(root), ['tests/observe/run.test.js']);
+  assert.throws(() => focusedTestFiles(root, ['tests/observe/linked.test.js']), /not a discovered test file/);
+  assert.throws(() => focusedTestFiles(root, ['tests/linked-dir/escaped.test.js']), /not a discovered test file/);
 });
 
 test('focused CLI refuses overlong TMPDIR before scratch or suite lease acquisition', (t) => {
