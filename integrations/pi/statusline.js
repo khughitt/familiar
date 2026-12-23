@@ -17,8 +17,8 @@ export const POLL_MS = 10_000;
 
 // Relay's own pi extension publishes these events from a hook pi does not wait for, so a
 // refresh made on the event itself reads the bus as it was before it: idle through a whole
-// reply, working once it has ended. The hook took 270-460 ms on an idle host (2026-12-23) and
-// may take 5 s; the first follow-up covers the usual case, the second a loaded host, and the
+// reply, working once it has ended. The bus changed 230-470 ms after the event on an idle host
+// (2026-12-23) and the hook may take 5 s; the first follow-up covers the usual case, the second a loaded host, and the
 // poll the rest.
 export const FOLLOW_UP_MS = Object.freeze([600, 2_000]);
 const PUBLISHED_EVENTS = new Set(['agent_start', 'agent_settled']); // And session_start, below.

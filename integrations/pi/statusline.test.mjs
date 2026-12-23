@@ -254,6 +254,8 @@ test('the events relay publishes are followed by refreshes once the bus can hold
   await emit('session_start');
   await settle();
   assert.deepEqual(pending(), [...FOLLOW_UP_MS]);
+  // Any sooner and the first one reads the bus before relay has changed it (measured to 470 ms).
+  assert.ok(FOLLOW_UP_MS[0] > 470);
   for (const event of ['agent_start', 'agent_settled']) {
     const before = runs.length;
     await emit(event);

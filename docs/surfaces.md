@@ -156,24 +156,26 @@ the footer stops the refreshes. Other extensions' `setStatus` texts follow on on
 sanitised line, as in pi's own footer.
 
 The pet needs relay's own pi extension linked beside this one and a `familiar-pi`
-observer in the subscribers file it names ([install](install.md#pi)). Relay then publishes
+observer in the subscribers file it reads ([install](install.md#pi)). Relay then publishes
 the session's start, each run's start and end, and the session's end (agent id `pi:<id>`,
 bus key `<id>`); the observer transmits the pose and the footer prints the placeholder
-cells. pi does not wait for relay's hook, which took 270-460 ms on an idle host, so
-after each of those events the footer refreshes again at 0.6 and 2 seconds; the state word
-followed the bus by about half a second. A slower hook is picked up by the poll.
+cells. pi does not wait for relay's hook, whose change reached the bus 230-470 ms after
+the event on an idle host, so after each of those events the footer refreshes again at 0.6
+and 2 seconds; the state word followed the bus by about half a second. A slower hook is
+picked up by the poll.
 Every relay hook on the host must be 0.7.0 or later, and `familiar-niri watch` must have
 started on code that knows pi: an older relay refuses a registry holding a pi row. Without
 relay's extension the HUD is uncoloured, its state slot reads as absent, there is no image,
 `familiar reap` removes pi sessions' render-cache entries, and the task segment stays
 empty, since `tasks` records a `pi:<id>` claim only for a session with a relay row.
 
-Observed with pi 1.1.0 in its default fullscreen mode, in kitty 0.51.1 and Ghostty 1.4.0
+Observed with pi 1.1.0 and relay 0.16.0 in its default fullscreen mode, in kitty 0.51.1 and Ghostty 1.4.0
 under a headless compositor: the pet appears before the first prompt, changes pose with
 the run, and returns after `/new`, `/reload` and `/resume`. pi deletes all images on its
-first frame and on every size change; the pet's image survives that in both terminals.
+first frame and on every size change; the pet's image survives that in both terminals
+(the size was changed in a pty between pi and the terminal, not by resizing the window).
 On exit the image goes and pi's printed transcript keeps the HUD's text. pi's `regular`
-mode, tmux and a heavily loaded host are not yet observed.
+mode, a resized terminal window, tmux and a heavily loaded host are not yet observed.
 
 ## Desktop
 
