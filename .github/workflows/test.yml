@@ -111,7 +111,7 @@ jobs:
             process.stdin.on("data", chunk => text += chunk);
             process.stdin.on("end", () => {
               const value = JSON.parse(text);
-              const names = ["familiar", "familiar-codex-workers", "familiar-teardown", "familiar-agy"];
+              const names = ["familiar", "familiar-codex-workers", "familiar-teardown", "familiar-agy", "familiar-pi"];
               if (JSON.stringify(Object.keys(value).sort()) !== JSON.stringify(["schema", "searchPath", "subscribers"])
                   || value.schema !== 3
                   || !Array.isArray(value.searchPath)

@@ -16,7 +16,7 @@ that registry and publishes presentation intent; renderers own the space they dr
 | Claude Code | Familiar statusline prints owned cells; the observer replaces the image underneath. |
 | agy | The same statusline arrangement; agy configuration is managed outside Familiar's installer. |
 | Codex | Native pet renderer; Familiar installs sheets and maintains eligible project selections. |
-| pi | Familiar's pi extension replaces pi's footer with the statusline's lines; no pet until pi's events reach Familiar. |
+| pi | Familiar's pi extension replaces pi's footer with the statusline's lines and cells; the observer transmits the image through relay's pi extension. |
 | Niri moments | Quickshell reserves eligible episodes from attention.json on the focused output. |
 | Noctalia pills | Plugin reads attention.json and niri-workspaces.json, with trusted health. |
 | Niri window signals | familiar-niri watch maps intent to each terminal's niri-material signal slot. |
@@ -155,16 +155,25 @@ sessions get the footer; RPC, JSON and print modes never run familiar. A run pas
 the footer stops the refreshes. Other extensions' `setStatus` texts follow on one
 sanitised line, as in pi's own footer.
 
-Familiar accepts relay's pi rows (agent id `pi:<id>`, bus key `<id>`) and transmits the
-pose for them; pi's renderer counts placeholder cells one column each. None arrives
-until relay's pi extension is linked on the host. Before linking it, move every relay
-hook on that host to 0.7.0 or later and restart `familiar-niri watch` if it started on
-older code: an older relay refuses a registry holding a pi row. Until then the HUD is
-uncoloured, its state slot reads as absent and there is no image, and `familiar reap`
-removes pi sessions' render-cache entries. The claim lookup asks `tasks` for `pi:<id>`;
-`tasks` records that claim only for a session with a relay row, so until then the task
-segment stays empty.
-Checked live against pi 1.1.0; [install](install.md#pi).
+The pet needs relay's own pi extension linked beside this one and a `familiar-pi`
+observer in the subscribers file it names ([install](install.md#pi)). Relay then publishes
+the session's start, each run's start and end, and the session's end (agent id `pi:<id>`,
+bus key `<id>`); the observer transmits the pose and the footer prints the placeholder
+cells. pi does not wait for relay's hook, which took 270-460 ms on an idle host, so
+after each of those events the footer refreshes again at 0.6 and 2 seconds; the state word
+followed the bus by about half a second. A slower hook is picked up by the poll.
+Every relay hook on the host must be 0.7.0 or later, and `familiar-niri watch` must have
+started on code that knows pi: an older relay refuses a registry holding a pi row. Without
+relay's extension the HUD is uncoloured, its state slot reads as absent, there is no image,
+`familiar reap` removes pi sessions' render-cache entries, and the task segment stays
+empty, since `tasks` records a `pi:<id>` claim only for a session with a relay row.
+
+Observed with pi 1.1.0 in its default fullscreen mode, in kitty 0.51.1 and Ghostty 1.4.0
+under a headless compositor: the pet appears before the first prompt, changes pose with
+the run, and returns after `/new`, `/reload` and `/resume`. pi deletes all images on its
+first frame and on every size change; the pet's image survives that in both terminals.
+On exit the image goes and pi's printed transcript keeps the HUD's text. pi's `regular`
+mode, tmux and a heavily loaded host are not yet observed.
 
 ## Desktop
 

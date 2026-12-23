@@ -69,13 +69,14 @@ test('setup observers fit the relay installer budgets', () => {
 test('relay setup includes the agy observer, and it fits every agy event budget', () => {
   const document = setupDocument('relay', bin);
   assert.deepEqual(document.subscribers.filter(({ harnesses }) => harnesses.includes('agy')).map(({ name }) => name), ['familiar-agy']);
-  assert.deepEqual(document.subscribers.at(-1), {
+  const agy = document.subscribers.find(({ name }) => name === 'familiar-agy');
+  assert.deepEqual(agy, {
     name: 'familiar-agy', role: 'observer', registry: 'snapshot', harnesses: ['agy'],
     kinds: ['session-start', 'before-tool', 'turn-end'], argv: ['familiar', 'observe'], timeoutMs: 2000,
   });
   // Every agy event relay maps reaches familiar, and nothing familiar asks for is unmapped.
   const mapped = Object.values(adapterFor('agy').events).map(({ kind }) => kind);
-  assert.deepEqual([...document.subscribers.at(-1).kinds].sort(), [...mapped].sort());
+  assert.deepEqual([...agy.kinds].sort(), [...mapped].sort());
   const config = validateSubscribers(document);
   for (const [nativeEvent, { kind }] of Object.entries(adapterFor('agy').events)) {
     const harness = 'agy';
@@ -90,6 +91,25 @@ test('relay setup includes the agy observer, and it fits every agy event budget'
   assert.equal(beforeTool(document, 10223), 1);
   assert.equal(beforeTool(guarded(7750)), 2);
   assert.throws(() => beforeTool(guarded(7751)), /fit inside 30000 ms/);
+});
+
+test('relay setup includes the pi observer, and it is the largest that fits every pi event budget', () => {
+  const document = setupDocument('relay', bin);
+  assert.deepEqual(document.subscribers.filter(({ harnesses }) => harnesses.includes('pi')), [{
+    name: 'familiar-pi', role: 'observer', registry: 'snapshot', harnesses: ['pi'],
+    kinds: ['session-start', 'activity', 'idle', 'turn-end', 'turn-error', 'session-end'],
+    argv: ['familiar', 'observe'], timeoutMs: 584,
+  }]);
+  const harness = 'pi';
+  const observers = (document, nativeEvent) => checkBudget(validateSubscribers(document),
+    budgetFor({ harness, nativeEvent }), { harness, kind: adapterFor(harness).events[nativeEvent].kind }).map(({ name }) => name);
+  const slower = { ...document, subscribers: document.subscribers.map((observer) => (
+    observer.name === 'familiar-pi' ? { ...observer, timeoutMs: observer.timeoutMs + 1 } : observer)) };
+  // Every pi event relay maps reaches familiar, once.
+  for (const nativeEvent of Object.keys(adapterFor(harness).events)) {
+    assert.deepEqual(observers(document, nativeEvent), ['familiar-pi'], nativeEvent);
+    assert.throws(() => observers(slower, nativeEvent), /fit inside 5000 ms/, nativeEvent);
+  }
 });
 
 test('codex and unknown setup targets are rejected', () => {

@@ -4,7 +4,7 @@ import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
-  commandFrom, installStatusline, modelLabel, runStatusline, sanitizeStatus, singleFlight, statuslinePayload,
+  commandFrom, FOLLOW_UP_MS, installStatusline, modelLabel, runStatusline, sanitizeStatus, singleFlight, statuslinePayload,
 } from './statusline.js';
 import { readFields } from '../../src/render/term/statusfields.js';
 
@@ -149,6 +149,7 @@ function fakePi({ mode = 'tui', results = [] } = {}) {
   const handlers = new Map();
   const runs = [];
   const schedules = [];
+  const timers = [];
   const host = { footer: undefined, renders: 0, statuses: new Map(), branchListeners: new Set() };
   const pi = {
     on(event, handler) { handlers.set(event, [...(handlers.get(event) ?? []), handler]); },
@@ -188,13 +189,18 @@ function fakePi({ mode = 'tui', results = [] } = {}) {
     schedules.push(entry);
     return () => { entry.active = false; };
   };
+  const after = (fn, ms) => {
+    const entry = { ms, active: true, fn() { entry.active = false; fn(); } }; // It fires once.
+    timers.push(entry);
+    return () => { entry.active = false; };
+  };
   const emit = async (event, payload = {}) => {
     for (const handler of handlers.get(event) ?? []) await handler({ type: event, ...payload }, context());
   };
   const truncateToWidth = (text, width, ellipsis = '') => (text.length > width ? text.slice(0, width - ellipsis.length) + ellipsis : text);
-  installStatusline(pi, { truncateToWidth, command: 'familiar', env: {}, run, schedule });
+  installStatusline(pi, { truncateToWidth, command: 'familiar', env: {}, run, schedule, after });
   const settle = () => new Promise((resolve) => setImmediate(resolve));
-  return { pi, host, runs, schedules, emit, settle };
+  return { pi, host, runs, schedules, timers, emit, settle };
 }
 
 test('RPC and print sessions get no footer and never run familiar', async () => {
@@ -240,6 +246,44 @@ test('other extensions status texts follow on one sanitised line', async () => {
   await emit('session_start');
   await settle();
   assert.deepEqual(host.footer.render(80), ['hud', 'first line second']);
+});
+
+test('the events relay publishes are followed by refreshes once the bus can hold them', async () => {
+  const { runs, timers, emit, settle } = fakePi();
+  const pending = () => timers.filter((timer) => timer.active).map(({ ms }) => ms);
+  await emit('session_start');
+  await settle();
+  assert.deepEqual(pending(), [...FOLLOW_UP_MS]);
+  for (const event of ['agent_start', 'agent_settled']) {
+    const before = runs.length;
+    await emit(event);
+    await settle();
+    assert.equal(runs.length, before + 1, event);
+    // The newest event owns the follow-ups: the earlier event's are cancelled, not stacked.
+    assert.deepEqual(pending(), [...FOLLOW_UP_MS], event);
+    for (const timer of timers.filter(({ active }) => active)) {
+      timer.fn();
+      await settle();
+    }
+    assert.equal(runs.length, before + 1 + FOLLOW_UP_MS.length, event);
+  }
+  const scheduled = timers.length;
+  await emit('tool_execution_end');
+  await settle();
+  assert.equal(timers.length, scheduled, 'relay publishes nothing for a tool result');
+});
+
+test('a session that ends or loses its footer keeps no follow-up', async () => {
+  for (const end of [({ emit }) => emit('session_shutdown'), ({ host }) => host.footer.dispose()]) {
+    const pi = fakePi();
+    await pi.emit('session_start');
+    await pi.settle();
+    await end(pi);
+    assert.ok(pi.timers.length > 0);
+    assert.deepEqual(pi.timers.filter(({ active }) => active), []);
+    await pi.emit('agent_settled');
+    assert.deepEqual(pi.timers.filter(({ active }) => active), []);
+  }
 });
 
 test('session tree moves and branch changes refresh the line', async () => {

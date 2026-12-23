@@ -199,7 +199,9 @@ directory that holds node, or rerun setup after changing node.
 The document includes an agy observer. agy's hooks give relay a 30-second default;
 installing agy's PreToolUse hook with `--outer-ms 10222` or less, or adding a
 before-tool guard with a `timeoutMs` over 7750 beside Familiar's observer, overruns the
-subscriber budget and refuses every agy tool call. Merge any other subscribers after
+subscriber budget and refuses every agy tool call. It also includes a pi observer, whose
+584 ms is all that pi's 5-second hook leaves: a longer timeout, or any second pi observer
+beside it, refuses every pi event. Merge any other subscribers after
 migrating their entries to schema 3, and add the directories of their commands,
 interpreters and helpers to the list. Keep the parent directory privately owned with
 mode 0700 and the file mode 0600. Each Claude and Codex installer invocation names that
@@ -398,7 +400,13 @@ The extension runs `familiar` from `PATH`, or the launcher `FAMILIAR_BIN` names.
 To try a checkout without installing it, run
 `FAMILIAR_BIN=<checkout>/bin/familiar pi --extension <checkout>/integrations/pi`.
 Restart pi (or `/reload`) after linking; remove the link to restore pi's own
-footer. See [pi](surfaces.md#pi) for what it shows.
+footer.
+
+That link gives the HUD alone. The pet also needs relay's own pi extension, linked by
+the guide of the relay release you installed, bound to the subscribers file that holds
+the `familiar-pi` observer from `familiar setup relay`. Before linking it, move every
+relay hook on the host to 0.7.0 or later and restart `familiar-niri watch`.
+See [pi](surfaces.md#pi) for what it shows.
 
 ## Rollback
 

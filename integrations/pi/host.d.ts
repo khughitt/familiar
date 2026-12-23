@@ -27,7 +27,7 @@ declare module "@earendil-works/pi-coding-agent" {
 
   export type ExtensionEvent =
     | "session_start" | "session_shutdown"
-    | "agent_start" | "agent_end" | "turn_end" | "tool_execution_end" | "model_select"
+    | "agent_start" | "agent_end" | "agent_settled" | "turn_end" | "tool_execution_end" | "model_select"
     | "thinking_level_select" | "session_compact" | "session_tree";
 
   export interface ExtensionAPI {

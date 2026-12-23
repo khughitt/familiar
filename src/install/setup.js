@@ -38,6 +38,10 @@ export function setupDocument(target, binPath, { nodePath = process.execPath, in
       // beside this entry, overruns that budget and refuses every agy tool call.
       { name: 'familiar-agy', harnesses: ['agy'],
         kinds: ['session-start', 'before-tool', 'turn-end'], timeoutMs: 2000 },
+      // pi's hook lives at most 5 s, which leaves its subscribers room for one observer of
+      // 584 ms: a second pi observer, or a longer timeout, refuses every pi event.
+      { name: 'familiar-pi', harnesses: ['pi'],
+        kinds: ['session-start', 'activity', 'idle', 'turn-end', 'turn-error', 'session-end'], timeoutMs: 584 },
     ];
     // Where relay finds familiar and the node its launcher runs under, then the system's commands.
     const searchPath = [...new Set([installedDir, dirname(nodePath), '/usr/local/bin', '/usr/bin', '/bin'])];

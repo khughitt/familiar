@@ -15,9 +15,17 @@ export const TIMEOUT_MS = 2_000;
 // released from a shell, a stage gate recorded by another session.
 export const POLL_MS = 10_000;
 
+// Relay's own pi extension publishes these events from a hook pi does not wait for, so a
+// refresh made on the event itself reads the bus as it was before it: idle through a whole
+// reply, working once it has ended. The hook took 270-460 ms on an idle host (2026-12-23) and
+// may take 5 s; the first follow-up covers the usual case, the second a loaded host, and the
+// poll the rest.
+export const FOLLOW_UP_MS = Object.freeze([600, 2_000]);
+const PUBLISHED_EVENTS = new Set(['agent_start', 'agent_settled']); // And session_start, below.
+
 // pi's events that can change a field the line shows.
 export const REFRESH_EVENTS = Object.freeze(/** @type {const} */ ([
-  'agent_start', 'agent_end', 'turn_end', 'tool_execution_end', 'model_select',
+  'agent_start', 'agent_end', 'agent_settled', 'turn_end', 'tool_execution_end', 'model_select',
   'thinking_level_select', 'session_compact', 'session_tree',
 ]));
 
@@ -142,6 +150,13 @@ const every = (fn, ms) => {
   return () => clearInterval(timer);
 };
 
+/** @type {(fn: () => void, ms: number) => () => void} */
+const once = (fn, ms) => {
+  const timer = setTimeout(fn, ms);
+  timer.unref();
+  return () => clearTimeout(timer);
+};
+
 // THE EXTENSION. Only a terminal session gets the footer: pi sets hasUI in RPC mode too, where
 // setFooter does nothing, so `mode` is the gate. One session at a time owns the state below;
 // stop() ends it on shutdown or when another extension replaces this footer, aborts a run in
@@ -154,10 +169,11 @@ const every = (fn, ms) => {
  * @param {NodeJS.ProcessEnv} options.env
  * @param {(options: Parameters<typeof runStatusline>[0]) => Promise<StatuslineResult>} [options.run]
  * @param {typeof every} [options.schedule]
+ * @param {typeof once} [options.after]
  * @param {number} [options.pollMs]
  */
 export function installStatusline(pi, {
-  truncateToWidth, command, env, run = runStatusline, schedule = every, pollMs = POLL_MS,
+  truncateToWidth, command, env, run = runStatusline, schedule = every, after = once, pollMs = POLL_MS,
 }) {
   /**
    * @typedef {object} FooterSession
@@ -166,14 +182,22 @@ export function installStatusline(pi, {
    * @property {string | null} fault
    * @property {() => void} [requestRender]
    * @property {() => void} [cancelPoll]
+   * @property {(() => void)[]} followUps
    * @property {AbortController} [abort]
    */
   /** @type {FooterSession | null} */
   let session = null;
 
+  /** @param {FooterSession} current */
+  const cancelFollowUps = (current) => {
+    for (const cancel of current.followUps) cancel();
+    current.followUps = [];
+  };
+
   const stop = () => {
     if (!session) return;
     session.cancelPoll?.();
+    cancelFollowUps(session);
     session.abort?.abort();
     session = null;
   };
@@ -210,12 +234,17 @@ export function installStatusline(pi, {
     current.requestRender?.();
   });
   const kick = () => { refresh().catch(() => {}); };
+  /** @param {FooterSession} current */
+  const followUp = (current) => {
+    cancelFollowUps(current);
+    current.followUps = FOLLOW_UP_MS.map((ms) => after(kick, ms));
+  };
 
   pi.on('session_start', async (_event, ctx) => {
     if (ctx.mode !== 'tui') return;
     stop();
     /** @type {FooterSession} */
-    const current = { ctx, lines: [], fault: null };
+    const current = { ctx, lines: [], fault: null, followUps: [] };
     ctx.ui.setFooter((tui, theme, footerData) => {
       current.requestRender = () => tui.requestRender();
       const unsubscribe = footerData.onBranchChange(kick);
@@ -241,6 +270,7 @@ export function installStatusline(pi, {
     session = current;
     current.cancelPoll = schedule(kick, pollMs);
     kick();
+    followUp(current);
   });
 
   // Not awaited: a familiar run must never hold up pi's event loop.
@@ -249,6 +279,7 @@ export function installStatusline(pi, {
       if (!session) return;
       session.ctx = ctx;
       kick();
+      if (PUBLISHED_EVENTS.has(event)) followUp(session);
     });
   }
 
