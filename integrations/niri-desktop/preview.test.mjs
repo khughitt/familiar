@@ -32,12 +32,12 @@ const resolved = (output) => ({ output, theme: 'cats', assets: ASSETS });
 test('the arguments name a member and default to every kind at full motion', () => {
   assert.deepEqual(parsePreviewArgs(['--member', 'ginger']), {
     member: 'ginger', theme: null, kinds: ['error', 'needs-approval', 'needs-input', 'completion'],
-    choreography: null, motion: 'full', output: null, loop: false,
+    choreographies: [], motion: 'full', output: null, loop: false,
   });
   assert.deepEqual(parsePreviewArgs(['--member', 'fern', '--theme', 'houseplants', '--kind', 'completion', '--kind', 'error',
-    '--choreography', 'peek', '--motion', 'reduced', '--output', 'DP-1', '--loop']), {
+    '--choreography', 'peek', '--choreography', 'fade', '--motion', 'reduced', '--output', 'DP-1', '--loop']), {
     member: 'fern', theme: 'houseplants', kinds: ['completion', 'error'],
-    choreography: 'peek', motion: 'reduced', output: 'DP-1', loop: true,
+    choreographies: ['peek', 'fade'], motion: 'reduced', output: 'DP-1', loop: true,
   });
   // The default covers each kind the popup can play, once.
   assert.deepEqual([...parsePreviewArgs(['--member', 'ginger']).kinds].sort(), [...EPISODE_KINDS].sort());
@@ -49,6 +49,8 @@ test('the arguments are refused with one reason', () => {
     [['--member', 'ginger', 'extra'], 'unexpected argument "extra"'],
     [['--member', 'ginger', '--kind', 'idle'], '--kind must be one of needs-input, needs-approval, error, completion'],
     [['--member', 'ginger', '--kind', 'error', '--kind', 'error'], '--kind error is given twice'],
+    [['--member', 'ginger', '--choreography', 'peek', '--choreography', 'peek'], '--choreography peek is given twice'],
+    [['--member', 'ginger', '--choreography'], '--choreography needs a value'],
     [['--member', 'ginger', '--motion', 'off'], '--motion must be full or reduced'],
     [['--member', 'ginger', '--member', 'tuxedo'], '--member is given twice'],
     [['--member', 'ginger', '--output', ''], '--output needs a value'],
@@ -96,8 +98,18 @@ test('missing art stops the request, never another pose\'s image', () => {
   }
 });
 
+test('several named choreographies play for each kind in turn, so one pose is compared back to back', () => {
+  const options = parsePreviewArgs(['--member', 'ginger', '--kind', 'error', '--kind', 'completion',
+    '--choreography', 'peek', '--choreography', 'fade']);
+  assert.deepEqual(previewRequest(options, resolved('DP-1')).moments.map((moment) => [moment.label, moment.sprite, moment.choreography]), [
+    ['error as peek', '/art/error.png', 'peek'], ['error as fade', '/art/error.png', 'fade'],
+    ['completion as peek', '/art/done.png', 'peek'], ['completion as fade', '/art/done.png', 'fade'],
+  ]);
+});
+
 test('the shell accepts exactly what the launcher writes', () => {
-  for (const argv of [['--member', 'ginger'], ['--member', 'ginger', '--choreography', 'peek', '--loop', '--motion', 'reduced']]) {
+  for (const argv of [['--member', 'ginger'], ['--member', 'ginger', '--choreography', 'peek', '--loop', '--motion', 'reduced'],
+    ['--member', 'ginger', '--kind', 'error', '--choreography', 'peek', '--choreography', 'fade']]) {
     const request = previewRequest(parsePreviewArgs(argv), resolved('DP-1'));
     assert.deepEqual(plain(P.parseRequest(JSON.stringify(request))), { request, error: null });
   }
@@ -139,4 +151,16 @@ test('the preview plays through the popup\'s overlay and reads no attention stat
   assert.ok(play.indexOf('watchdog.restart()') < play.indexOf('overlay.stage.play('), 'the watchdog runs before the moment starts');
   assert.match(qml, /Qt\.exit\(1\)/);
   assert.match(qml, /Qt\.exit\(0\)/);
+});
+
+test('the preview moves on when a moment finishes, stops at the first that fails, and ends unless it loops', () => {
+  const qml = here('./preview.qml');
+  // A finished moment stops its watchdog and, after the pause, plays the next.
+  assert.match(qml, /function onFinished\(\) \{\s+watchdog\.stop\(\);\s+pause\.start\(\);\s+\}/);
+  assert.match(qml, /Timer \{\s+id: pause\s+interval: \d+\s+onTriggered: root\.playNext\(\)\s+\}/);
+  // A failed one is refused at once, by its label, not left for the watchdog.
+  assert.ok(qml.includes('function onFailed(message) { root.refuse(root.request.moments[root.position].label + ": " + message); }'));
+  assert.match(qml, /function refuse\(message\) \{\s+watchdog\.stop\(\);\s+pause\.stop\(\);\s+overlay\.stage\.stop\(\);\s+say\(message\);\s+Qt\.exit\(1\);\s+\}/);
+  // Past the last moment the preview exits 0, and only a looping request starts over.
+  assert.match(qml, /if \(position >= request\.moments\.length\) \{\s+if \(!request\.loop\) \{\s+Qt\.exit\(0\);\s+return;\s+\}\s+position = 0;\s+\}/);
 });
