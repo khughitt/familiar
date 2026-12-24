@@ -172,16 +172,23 @@ function nextMoment(snapshot, activeJob) {
 
 // Whether one claimed job is drawn, and with what. Missing art is a failed popup, never
 // another state's image. What it plays is choreography.js's choice, by kind, mode and
-// style. A presentation that names no style is the default one: a coordinator started
-// before styles existed writes none. A style it does name is the table's to judge.
+// style. The style is the coordinator's to stamp and the table's to judge. A drawn
+// presentation that names none comes from a coordinator older than this shell: that
+// popup fails, and no style is played in its place.
 function playbackFor(job) {
   var presentation = job.presentation;
   var mode = isObject(presentation) && POLICIES[presentation.motionPolicy] ? presentation.motionPolicy : 'full';
-  var style = isObject(presentation) && presentation.popupStyle !== undefined ? presentation.popupStyle : 'plain';
   if (!isObject(presentation) || !isText(presentation.sprite)) {
-    return { draw: false, mode: mode, style: style, sprite: null, error: 'art unavailable for episode ' + job.episodeId };
+    return { draw: false, mode: mode, style: null, sprite: null, error: 'art unavailable for episode ' + job.episodeId };
   }
-  return { draw: mode !== 'off', mode: mode, style: style, sprite: presentation.sprite, error: null };
+  if (mode === 'off') return { draw: false, mode: mode, style: null, sprite: presentation.sprite, error: null };
+  if (presentation.popupStyle === undefined) {
+    return {
+      draw: false, mode: mode, style: null, sprite: null,
+      error: 'no popup style for episode ' + job.episodeId + ': restart the coordinator (familiar-niri watch)',
+    };
+  }
+  return { draw: true, mode: mode, style: presentation.popupStyle, sprite: presentation.sprite, error: null };
 }
 
 // A finish reply only releases the job whose token it names.

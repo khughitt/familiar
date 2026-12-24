@@ -50,9 +50,9 @@ function scene() {
   return { t, r, send };
 }
 const episodeOf = (t, agentId) => t.episodesOf(agentId)[0];
-const job = (episode, { seen = false, motionPolicy = 'full', sprite = '/art/x.png', token = 'tok', ...presented } = {}) => ({
+const job = (episode, { seen = false, motionPolicy = 'full', popupStyle = 'plain', sprite = '/art/x.png', token = 'tok', ...presented } = {}) => ({
   episodeId: episode.id, kind: episode.kind, pose: episode.kind === 'completion' ? 'done' : episode.kind, seen, token,
-  presentation: { sprite, motionPolicy, ...presented },
+  presentation: { sprite, motionPolicy, popupStyle, ...presented },
 });
 
 test('the QML state vocabulary matches the portable protocol', () => {
@@ -240,7 +240,7 @@ test('a late idle-input for a delivered completion and a worker finishing start 
   assert.equal(L.nextMoment(view(u.state), null).action, 'none');
 });
 
-test('playback follows the motion policy, and off draws no popup', () => {
+test('playback follows the motion policy and the stamped style, and off draws no popup', () => {
   const { t, send } = scene();
   send('codex', 'PermissionRequest', { session: 'a' });
   const episode = episodeOf(t, 'codex:a');
@@ -248,10 +248,20 @@ test('playback follows the motion policy, and off draws no popup', () => {
   // The style is the coordinator's to name and the table's to judge: it passes through as written.
   assert.equal(L.playbackFor(job(episode, { popupStyle: 'lively' })).style, 'lively');
   assert.equal(L.playbackFor(job(episode, { popupStyle: 'bouncy' })).style, 'bouncy');
-  assert.equal(L.playbackFor({ ...job(episode), presentation: null }).style, 'plain');
+  // A presentation that names no style comes from a coordinator older than this shell.
+  // The popup fails and says what to do; no style is played in its place.
+  const unstamped = L.playbackFor({ ...job(episode), presentation: { sprite: '/art/x.png', motionPolicy: 'full' } });
+  assert.deepEqual(plain(unstamped), {
+    draw: false, mode: 'full', style: null, sprite: null,
+    error: `no popup style for episode ${episode.id}: restart the coordinator (familiar-niri watch)`,
+  });
+  assert.equal(L.playbackFor({ ...job(episode), presentation: null }).style, null);
   assert.equal(L.playbackFor(job(episode, { motionPolicy: 'reduced' })).mode, 'reduced');
   const offPolicyDrawsPopup = L.playbackFor(job(episode, { motionPolicy: 'off' })).draw;
   assert.equal(offPolicyDrawsPopup, false);
+  // Motion off draws nothing whatever the style, so it has none to miss.
+  const offUnstamped = L.playbackFor({ ...job(episode), presentation: { sprite: '/art/x.png', motionPolicy: 'off' } });
+  assert.deepEqual([offUnstamped.draw, offUnstamped.error], [false, null]);
   const missing = L.playbackFor({ ...job(episode), presentation: { sprite: null, motionPolicy: 'full' } });
   assert.deepEqual([missing.draw, missing.error], [false, `art unavailable for episode ${episode.id}`]);
   assert.equal(L.playbackFor({ ...job(episode), presentation: null }).draw, false);
@@ -340,6 +350,8 @@ test('the stage squashes the sprite onto its own bottom edge, and a pose sets th
   // rows above it shift sideways, further the higher they are. Nothing is rotated.
   assert.match(qml, /readonly property real standing: Math\.min\(height, stage\.height - y\)/);
   assert.ok(qml.includes('matrix: Qt.matrix4x4(1, -sprite.sway, 0, sprite.sway * sprite.standing, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)'));
+  // The squash comes first in the list and the lean second: both keep the floor line.
+  assert.match(qml, /transform: \[\s+Scale \{[^}]+\},\s+Matrix4x4 \{[^}]+\}\s+\]/);
   // A moment stopped mid-squash, mid-sway or mid-turn leaves nothing for the next one.
   for (const property of ['height', 'x', 'y', 'rotation', 'opacity', 'squash', 'sway']) {
     assert.ok(qml.includes(`sprite.${property} = pose.${property};`), property);

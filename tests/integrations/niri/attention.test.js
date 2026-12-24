@@ -268,7 +268,7 @@ test('each episode takes art from its identity\'s theme, and an uninstalled them
     FAMILIAR_STATE_DIR: join(dir, 'state'), FAMILIAR_CONFIG_DIR: join(dir, 'config'), FAMILIAR_THEMES_DIR: join(dir, 'shipped'),
   });
   mkdirSync(paths.userThemesDir, { recursive: true });
-  writeFileSync(paths.configPath, 'theme: cats\nfamilies:\n  verifiably: forest\n');
+  writeFileSync(paths.configPath, 'theme: cats\nfamilies:\n  verifiably: forest\npopup:\n  style: lively\n');
   writeFileSync(paths.schemePath, JSON.stringify({ mode: 'dark', satScale: 1 }));
   writeTheme(paths.userThemesDir, 'cats', { member: 'ginger' });
   writeTheme(paths.userThemesDir, 'forest', { member: 'ginger' });
@@ -286,6 +286,8 @@ test('each episode takes art from its identity\'s theme, and an uninstalled them
   });
   assert.equal(contexts, 1);
   assert.equal(presentations[forestId].sprite, join(paths.userThemesDir, 'forest', 'sprites', 'ginger', 'needs-approval.png'));
+  // The style stamped is the one config.yaml on disk names.
+  assert.equal(presentations[forestId].popupStyle, 'lively');
   assert.equal(presentations[missingId].sprite, null);
   assert.equal(diagnostics.length, 1);
   assert.match(diagnostics[0], new RegExp(`^attention: art unavailable for episode ${missingId}: theme "x": .+`));

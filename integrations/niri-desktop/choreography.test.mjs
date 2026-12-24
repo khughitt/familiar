@@ -81,6 +81,14 @@ test('every kind selects a choreography that plans, in each style under each pol
     [['peek-and-sway', 'fade'], ['peek-and-sway', 'fade'], ['fall-and-land', 'fade-twice'], ['peek-and-sway', 'fade']]);
 });
 
+test('the table allows no easing that no choreography uses', () => {
+  const used = new Set();
+  for (const steps of Object.values(plain(C.CHOREOGRAPHIES))) {
+    for (const step of steps) for (const effect of step.effects ?? []) used.add(effect.easing);
+  }
+  assert.deepEqual(Object.keys(plain(C.EASINGS)).sort(), [...used].sort());
+});
+
 test('selection refuses a policy that draws nothing, an unknown kind and an unknown style', () => {
   assert.deepEqual(plain(C.choreographyFor('error', 'off', 'plain')),
     { name: null, error: 'no choreography for kind "error" under motion "off"' });
@@ -291,8 +299,10 @@ test('a malformed step is refused with its position', () => {
     [[pose, { ms: 100, effects: [{ effect: 'turn', to: '90', easing: 'Linear' }] }], 'step 2 turns to an invalid angle'],
     [[pose, { ms: 100, effects: [{ effect: 'turn', to: NaN, easing: 'Linear' }] }], 'step 2 turns to an invalid angle'],
     [[pose, { ms: 100, effects: [{ effect: 'squash', to: 0.6, easing: 'OutQuad' }] }], 'step 2 squashes by an amount outside -0.5 to 0.5'],
+    [[pose, { ms: 100, effects: [{ effect: 'squash', to: -0.6, easing: 'OutQuad' }] }], 'step 2 squashes by an amount outside -0.5 to 0.5'],
     [[pose, { ms: 100, effects: [{ effect: 'squash', to: 'flat', easing: 'OutQuad' }] }], 'step 2 squashes by an amount outside -0.5 to 0.5'],
     [[pose, { ms: 100, effects: [{ effect: 'sway', to: 0.3, easing: 'InOutSine' }] }], 'step 2 sways by an amount outside -0.25 to 0.25'],
+    [[pose, { ms: 100, effects: [{ effect: 'sway', to: -0.3, easing: 'InOutSine' }] }], 'step 2 sways by an amount outside -0.25 to 0.25'],
     [[pose, { ms: 100, effects: [{ effect: 'sway', to: null, easing: 'InOutSine' }] }], 'step 2 sways by an amount outside -0.25 to 0.25'],
     [[{ pose: { ...pose.pose, sway: 0 } }], 'step 1 must pose size, y, rotation and opacity, and nothing else'],
     [[pose, { ms: 100, effects: [{ effect: 'turn', to: 5, easing: 'Linear' }, { effect: 'turn', to: -5, easing: 'Linear' }] }], 'step 2 has two effects on "rotation"'],
@@ -341,7 +351,7 @@ test('a turn, a squash and a sway run beside a move, and every pose starts strai
     { pose: { size: 'large', y: 'above', rotation: -340, opacity: 1 } },
     { ms: 300, effects: [{ effect: 'move', to: 'floor', easing: 'InQuad' }, { effect: 'turn', to: 0, easing: 'Linear' }] },
     { ms: 80, effects: [{ effect: 'squash', to: 0.5, easing: 'OutQuad' }] },
-    { ms: 80, effects: [{ effect: 'squash', to: -0.5, easing: 'InBack' }, { effect: 'sway', to: -0.25, easing: 'InOutSine' }] },
+    { ms: 80, effects: [{ effect: 'squash', to: -0.5, easing: 'OutBack' }, { effect: 'sway', to: -0.25, easing: 'InOutSine' }] },
     { pose: { size: 'small', y: 'below', rotation: 0, opacity: 1 } },
   ], STAGE);
   assert.equal(planned.error, null);
@@ -351,7 +361,7 @@ test('a turn, a squash and a sway run beside a move, and every pose starts strai
   ]);
   assert.deepEqual(plain(planned.steps[2].tweens), [{ property: 'squash', to: 0.5, easing: 'OutQuad' }]);
   assert.deepEqual(plain(planned.steps[3].tweens), [
-    { property: 'squash', to: -0.5, easing: 'InBack' }, { property: 'sway', to: -0.25, easing: 'InOutSine' },
+    { property: 'squash', to: -0.5, easing: 'OutBack' }, { property: 'sway', to: -0.25, easing: 'InOutSine' },
   ]);
   for (const index of [0, 4]) assert.deepEqual([planned.steps[index].pose.squash, planned.steps[index].pose.sway], [0, 0]);
 });

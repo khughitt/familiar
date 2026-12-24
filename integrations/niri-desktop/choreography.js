@@ -32,11 +32,11 @@ var EFFECTS = {
   sway: { property: 'sway' },
   squash: { property: 'squash' },
 };
-// Names of Qt's easing curves (QtQuick's Easing enumeration). The Back curves pass
-// their end and return to it.
+// Names of Qt's easing curves (QtQuick's Easing enumeration). OutBack passes its end
+// and returns to it.
 var EASINGS = {
   Linear: true, InQuad: true, OutQuad: true, InOutQuad: true, InCubic: true, OutCubic: true,
-  InOutSine: true, InBack: true, OutBack: true,
+  InOutSine: true, OutBack: true,
 };
 // The large sprite's height, as a share of the stage; the small one is half of it.
 var LARGE_OF_HEIGHT = 0.90;
@@ -44,8 +44,8 @@ var LARGE_OF_WIDTH = 0.55;
 // How much of the sprite shows above the floor at the `peek` anchor.
 var PEEK_SHOWN = 0.70;
 // What a moment may spend around its choreography: the focused-output query, the sprite
-// load and the overlay's first frame. Sized so the longest choreography keeps the
-// 6000 ms lifecycle budget it had before budgets were derived.
+// load and the overlay's first frame. Sized so the plain error, `fall-and-peek`, keeps
+// the 6000 ms lifecycle budget it had before budgets were derived.
 var STARTUP_MARGIN_MS = 3770;
 
 function slidePeek(holdMs) {

@@ -157,7 +157,8 @@ Item {
         // sprite's feet or pot never swing as they would under a rotation.
         property real sway: 0
         readonly property real standing: Math.min(height, stage.height - y)
-        // Both are applied before the rotation, so they follow the sprite's own axes.
+        // Both act after the rotation, along the stage's axes: a squash flattens
+        // towards the floor and a lean shifts sideways, whichever way the sprite is turned.
         transform: [
             Scale {
                 origin.x: sprite.width / 2

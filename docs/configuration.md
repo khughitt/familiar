@@ -216,8 +216,9 @@ an unknown or repeated kind and an unknown `style` are configuration errors.
 How well `lively` suits a theme depends on its art, so it is opt-in;
 [the preview](#previewing-a-popup) plays either style without changing config.yaml.
 The coordinator stamps the style on each episode it presents, so a change of `style`
-reaches the popup with the coordinator's next pass, and a coordinator started before
-this setting existed plays `plain` until `familiar-niri watch` is restarted.
+reaches the popup with the coordinator's next pass. Restart `familiar-niri watch` after
+upgrading to a version that has this setting, and before adding `style`: a coordinator
+started earlier stamps no style, which fails each popup it presents, and refuses the key.
 
 The coordinator reads this block each time it classifies new episodes, so an edit
 applies to the next episodes; an episode already classified keeps its decision. An
