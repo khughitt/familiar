@@ -244,12 +244,10 @@ test('playback follows the motion policy, and off draws no popup', () => {
   const { t, send } = scene();
   send('codex', 'PermissionRequest', { session: 'a' });
   const episode = episodeOf(t, 'codex:a');
-  assert.deepEqual(plain(L.playbackFor(job(episode))), { draw: true, mode: 'full', choreography: 'peek', sprite: '/art/x.png', error: null });
+  assert.deepEqual(plain(L.playbackFor(job(episode))), { draw: true, mode: 'full', sprite: '/art/x.png', error: null });
   assert.equal(L.playbackFor(job(episode, { motionPolicy: 'reduced' })).mode, 'reduced');
   const offPolicyDrawsPopup = L.playbackFor(job(episode, { motionPolicy: 'off' })).draw;
   assert.equal(offPolicyDrawsPopup, false);
-  assert.equal(L.playbackFor({ ...job(episode), kind: 'error', pose: 'error' }).choreography, 'error');
-  assert.equal(L.playbackFor({ ...job(episode), kind: 'completion', pose: 'done' }).choreography, 'done');
   const missing = L.playbackFor({ ...job(episode), presentation: { sprite: null, motionPolicy: 'full' } });
   assert.deepEqual([missing.draw, missing.error], [false, `art unavailable for episode ${episode.id}`]);
   assert.equal(L.playbackFor({ ...job(episode), presentation: null }).draw, false);
@@ -302,7 +300,24 @@ test('the shell consumes shared attention through one serialized, EOF-closed con
   const started = qml.slice(qml.indexOf('function controlStarted()'), qml.indexOf('function controlExited('));
   assert.ok(started.indexOf('control.write(') < started.indexOf('control.stdinEnabled = false'), 'one write, then EOF');
   assert.match(qml, /id: controlTimeout\s+interval: 2000/);
-  assert.match(qml, /id: watchdog[\s\S]*?interval: 6000/);
+  // Each moment's budget is its choreography's; choreography.test.mjs holds the figures.
+  const job = qml.slice(qml.indexOf('function startJob('), qml.indexOf('function screenNamed('));
+  const budgeted = job.indexOf('watchdog.interval = budget.ms');
+  assert.ok(budgeted !== -1 && budgeted < job.indexOf('watchdog.restart()'), 'the budget is set before the watchdog starts');
+  assert.match(job, /Choreography\.choreographyFor\(job\.kind, playback\.mode\)/);
+});
+
+test('the shell maps the overlay while the stage plays and hears both of its endings', () => {
+  const qml = readFileSync(fileURLToPath(new URL('./shell.qml', import.meta.url)), 'utf8');
+  for (const fragment of [
+    'visible: stage.active', 'onFinished: root.finishPlayback()',
+    'onFailed: function(message) { root.failMoment(message); }', 'stage.play(candidate);',
+  ]) assert.ok(qml.includes(fragment), fragment);
+  const stopped = qml.slice(qml.indexOf('function stopVisual()'), qml.indexOf('function finishPlayback()'));
+  assert.match(stopped, /stage\.stop\(\);/);
+  // The stage is plain QtQuick, so it plays in any window, not only a layer surface.
+  const stage = readFileSync(fileURLToPath(new URL('./Stage.qml', import.meta.url)), 'utf8');
+  assert.deepEqual(stage.match(/^import .*$/gm), ['import QtQuick', 'import "choreography.js" as Choreography']);
 });
 
 test('a failed or empty claim backs off instead of spinning, and a request that never starts is released', () => {

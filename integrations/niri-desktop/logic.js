@@ -170,15 +170,15 @@ function nextMoment(snapshot, activeJob) {
   return { action: 'none', episodeId: null };
 }
 
-// How one claimed job plays. Missing art is a failed popup, never another state's image.
+// Whether one claimed job is drawn, and with what. Missing art is a failed popup, never
+// another state's image. What it plays is choreography.js's choice, by kind and mode.
 function playbackFor(job) {
   var presentation = job.presentation;
   var mode = isObject(presentation) && POLICIES[presentation.motionPolicy] ? presentation.motionPolicy : 'full';
-  var choreography = job.kind === 'completion' ? 'done' : job.kind === 'error' ? 'error' : 'peek';
   if (!isObject(presentation) || !isText(presentation.sprite)) {
-    return { draw: false, mode: mode, choreography: choreography, sprite: null, error: 'art unavailable for episode ' + job.episodeId };
+    return { draw: false, mode: mode, sprite: null, error: 'art unavailable for episode ' + job.episodeId };
   }
-  return { draw: mode !== 'off', mode: mode, choreography: choreography, sprite: presentation.sprite, error: null };
+  return { draw: mode !== 'off', mode: mode, sprite: presentation.sprite, error: null };
 }
 
 // A finish reply only releases the job whose token it names.

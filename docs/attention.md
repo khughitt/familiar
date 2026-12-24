@@ -14,7 +14,7 @@ renderer ownership. This is operational guidance, not the full persisted-state s
 | Observer capture | `src/observe/run.js` | Every relay observer envelope is captured before anything visual can fail (a teardown drops its visual first). |
 | CLI | `familiar attention status / dismiss / popup`, `familiar niri focus ID` | The only control surface. |
 | Coordinator | `familiar-niri watch` (`integrations/niri/coordinator.js`) | Attribution, workspace feed, heartbeat, toasts. One per desktop session. |
-| Popup | `integrations/niri-desktop/` (Quickshell) | Plays one finite moment per reserved episode. |
+| Popup | `integrations/niri-desktop/` (Quickshell) | Plays one finite moment per reserved episode: `shell.qml` reserves it, `choreography.js` chooses and plans what plays, `Stage.qml` plays it. |
 | Bar plugin | `integrations/noctalia-plugin/` (Noctalia 5.3, API 34) | Workspace pills, Alerts panel, health notice. |
 
 All files live in familiar's state directory (`FAMILIAR_STATE_DIR`, default
@@ -115,6 +115,10 @@ surface plays it, and finally `delivered`, `failed`, `suppressed`, `interrupted`
   episode at a time (errors first, then approval, input, completion). An error may
   preempt a lower-priority moment; a visit after the claim, a dismissal or a closure
   cancels it. Motion `off` draws nothing.
+- What a moment plays is a named choreography in `integrations/niri-desktop/choreography.js`,
+  chosen by the episode's kind and the motion policy: a list of poses, holds and effects
+  that run together, placed by names on the stage and never by pixels. A choreography
+  or effect the table does not hold fails that popup; nothing else is played in its place.
 
 ## Coordinator, feed and health
 
