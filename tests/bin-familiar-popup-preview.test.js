@@ -53,8 +53,8 @@ test('it plays the chosen kinds on the focused output through the preview beside
   assert.deepEqual(s.lines('qs-args'), ['--no-color', '-p', PREVIEW_QML]);
   const request = s.request();
   assert.deepEqual([request.output, request.loop], ['DP-9', false]);
-  assert.deepEqual(request.moments.map((moment) => [moment.label, moment.kind, moment.motionPolicy, moment.choreography]),
-    [['error', 'error', 'full', null], ['completion', 'completion', 'full', null]]);
+  assert.deepEqual(request.moments.map((moment) => [moment.label, moment.kind, moment.motionPolicy, moment.style, moment.choreography]),
+    [['error', 'error', 'full', 'plain', null], ['completion', 'completion', 'full', 'plain', null]]);
   for (const moment of request.moments) {
     assert.ok(isAbsolute(moment.sprite) && moment.sprite.startsWith(s.at('themes')) && existsSync(moment.sprite), moment.sprite);
   }
@@ -62,11 +62,11 @@ test('it plays the chosen kinds on the focused output through the preview beside
 
 test('a named output is used as given, without asking niri', (t) => {
   const s = scene(t);
-  const result = s.run('--member', 'pip', '--kind', 'error', '--output', 'HDMI-A-1', '--loop', '--choreography', 'peek');
+  const result = s.run('--member', 'pip', '--kind', 'error', '--output', 'HDMI-A-1', '--loop', '--choreography', 'peek', '--style', 'lively');
   assert.deepEqual([result.status, result.stderr], [0, '']);
   assert.equal(existsSync(s.at('niri-args')), false);
   const request = s.request();
-  assert.deepEqual([request.output, request.loop, request.moments[0].choreography], ['HDMI-A-1', true, 'peek']);
+  assert.deepEqual([request.output, request.loop, request.moments[0].choreography, request.moments[0].style], ['HDMI-A-1', true, 'peek', 'lively']);
 });
 
 test('the preview\'s exit status is the launcher\'s', (t) => {

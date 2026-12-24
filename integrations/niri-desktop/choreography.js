@@ -9,8 +9,9 @@
 // Sizes and positions are names on the stage, never pixels: plan() resolves them for
 // one stage and one sprite, so the player in Stage.qml only applies numbers. Steps are
 // plain data, so a choreography is composed by concatenating lists: the fragments
-// below (rock, leave, land) continue from whatever pose precedes them. Bound by
-// choreography.test.mjs.
+// below (sway, leave, land) continue from whatever pose precedes them. Which
+// choreography a kind plays is the choice of a style, config.yaml's `popup.style`.
+// Bound by choreography.test.mjs.
 
 // An effect animates one property of the sprite; two effects in a step may not share
 // one. What each takes as `to`:
@@ -18,13 +19,17 @@
 //   move    an anchor ('above', 'below', 'floor', 'peek', 'middle'), or
 //           { anchor, lift } to stop a share of the sprite's height above it
 //   fade    an opacity, 0 to 1
-//   turn    an angle in degrees, about the sprite's centre
+//   turn    an angle in degrees, about the sprite's centre. It swings the sprite's
+//           base, so it is for a sprite in the air, never one that stands or peeks
+//   sway    -0.25 to 0.25: a lean from where the sprite stands. Its top moves
+//           sideways by that share of its standing height and its base stays put
 //   squash  -0.5 to 0.5: above zero the sprite is that much flatter and wider, below
 //           it taller and thinner, held at its bottom edge
 var EFFECTS = {
   move: { property: 'y' },
   fade: { property: 'opacity' },
   turn: { property: 'rotation' },
+  sway: { property: 'sway' },
   squash: { property: 'squash' },
 };
 // Names of Qt's easing curves (QtQuick's Easing enumeration). The Back curves pass
@@ -43,12 +48,21 @@ var PEEK_SHOWN = 0.70;
 // 6000 ms lifecycle budget it had before budgets were derived.
 var STARTUP_MARGIN_MS = 3770;
 
-// Sways once each way about upright and comes back to it: four beats.
-function rock(degrees, beatMs) {
+function slidePeek(holdMs) {
   return [
-    { ms: beatMs, effects: [{ effect: 'turn', to: degrees, easing: 'InOutSine' }] },
-    { ms: beatMs * 2, effects: [{ effect: 'turn', to: -degrees, easing: 'InOutSine' }] },
-    { ms: beatMs, effects: [{ effect: 'turn', to: 0, easing: 'InOutSine' }] },
+    { pose: { size: 'small', y: 'below', rotation: 0, opacity: 1 } },
+    { ms: 250, effects: [{ effect: 'move', to: 'peek', easing: 'OutCubic' }] },
+    { hold: holdMs },
+    { ms: 250, effects: [{ effect: 'move', to: 'below', easing: 'InCubic' }] },
+  ];
+}
+
+// Leans once each way from where the sprite stands and comes back straight: four beats.
+function sway(amount, beatMs) {
+  return [
+    { ms: beatMs, effects: [{ effect: 'sway', to: amount, easing: 'InOutSine' }] },
+    { ms: beatMs * 2, effects: [{ effect: 'sway', to: -amount, easing: 'InOutSine' }] },
+    { ms: beatMs, effects: [{ effect: 'sway', to: 0, easing: 'InOutSine' }] },
   ];
 }
 
@@ -87,28 +101,44 @@ function fadeAt(size, y, holdMs) {
 }
 
 var CHOREOGRAPHIES = {
-  // Up past the peek and back to it, a sway while it shows, then out.
-  peek: [
+  // Plain: slides up to a peek, holds still, slides out.
+  peek: slidePeek(700),
+  // Plain: falls tilted through the stage, then a smaller sprite peeks.
+  'fall-and-peek': [
+    { pose: { size: 'large', y: 'above', rotation: 8, opacity: 1 } },
+    { ms: 1100, effects: [{ effect: 'move', to: 'below', easing: 'InQuad' }] },
+    { hold: 180 },
+  ].concat(slidePeek(450)),
+  // Lively: up past the peek and back to it, a sway while it shows, then out.
+  'peek-and-sway': [
     { pose: { size: 'small', y: 'below', rotation: 0, opacity: 1 } },
     { ms: 320, effects: [{ effect: 'move', to: 'peek', easing: 'OutBack' }] },
-  ].concat(rock(3, 220), leave('peek', 220)),
-  // Tumbles most of a turn on the way down and arrives upright, lands, shivers where
-  // it stands, and drops out: one sprite throughout.
+  ].concat(sway(0.05, 220), leave('peek', 220)),
+  // Lively: tumbles most of a turn on the way down and arrives upright, lands,
+  // shivers where it stands, and drops out: one sprite throughout.
   'fall-and-land': [
     { pose: { size: 'large', y: 'above', rotation: -340, opacity: 1 } },
     { ms: 700, effects: [
       { effect: 'move', to: 'floor', easing: 'InQuad' },
       { effect: 'turn', to: 0, easing: 'Linear' },
     ] },
-  ].concat(land(), rock(2.5, 45), rock(2.5, 45), [{ hold: 450 }], leave('floor', 260)),
+  ].concat(land(), sway(0.03, 45), sway(0.03, 45), [{ hold: 450 }], leave('floor', 260)),
   fade: fadeAt('small', 'peek', 700),
   'fade-twice': fadeAt('large', 'middle', 700).concat(fadeAt('small', 'peek', 450)),
 };
 
-// The choreography of each attention kind under each motion policy that draws.
+// The choreography of each attention kind, by style and then by each motion policy
+// that draws. `plain` is the default; a reduced policy fades in place in every style.
+var REDUCED = { 'needs-input': 'fade', 'needs-approval': 'fade', completion: 'fade', error: 'fade-twice' };
 var SELECTION = {
-  full: { 'needs-input': 'peek', 'needs-approval': 'peek', completion: 'peek', error: 'fall-and-land' },
-  reduced: { 'needs-input': 'fade', 'needs-approval': 'fade', completion: 'fade', error: 'fade-twice' },
+  plain: {
+    full: { 'needs-input': 'peek', 'needs-approval': 'peek', completion: 'peek', error: 'fall-and-peek' },
+    reduced: REDUCED,
+  },
+  lively: {
+    full: { 'needs-input': 'peek-and-sway', 'needs-approval': 'peek-and-sway', completion: 'peek-and-sway', error: 'fall-and-land' },
+    reduced: REDUCED,
+  },
 };
 
 function own(table, key) {
@@ -139,11 +169,13 @@ function fields(value) {
   return isObject(value) ? Object.keys(value).sort().join(',') : null;
 }
 
-function choreographyFor(kind, motionPolicy) {
-  if (!own(SELECTION, motionPolicy) || !own(SELECTION[motionPolicy], kind)) {
+function choreographyFor(kind, motionPolicy, style) {
+  if (!own(SELECTION, style)) return { name: null, error: 'no popup style "' + style + '"' };
+  var policies = SELECTION[style];
+  if (!own(policies, motionPolicy) || !own(policies[motionPolicy], kind)) {
     return { name: null, error: 'no choreography for kind "' + kind + '" under motion "' + motionPolicy + '"' };
   }
-  return { name: SELECTION[motionPolicy][kind], error: null };
+  return { name: policies[motionPolicy][kind], error: null };
 }
 
 function durationOf(name) {
@@ -194,9 +226,10 @@ function plan(name, stage) {
 
 // Resolves steps for a stage `{ width, height, aspect }`, where aspect is the sprite's
 // width over its height. The sprite is centred across the stage. Planned steps are
-// `{ pose: { height, x, y, rotation, opacity, squash } }`, `{ ms, tweens: [{ property,
-// to, easing }] }` and `{ hold }`. A planned pose is the sprite's whole state, so it
-// always starts unsquashed. Anything malformed is refused whole, with its position.
+// `{ pose: { height, x, y, rotation, opacity, squash, sway } }`, `{ ms, tweens:
+// [{ property, to, easing }] }` and `{ hold }`. A planned pose is the sprite's whole
+// state, so it always starts straight and unsquashed. Anything malformed is refused
+// whole, with its position.
 function planSteps(label, steps, stage) {
   function refuse(message) {
     return { steps: null, error: 'choreography "' + label + '": ' + message };
@@ -223,7 +256,7 @@ function planSteps(label, steps, stage) {
       height = size;
       planned.push({ pose: {
         height: height, x: (stage.width - height * stage.aspect) / 2, y: y,
-        rotation: pose.rotation, opacity: pose.opacity, squash: 0,
+        rotation: pose.rotation, opacity: pose.opacity, squash: 0, sway: 0,
       } });
     } else if (shape === 'hold') {
       if (!isDuration(step.hold)) return refuse(where + ' holds for an invalid duration');
@@ -250,6 +283,8 @@ function planSteps(label, steps, stage) {
           if (!isOpacity(to)) return refuse(where + ' fades to an opacity outside 0 to 1');
         } else if (effect.effect === 'turn') {
           if (!isFiniteNumber(to)) return refuse(where + ' turns to an invalid angle');
+        } else if (effect.effect === 'sway') {
+          if (!isFiniteNumber(to) || to < -0.25 || to > 0.25) return refuse(where + ' sways by an amount outside -0.25 to 0.25');
         } else if (!isFiniteNumber(to) || to < -0.5 || to > 0.5) {
           return refuse(where + ' squashes by an amount outside -0.5 to 0.5');
         }

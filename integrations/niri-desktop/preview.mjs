@@ -1,10 +1,11 @@
 // The popup preview's request: which moments `preview.qml` plays, built from the
 // arguments of bin/familiar-popup-preview. The shell's own reading of it is preview.js,
 // and preview.test.mjs holds the two to one shape.
-import { EPISODE_KINDS } from '../../src/attention/kinds.js';
+import { EPISODE_KINDS, POPUP_STYLES } from '../../src/attention/kinds.js';
 
 export const USAGE = `usage: familiar-popup-preview --member MEMBER [--theme ID] [--kind KIND]...
-           [--choreography NAME]... [--motion full|reduced] [--output NAME] [--loop]
+           [--choreography NAME]... [--motion full|reduced] [--style plain|lively]
+           [--output NAME] [--loop]
 
 Plays desktop popup moments on demand, through the popup's own stage and
 choreography table and without touching attention state.
@@ -16,18 +17,19 @@ choreography table and without touching attention state.
   --choreography NAME   play this table entry in place of each kind's own; repeat
                         to play several for each kind in turn, to compare them
   --motion POLICY       full or reduced (default: full)
+  --style STYLE         plain or lively, as config.yaml's popup.style (default: plain)
   --output NAME         the output to play on (default: niri's focused output)
   --loop                repeat until interrupted`;
 
 // Most urgent first, the order the popup itself claims them in.
 const EVERY_KIND = ['error', 'needs-approval', 'needs-input', 'completion'];
-const SINGLE = { '--member': 'member', '--theme': 'theme', '--motion': 'motion', '--output': 'output' };
+const SINGLE = { '--member': 'member', '--theme': 'theme', '--motion': 'motion', '--style': 'style', '--output': 'output' };
 const REPEATED = ['--kind', '--choreography'];
 
 /**
  * @param {string[]} argv
  * @returns {{member: string, theme: string | null, kinds: string[], choreographies: string[],
- *   motion: string, output: string | null, loop: boolean}}
+ *   motion: string, style: string, output: string | null, loop: boolean}}
  */
 export function parsePreviewArgs(argv) {
   /** @type {Record<string, string>} */
@@ -63,9 +65,11 @@ export function parsePreviewArgs(argv) {
   if (single.member === undefined) throw new Error('--member is required');
   const motion = single.motion ?? 'full';
   if (motion !== 'full' && motion !== 'reduced') throw new Error('--motion must be full or reduced');
+  const style = single.style ?? 'plain';
+  if (!POPUP_STYLES.includes(style)) throw new Error(`--style must be ${POPUP_STYLES.join(' or ')}`);
   return {
     member: single.member, theme: single.theme ?? null, kinds: kinds.length > 0 ? kinds : [...EVERY_KIND],
-    choreographies, motion, output: single.output ?? null, loop,
+    choreographies, motion, style, output: single.output ?? null, loop,
   };
 }
 
@@ -78,7 +82,7 @@ export function parsePreviewArgs(argv) {
  * @param {ReturnType<typeof parsePreviewArgs>} options
  * @param {{output: string, theme: string, assets: Record<string, {terminal?: unknown} | undefined>}} resolved
  */
-export function previewRequest({ member, kinds, choreographies, motion, loop }, { output, theme, assets }) {
+export function previewRequest({ member, kinds, choreographies, motion, style, loop }, { output, theme, assets }) {
   // No name given: each kind plays the choreography the table selects for it.
   const played = choreographies.length > 0 ? choreographies : [null];
   return {
@@ -91,7 +95,7 @@ export function previewRequest({ member, kinds, choreographies, motion, loop }, 
       if (typeof sprite !== 'string') throw new Error(`member "${member}" of theme "${theme}" has no ${pose} art`);
       return played.map((choreography) => ({
         label: choreography === null ? kind : `${kind} as ${choreography}`,
-        sprite, kind, motionPolicy: motion, choreography,
+        sprite, kind, motionPolicy: motion, style, choreography,
       }));
     }),
   };

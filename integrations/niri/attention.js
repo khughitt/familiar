@@ -4,6 +4,7 @@
 // directory; compositor knowledge stays in integrations/.
 import { assetsFor } from 'familiar-theme';
 import { closeUpFor } from '../../src/theme/portrait.js';
+import { POPUP_STYLES } from '../../src/attention/kinds.js';
 
 const PRIORITY = { error: 0, 'needs-approval': 1, 'needs-input': 2, completion: 3 };
 
@@ -105,7 +106,7 @@ export async function resolvePresentations({ state, intent, loadContext }) {
       pose, sprite: null, closeUp: null, color: current?.color?.base ?? null,
       label: current?.identity?.label ?? null, project: current?.identity?.project ?? null,
       harness: source.harness, worker: source.scope === 'worker' ? sessionIdOf(source.agentId) : null,
-      motionPolicy: current?.motionPolicy ?? 'full',
+      motionPolicy: current?.motionPolicy ?? 'full', popupStyle: POPUP_STYLES[0],
     };
     presentations[episode.id] = presentation;
     const theme = current?.identity?.theme;
@@ -143,6 +144,7 @@ export async function resolvePresentations({ state, intent, loadContext }) {
   };
   for (const { episode, presentation, pose, theme, member } of wanted) {
     presentation.motionPolicy = ctx.motionPolicy;
+    presentation.popupStyle = ctx.config.popup.style;
     let assets;
     try {
       assets = assetsOf(theme, member);

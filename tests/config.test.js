@@ -13,7 +13,7 @@ const paths = {
   userThemesDir: '/cfg/themes',
 };
 
-const POPUP_DEFAULT = { enabled: false, kinds: ['error', 'needs-approval'] };
+const POPUP_DEFAULT = { enabled: false, kinds: ['error', 'needs-approval'], style: 'plain' };
 
 // A real config dir on disk, for the tests below that inject NOTHING.
 function realPaths() {
@@ -64,22 +64,28 @@ test('popup defaults to off, with errors and approvals as the kinds it would pla
 
 test('popup enabled with its kinds round-trips from config', async () => {
   const readFile = async () => 'popup:\n  enabled: true\n  kinds: [completion, needs-input]\n';
-  assert.deepEqual((await loadConfig({ paths, readFile })).popup, { enabled: true, kinds: ['completion', 'needs-input'] });
+  assert.deepEqual((await loadConfig({ paths, readFile })).popup, { enabled: true, kinds: ['completion', 'needs-input'], style: 'plain' });
 });
 
 test('a popup block that names kinds but not enabled stays off', async () => {
   const readFile = async () => 'popup:\n  kinds: [error]\n';
-  assert.deepEqual((await loadConfig({ paths, readFile })).popup, { enabled: false, kinds: ['error'] });
+  assert.deepEqual((await loadConfig({ paths, readFile })).popup, { enabled: false, kinds: ['error'], style: 'plain' });
 });
 
 test('popup enabled without kinds plays the default kinds', async () => {
   const readFile = async () => 'popup:\n  enabled: true\n';
-  assert.deepEqual((await loadConfig({ paths, readFile })).popup, { enabled: true, kinds: ['error', 'needs-approval'] });
+  assert.deepEqual((await loadConfig({ paths, readFile })).popup, { enabled: true, kinds: ['error', 'needs-approval'], style: 'plain' });
 });
 
 test('an empty popup kinds list is kept: enabled, playing nothing', async () => {
   const readFile = async () => 'popup:\n  enabled: true\n  kinds: []\n';
-  assert.deepEqual((await loadConfig({ paths, readFile })).popup, { enabled: true, kinds: [] });
+  assert.deepEqual((await loadConfig({ paths, readFile })).popup, { enabled: true, kinds: [], style: 'plain' });
+});
+
+test('popup.style chooses the popup\'s motion, and plain is the default', async () => {
+  const readFile = async () => 'popup:\n  enabled: true\n  style: lively\n';
+  assert.deepEqual((await loadConfig({ paths, readFile })).popup, { enabled: true, kinds: ['error', 'needs-approval'], style: 'lively' });
+  assert.equal((await loadConfig({ paths, readFile: async () => 'popup:\n  style: plain\n' })).popup.style, 'plain');
 });
 
 test('a malformed popup block is a config error naming the field', async () => {
@@ -90,7 +96,10 @@ test('a malformed popup block is a config error naming the field', async () => {
     ['popup:\n  kinds: error\n', /config\.yaml: popup\.kinds must be a list/],
     ['popup:\n  kinds: [error, falling]\n', /config\.yaml: popup\.kinds.*"falling".*needs-input, needs-approval, error, completion/],
     ['popup:\n  kinds: [error, error]\n', /config\.yaml: popup\.kinds names "error" twice/],
-    ['popup:\n  enable: true\n', /config\.yaml: popup has unknown key "enable"/],
+    ['popup:\n  enable: true\n', /config\.yaml: popup has unknown key "enable" \(expected enabled, kinds, style\)/],
+    ['popup:\n  style: bouncy\n', /config\.yaml: popup\.style must be plain or lively \(found "bouncy"\)/],
+    ['popup:\n  style:\n', /config\.yaml: popup\.style must be plain or lively \(found null\)/],
+    ['popup:\n  style: [lively]\n', /config\.yaml: popup\.style must be plain or lively/],
     // An emptied key (every list item commented out) is not the default.
     ['popup:\n  enabled: true\n  kinds:\n  #  - error\n', /config\.yaml: popup\.kinds must be a list/],
     ['popup:\n  enabled:\n', /config\.yaml: popup\.enabled must be true or false \(found null\)/],

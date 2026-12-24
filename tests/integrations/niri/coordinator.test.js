@@ -200,7 +200,10 @@ async function harness(t, { dnd = () => 'off', send = async () => {}, windows = 
       if (queuedStreams.length > 0) h.stream = queuedStreams.shift();
       return h.stream;
     },
-    loadContext: async () => ({ themes: preloadedThemes({ [themePack.id]: themePack }), tone: { mode: 'dark', satScale: 1 }, motionPolicy: 'full' }),
+    loadContext: async () => ({
+      themes: preloadedThemes({ [themePack.id]: themePack }), tone: { mode: 'dark', satScale: 1 }, motionPolicy: 'full',
+      config: { popup: { style: 'plain' } },
+    }),
     loadConfig: () => config(paths),
     liveEpoch: () => EPOCH, instanceId: 'coordinator-1', owner: { pid: 77, start: '123' },
   };

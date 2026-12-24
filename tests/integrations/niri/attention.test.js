@@ -186,7 +186,10 @@ test('an unmapped completion stays unmarked until a later unfocused mapping, wit
 
 // --- presentation ----------------------------------------------------------------------
 
-const ctx = { themes: preloadedThemes({ fixture: pack }), tone: { mode: 'dark', satScale: 1 }, motionPolicy: 'reduced' };
+const ctx = {
+  themes: preloadedThemes({ fixture: pack }), tone: { mode: 'dark', satScale: 1 }, motionPolicy: 'reduced',
+  config: { popup: { style: 'lively' } },
+};
 const intentFor = (sessionId, extra = {}) => ({ [sessionId]: { current: {
   sessionId, state: 'working', identity: { theme: 'fixture', member: 'pip', label: 'Pip', project: 'repo', slot: 0 },
   color: { base: '#a1b2c3' }, motionPolicy: 'full', sprite: { terminal: '/elsewhere/working.png' }, ...extra,
@@ -205,6 +208,8 @@ test('a worker approval while the root shows working uses the approval pose and 
   assert.equal(presentations[id].color, '#a1b2c3');
   assert.equal(presentations[id].worker, 'w1');
   assert.equal(presentations[id].motionPolicy, 'reduced');
+  // The popup's style is config's, like the motion policy.
+  assert.equal(presentations[id].popupStyle, 'lively');
 });
 
 test('an unseen error after the art expired still uses the error pose', async () => {

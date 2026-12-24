@@ -3,17 +3,18 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
-import { EPISODE_KINDS } from '../../src/attention/kinds.js';
+import { EPISODE_KINDS, POPUP_STYLES } from '../../src/attention/kinds.js';
 
 /**
  * What these tests use of choreography.js. It is a QML library, so the type check cannot read it.
  *
- * @typedef {{pose: {height: number, x: number, y: number, rotation: number, opacity: number, squash: number}}
+ * @typedef {{pose: {height: number, x: number, y: number, rotation: number, opacity: number, squash: number, sway: number}}
  *   | {ms: number, tweens: {property: string, to: number, easing: string}[]}
  *   | {hold: number}} PlannedStep
  * @typedef {object} Choreography
  * @property {Record<string, object[]>} CHOREOGRAPHIES
- * @property {(kind: string, motionPolicy: string) => {name: string | null, error: string | null}} choreographyFor
+ * @property {Record<string, object>} SELECTION
+ * @property {(kind: string, motionPolicy: string, style: string) => {name: string | null, error: string | null}} choreographyFor
  * @property {(name: string) => {ms: number | null, error: string | null}} durationOf
  * @property {(name: string) => {ms: number | null, error: string | null}} budgetFor
  * @property {(name: string, stage: object) => {steps: PlannedStep[] | null, error: string | null}} plan
@@ -45,44 +46,76 @@ const steps = (name, stage = STAGE) => {
 };
 
 const PEEK_Y = 1440 - SMALL * 0.70;
+// config.yaml's popup.style names one of these; the table must hold exactly them.
+const STYLES = POPUP_STYLES;
+const slidePeek = (hold) => [
+  { pose: { height: SMALL, x: centred(SMALL), y: 1440, rotation: 0, opacity: 1, squash: 0, sway: 0 } },
+  { ms: 250, tweens: [{ property: 'y', to: PEEK_Y, easing: 'OutCubic' }] },
+  { hold },
+  { ms: 250, tweens: [{ property: 'y', to: 1440, easing: 'InCubic' }] },
+];
 const fadePeek = (hold) => [
-  { pose: { height: SMALL, x: centred(SMALL), y: PEEK_Y, rotation: 0, opacity: 0, squash: 0 } },
+  { pose: { height: SMALL, x: centred(SMALL), y: PEEK_Y, rotation: 0, opacity: 0, squash: 0, sway: 0 } },
   { ms: 200, tweens: [{ property: 'opacity', to: 1, easing: 'InOutQuad' }] },
   { hold },
   { ms: 200, tweens: [{ property: 'opacity', to: 0, easing: 'InOutQuad' }] },
 ];
 
-test('every kind selects a choreography that plans, under each policy that draws', () => {
-  for (const policy of ['full', 'reduced']) {
-    for (const kind of EPISODE_KINDS) {
-      const chosen = C.choreographyFor(kind, policy);
-      assert.equal(chosen.error, null, `${kind} under ${policy}`);
-      assert.equal(C.plan(chosen.name, STAGE).error, null, chosen.name);
+test('every kind selects a choreography that plans, in each style under each policy that draws', () => {
+  for (const style of STYLES) {
+    for (const policy of ['full', 'reduced']) {
+      for (const kind of EPISODE_KINDS) {
+        const chosen = C.choreographyFor(kind, policy, style);
+        assert.equal(chosen.error, null, `${kind} under ${policy}, ${style}`);
+        assert.equal(C.plan(chosen.name, STAGE).error, null, chosen.name);
+      }
     }
   }
-  assert.deepEqual(
-    EPISODE_KINDS.map((kind) => [C.choreographyFor(kind, 'full').name, C.choreographyFor(kind, 'reduced').name]),
-    [['peek', 'fade'], ['peek', 'fade'], ['fall-and-land', 'fade-twice'], ['peek', 'fade']]);
+  assert.deepEqual(Object.keys(C.SELECTION), [...POPUP_STYLES]);
+  const selected = (style) => EPISODE_KINDS.map((kind) =>
+    [C.choreographyFor(kind, 'full', style).name, C.choreographyFor(kind, 'reduced', style).name]);
+  // The plain style is the popup's motion as it was before styles existed.
+  assert.deepEqual(selected('plain'), [['peek', 'fade'], ['peek', 'fade'], ['fall-and-peek', 'fade-twice'], ['peek', 'fade']]);
+  // Reduced motion is the same in every style: it fades in place.
+  assert.deepEqual(selected('lively'),
+    [['peek-and-sway', 'fade'], ['peek-and-sway', 'fade'], ['fall-and-land', 'fade-twice'], ['peek-and-sway', 'fade']]);
 });
 
-test('selection refuses a policy that draws nothing and an unknown kind', () => {
-  assert.deepEqual(plain(C.choreographyFor('error', 'off')),
+test('selection refuses a policy that draws nothing, an unknown kind and an unknown style', () => {
+  assert.deepEqual(plain(C.choreographyFor('error', 'off', 'plain')),
     { name: null, error: 'no choreography for kind "error" under motion "off"' });
-  assert.deepEqual(plain(C.choreographyFor('idle', 'full')),
+  assert.deepEqual(plain(C.choreographyFor('idle', 'full', 'lively')),
     { name: null, error: 'no choreography for kind "idle" under motion "full"' });
+  for (const style of ['bouncy', '', undefined, null, 'toString']) {
+    assert.deepEqual(plain(C.choreographyFor('error', 'full', style)),
+      { name: null, error: `no popup style "${style}"` });
+  }
   // An inherited property is not an entry of the table.
-  assert.notEqual(C.choreographyFor('toString', 'full').error, null);
-  assert.notEqual(C.choreographyFor('error', 'constructor').error, null);
+  assert.notEqual(C.choreographyFor('toString', 'full', 'plain').error, null);
+  assert.notEqual(C.choreographyFor('error', 'constructor', 'plain').error, null);
+});
+
+test('plain: a request or a finished turn slides up to a peek, holds and leaves', () => {
+  assert.deepEqual(steps('peek'), slidePeek(700));
+});
+
+test('plain: an error falls tilted through the stage, then peeks', () => {
+  assert.deepEqual(steps('fall-and-peek'), [
+    { pose: { height: LARGE, x: centred(LARGE), y: -LARGE, rotation: 8, opacity: 1, squash: 0, sway: 0 } },
+    { ms: 1100, tweens: [{ property: 'y', to: 1440, easing: 'InQuad' }] },
+    { hold: 180 },
+    ...slidePeek(450),
+  ]);
 });
 
 /**
  * The sprite's state after each planned step, the pose included: what the stage would
  * show once that step has run. These tests bind what a choreography does (where the
- * sprite is, whether it is upright, when it is squashed), never its timings or
- * amplitudes, which are tuned by eye.
+ * sprite is, whether it is upright, when it leans or is squashed), never its timings
+ * or amplitudes, which are tuned by eye.
  */
 const walk = (name) => {
-  const state = { height: 0, y: 0, rotation: 0, opacity: 0, squash: 0 };
+  const state = { height: 0, y: 0, rotation: 0, opacity: 0, squash: 0, sway: 0 };
   return steps(name).map((step) => {
     if ('pose' in step) Object.assign(state, step.pose);
     if ('tweens' in step) for (const tween of step.tweens) state[tween.property] = tween.to;
@@ -91,25 +124,29 @@ const walk = (name) => {
 };
 const tweened = (step, property) => 'tweens' in step && step.tweens.find((tween) => tween.property === property);
 
-test('a request or a finished turn peeks up past its place and settles, sways, and rises before it drops', () => {
-  const states = walk('peek');
+// Both ways and back: what a sway or a shiver is, whatever its size.
+const leansBothWaysAndBack = (states) => {
+  const leans = states.filter((state) => tweened(state.step, 'sway')).map((state) => state.sway);
+  return leans.some((lean) => lean > 0) && leans.some((lean) => lean < 0) && leans.at(-1) === 0;
+};
+
+test('lively: a request or a finished turn peeks up past its place and settles, sways, and rises before it drops', () => {
+  const states = walk('peek-and-sway');
   const [start, entry] = states;
   assert.deepEqual([start.height, start.y, start.rotation, start.opacity], [SMALL, 1440, 0, 1]);
   // The entry overshoots the peek and comes back to it.
   assert.deepEqual(plain(entry.step.tweens), [{ property: 'y', to: PEEK_Y, easing: 'OutBack' }]);
-  // While it shows, the sprite turns one way and the other and is upright again before it leaves.
-  const turns = states.filter((state) => tweened(state.step, 'rotation')).map((state) => state.rotation);
-  assert.ok(turns.some((angle) => angle > 0) && turns.some((angle) => angle < 0), 'sways both ways');
-  assert.equal(turns.at(-1), 0);
+  // While it shows, the sprite leans one way and the other and is straight again before it leaves.
+  assert.ok(leansBothWaysAndBack(states), 'sways both ways and back');
   assert.ok(states.every((state) => !('hold' in state.step)), 'the sprite is never frozen while it shows');
   // The exit is announced: a small rise above the peek, then the drop below the floor.
   const [rise, drop] = states.slice(-2);
   assert.ok(rise.y < PEEK_Y && rise.y > PEEK_Y - SMALL * 0.2, 'a small rise');
-  assert.deepEqual([drop.y, drop.rotation, drop.squash, drop.opacity], [1440, 0, 0, 1]);
-  assert.ok(states.every((state) => state.squash === 0));
+  assert.deepEqual([drop.y, drop.rotation, drop.squash, drop.sway, drop.opacity], [1440, 0, 0, 0, 1]);
+  assert.ok(states.every((state) => state.squash === 0 && state.rotation === 0));
 });
 
-test('an error tumbles down, lands on the floor with a squash and a bounce, shivers and drops out', () => {
+test('lively: an error tumbles down, lands on the floor with a squash and a bounce, shivers and drops out', () => {
   const states = walk('fall-and-land');
   const FLOOR = 1440 - LARGE;
   const [start, fall, impact] = states;
@@ -132,12 +169,27 @@ test('an error tumbles down, lands on the floor with a squash and a bounce, shiv
   assert.ok(states.slice(1, -1).every((state) => state.y <= FLOOR), 'on or above the floor');
   // It is one sprite throughout: one pose, one size.
   assert.equal(states.filter((state) => 'pose' in state.step).length, 1);
-  // It shivers where it landed: turns both ways, upright again before it leaves.
-  const turns = afterImpact.filter((state) => tweened(state.step, 'rotation')).map((state) => state.rotation);
-  assert.ok(turns.some((angle) => angle > 0) && turns.some((angle) => angle < 0) && turns.at(-1) === 0);
+  // It shivers where it landed: leans both ways, straight again before it leaves.
+  assert.ok(leansBothWaysAndBack(afterImpact), 'shivers both ways and back');
   const [rise, drop] = states.slice(-2);
   assert.ok(rise.y < FLOOR, 'a small rise before the drop');
-  assert.deepEqual([drop.y, drop.rotation, drop.squash, drop.opacity], [1440, 0, 0, 1]);
+  assert.deepEqual([drop.y, drop.rotation, drop.squash, drop.sway, drop.opacity], [1440, 0, 0, 0, 1]);
+});
+
+test('lively: a sprite is turned only in the air, so its base never swings where it stands', () => {
+  for (const kind of EPISODE_KINDS) {
+    const name = C.choreographyFor(kind, 'full', 'lively').name;
+    let before = { y: 0, height: 0, rotation: 0 };
+    for (const state of walk(name)) {
+      // A turn starts with the sprite's base off the floor, and may end as it lands.
+      if (tweened(state.step, 'rotation')) {
+        assert.ok(before.y + before.height < 1440 && state.y + state.height <= 1440, `${name}: turned where it stands`);
+      }
+      // Once it is down, it is upright: whatever moves it after that keeps its base level.
+      if ('tweens' in state.step && !tweened(state.step, 'rotation')) assert.equal(state.rotation, 0, name);
+      before = state;
+    }
+  }
 });
 
 test('a moment never ends with the sprite showing', () => {
@@ -150,7 +202,7 @@ test('a moment never ends with the sprite showing', () => {
 test('reduced motion fades in place', () => {
   assert.deepEqual(steps('fade'), fadePeek(700));
   assert.deepEqual(steps('fade-twice'), [
-    { pose: { height: LARGE, x: centred(LARGE), y: (1440 - LARGE) / 2, rotation: 0, opacity: 0, squash: 0 } },
+    { pose: { height: LARGE, x: centred(LARGE), y: (1440 - LARGE) / 2, rotation: 0, opacity: 0, squash: 0, sway: 0 } },
     { ms: 200, tweens: [{ property: 'opacity', to: 1, easing: 'InOutQuad' }] },
     { hold: 700 },
     { ms: 200, tweens: [{ property: 'opacity', to: 0, easing: 'InOutQuad' }] },
@@ -159,8 +211,8 @@ test('reduced motion fades in place', () => {
 });
 
 test('no reduced choreography moves, turns or resizes the sprite while it shows', () => {
-  for (const kind of EPISODE_KINDS) {
-    const name = C.choreographyFor(kind, 'reduced').name;
+  for (const [style, kind] of STYLES.flatMap((each) => EPISODE_KINDS.map((kind) => [each, kind]))) {
+    const name = C.choreographyFor(kind, 'reduced', style).name;
     for (const step of steps(name)) {
       if ('tweens' in step) assert.deepEqual(step.tweens.map((tween) => tween.property), ['opacity'], name);
       if ('pose' in step) assert.deepEqual([step.pose.rotation, step.pose.opacity], [0, 0], name);
@@ -170,14 +222,17 @@ test('no reduced choreography moves, turns or resizes the sprite while it shows'
 
 test('the sprite is sized by the narrower of the stage height and width', () => {
   const portrait = { width: 1080, height: 1920, aspect: ASPECT };
-  const [first] = steps('fall-and-land', portrait);
+  const [first] = steps('fall-and-peek', portrait);
   assert.ok('pose' in first);
   assert.equal(first.pose.height, 1080 * 0.55);
   assert.equal(first.pose.x, (1080 - 1080 * 0.55 * ASPECT) / 2);
 });
 
 test('a choreography lasts the sum of its steps, and its budget adds the startup margin', () => {
-  assert.deepEqual(Object.keys(C.CHOREOGRAPHIES).sort(), ['fade', 'fade-twice', 'fall-and-land', 'peek']);
+  assert.deepEqual(Object.keys(C.CHOREOGRAPHIES).sort(), ['fade', 'fade-twice', 'fall-and-land', 'fall-and-peek', 'peek', 'peek-and-sway']);
+  // The plain style keeps the lifecycle budget the popup had before budgets were derived.
+  assert.deepEqual(plain(C.budgetFor('fall-and-peek')), { ms: 6000, error: null });
+  assert.deepEqual(plain(C.budgetFor('peek')), { ms: 4970, error: null });
   assert.deepEqual(plain(C.durationOf('fade')), { ms: 1100, error: null });
   assert.deepEqual(plain(C.budgetFor('fade-twice')), { ms: 1950 + 3770, error: null });
   for (const name of Object.keys(C.CHOREOGRAPHIES)) {
@@ -237,6 +292,9 @@ test('a malformed step is refused with its position', () => {
     [[pose, { ms: 100, effects: [{ effect: 'turn', to: NaN, easing: 'Linear' }] }], 'step 2 turns to an invalid angle'],
     [[pose, { ms: 100, effects: [{ effect: 'squash', to: 0.6, easing: 'OutQuad' }] }], 'step 2 squashes by an amount outside -0.5 to 0.5'],
     [[pose, { ms: 100, effects: [{ effect: 'squash', to: 'flat', easing: 'OutQuad' }] }], 'step 2 squashes by an amount outside -0.5 to 0.5'],
+    [[pose, { ms: 100, effects: [{ effect: 'sway', to: 0.3, easing: 'InOutSine' }] }], 'step 2 sways by an amount outside -0.25 to 0.25'],
+    [[pose, { ms: 100, effects: [{ effect: 'sway', to: null, easing: 'InOutSine' }] }], 'step 2 sways by an amount outside -0.25 to 0.25'],
+    [[{ pose: { ...pose.pose, sway: 0 } }], 'step 1 must pose size, y, rotation and opacity, and nothing else'],
     [[pose, { ms: 100, effects: [{ effect: 'turn', to: 5, easing: 'Linear' }, { effect: 'turn', to: -5, easing: 'Linear' }] }], 'step 2 has two effects on "rotation"'],
     [[{ pose: { ...pose.pose, squash: 0 } }], 'step 1 must pose size, y, rotation and opacity, and nothing else'],
     [[pose, { ms: 100, effects: [move, { ...move, to: 'below' }] }], 'step 2 has two effects on "y"'],
@@ -278,12 +336,12 @@ test('a move may lift the sprite off its anchor by a share of its own height', (
     [1440 - SMALL, 1440 - SMALL - SMALL * 0.5, PEEK_Y + SMALL * 0.25]);
 });
 
-test('a turn and a squash run beside a move, and every pose starts unsquashed', () => {
+test('a turn, a squash and a sway run beside a move, and every pose starts straight and unsquashed', () => {
   const planned = C.planSteps('draft', [
     { pose: { size: 'large', y: 'above', rotation: -340, opacity: 1 } },
     { ms: 300, effects: [{ effect: 'move', to: 'floor', easing: 'InQuad' }, { effect: 'turn', to: 0, easing: 'Linear' }] },
     { ms: 80, effects: [{ effect: 'squash', to: 0.5, easing: 'OutQuad' }] },
-    { ms: 80, effects: [{ effect: 'squash', to: -0.5, easing: 'InBack' }] },
+    { ms: 80, effects: [{ effect: 'squash', to: -0.5, easing: 'InBack' }, { effect: 'sway', to: -0.25, easing: 'InOutSine' }] },
     { pose: { size: 'small', y: 'below', rotation: 0, opacity: 1 } },
   ], STAGE);
   assert.equal(planned.error, null);
@@ -292,7 +350,10 @@ test('a turn and a squash run beside a move, and every pose starts unsquashed', 
     { property: 'rotation', to: 0, easing: 'Linear' },
   ]);
   assert.deepEqual(plain(planned.steps[2].tweens), [{ property: 'squash', to: 0.5, easing: 'OutQuad' }]);
-  assert.deepEqual([planned.steps[0].pose.squash, planned.steps[4].pose.squash], [0, 0]);
+  assert.deepEqual(plain(planned.steps[3].tweens), [
+    { property: 'squash', to: -0.5, easing: 'InBack' }, { property: 'sway', to: -0.25, easing: 'InOutSine' },
+  ]);
+  for (const index of [0, 4]) assert.deepEqual([planned.steps[index].pose.squash, planned.steps[index].pose.sway], [0, 0]);
 });
 
 test('the table is not altered by planning', () => {

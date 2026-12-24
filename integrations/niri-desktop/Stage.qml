@@ -82,6 +82,7 @@ Item {
             sprite.rotation = pose.rotation;
             sprite.opacity = pose.opacity;
             sprite.squash = pose.squash;
+            sprite.sway = pose.sway;
             position += 1;
         }
         if (position >= steps.length) {
@@ -148,15 +149,26 @@ Item {
         onStatusChanged: stage.planWhenReady()
 
         // Above zero the sprite is that much flatter and wider, below it taller and
-        // thinner. It is held at its bottom edge, so a landing flattens onto the floor,
-        // and applied before the rotation, so it follows the sprite's own axes.
+        // thinner. It is held at its bottom edge, so a landing flattens onto the floor.
         property real squash: 0
-        transform: Scale {
-            origin.x: sprite.width / 2
-            origin.y: sprite.height
-            xScale: 1 + sprite.squash
-            yScale: 1 - sprite.squash
-        }
+        // A lean from where the sprite stands: its own bottom edge, or the stage's
+        // while that edge is below it. The row it stands on stays put and each row
+        // above shifts sideways, the top by this share of the standing height, so a
+        // sprite's feet or pot never swing as they would under a rotation.
+        property real sway: 0
+        readonly property real standing: Math.min(height, stage.height - y)
+        // Both are applied before the rotation, so they follow the sprite's own axes.
+        transform: [
+            Scale {
+                origin.x: sprite.width / 2
+                origin.y: sprite.height
+                xScale: 1 + sprite.squash
+                yScale: 1 - sprite.squash
+            },
+            Matrix4x4 {
+                matrix: Qt.matrix4x4(1, -sprite.sway, 0, sprite.sway * sprite.standing, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
+            }
+        ]
     }
 
     Connections {

@@ -179,7 +179,7 @@ ShellRoot {
             finish(job, "suppressed");
             return;
         }
-        const chosen = Choreography.choreographyFor(job.kind, playback.mode);
+        const chosen = Choreography.choreographyFor(job.kind, playback.mode, playback.style);
         const budget = chosen.error === null ? Choreography.budgetFor(chosen.name) : chosen;
         if (budget.error !== null) {
             failMoment(budget.error);

@@ -32,12 +32,12 @@ const resolved = (output) => ({ output, theme: 'cats', assets: ASSETS });
 test('the arguments name a member and default to every kind at full motion', () => {
   assert.deepEqual(parsePreviewArgs(['--member', 'ginger']), {
     member: 'ginger', theme: null, kinds: ['error', 'needs-approval', 'needs-input', 'completion'],
-    choreographies: [], motion: 'full', output: null, loop: false,
+    choreographies: [], motion: 'full', style: 'plain', output: null, loop: false,
   });
   assert.deepEqual(parsePreviewArgs(['--member', 'fern', '--theme', 'houseplants', '--kind', 'completion', '--kind', 'error',
-    '--choreography', 'peek', '--choreography', 'fade', '--motion', 'reduced', '--output', 'DP-1', '--loop']), {
+    '--choreography', 'peek', '--choreography', 'fade', '--motion', 'reduced', '--style', 'lively', '--output', 'DP-1', '--loop']), {
     member: 'fern', theme: 'houseplants', kinds: ['completion', 'error'],
-    choreographies: ['peek', 'fade'], motion: 'reduced', output: 'DP-1', loop: true,
+    choreographies: ['peek', 'fade'], motion: 'reduced', style: 'lively', output: 'DP-1', loop: true,
   });
   // The default covers each kind the popup can play, once.
   assert.deepEqual([...parsePreviewArgs(['--member', 'ginger']).kinds].sort(), [...EPISODE_KINDS].sort());
@@ -52,6 +52,8 @@ test('the arguments are refused with one reason', () => {
     [['--member', 'ginger', '--choreography', 'peek', '--choreography', 'peek'], '--choreography peek is given twice'],
     [['--member', 'ginger', '--choreography'], '--choreography needs a value'],
     [['--member', 'ginger', '--motion', 'off'], '--motion must be full or reduced'],
+    [['--member', 'ginger', '--style', 'bouncy'], '--style must be plain or lively'],
+    [['--member', 'ginger', '--style', 'plain', '--style', 'lively'], '--style is given twice'],
     [['--member', 'ginger', '--member', 'tuxedo'], '--member is given twice'],
     [['--member', 'ginger', '--output', ''], '--output needs a value'],
     [['--member'], '--member needs a value'],
@@ -63,7 +65,7 @@ test('the arguments are refused with one reason', () => {
 
 test('usage names every option the parser takes', () => {
   const [synopsis, described] = [USAGE.slice(0, USAGE.indexOf('\n\n')), USAGE.slice(USAGE.lastIndexOf('\n\n'))];
-  for (const option of ['--member', '--theme', '--kind', '--choreography', '--motion', '--output', '--loop']) {
+  for (const option of ['--member', '--theme', '--kind', '--choreography', '--motion', '--style', '--output', '--loop']) {
     assert.ok(synopsis.includes(option), `synopsis: ${option}`);
     assert.match(described, new RegExp(`^  ${option}\\b`, 'm'), `description: ${option}`);
   }
@@ -73,8 +75,8 @@ test('a request holds one moment per kind, in order, with that kind\'s own art',
   const options = parsePreviewArgs(['--member', 'ginger', '--kind', 'completion', '--kind', 'error']);
   assert.deepEqual(previewRequest(options, resolved('DP-1')), {
     output: 'DP-1', loop: false, moments: [
-      { label: 'completion', sprite: '/art/done.png', kind: 'completion', motionPolicy: 'full', choreography: null },
-      { label: 'error', sprite: '/art/error.png', kind: 'error', motionPolicy: 'full', choreography: null },
+      { label: 'completion', sprite: '/art/done.png', kind: 'completion', motionPolicy: 'full', style: 'plain', choreography: null },
+      { label: 'error', sprite: '/art/error.png', kind: 'error', motionPolicy: 'full', style: 'plain', choreography: null },
     ],
   });
 });
@@ -85,7 +87,7 @@ test('a named choreography plays for every kind, labelled with both', () => {
   assert.deepEqual(previewRequest(options, resolved('HDMI-A-1')), {
     output: 'HDMI-A-1', loop: true, moments: [{
       label: 'needs-approval as fall-and-land', sprite: '/art/needs-approval.png',
-      kind: 'needs-approval', motionPolicy: 'reduced', choreography: 'fall-and-land',
+      kind: 'needs-approval', motionPolicy: 'reduced', style: 'plain', choreography: 'fall-and-land',
     }],
   });
 });
@@ -96,6 +98,13 @@ test('missing art stops the request, never another pose\'s image', () => {
     assert.throws(() => previewRequest(options, { output: 'DP-1', theme: 'cats', assets: { ...ASSETS, done } }),
       { message: 'member "ginger" of theme "cats" has no done art' });
   }
+});
+
+test('the style asked for is every moment\'s, and plain when none is', () => {
+  const styles = (...argv) => previewRequest(parsePreviewArgs(['--member', 'ginger', ...argv]), resolved('DP-1'))
+    .moments.map((moment) => moment.style);
+  assert.deepEqual(styles('--style', 'lively'), ['lively', 'lively', 'lively', 'lively']);
+  assert.deepEqual(styles('--kind', 'error'), ['plain']);
 });
 
 test('several named choreographies play for each kind in turn, so one pose is compared back to back', () => {
@@ -109,14 +118,15 @@ test('several named choreographies play for each kind in turn, so one pose is co
 
 test('the shell accepts exactly what the launcher writes', () => {
   for (const argv of [['--member', 'ginger'], ['--member', 'ginger', '--choreography', 'peek', '--loop', '--motion', 'reduced'],
-    ['--member', 'ginger', '--kind', 'error', '--choreography', 'peek', '--choreography', 'fade']]) {
+    ['--member', 'ginger', '--kind', 'error', '--choreography', 'peek', '--choreography', 'fade'],
+    ['--member', 'ginger', '--style', 'lively']]) {
     const request = previewRequest(parsePreviewArgs(argv), resolved('DP-1'));
     assert.deepEqual(plain(P.parseRequest(JSON.stringify(request))), { request, error: null });
   }
 });
 
 test('the shell refuses a missing or malformed request', () => {
-  const moment = { label: 'error', sprite: '/art/error.png', kind: 'error', motionPolicy: 'full', choreography: null };
+  const moment = { label: 'error', sprite: '/art/error.png', kind: 'error', motionPolicy: 'full', style: 'plain', choreography: null };
   const request = { output: 'DP-1', loop: false, moments: [moment] };
   const refusal = (value) => P.parseRequest(typeof value === 'string' || value === null ? value : JSON.stringify(value)).error;
   assert.equal(refusal(null), 'FAMILIAR_POPUP_PREVIEW is not set: run bin/familiar-popup-preview');
@@ -128,11 +138,12 @@ test('the shell refuses a missing or malformed request', () => {
     [{ ...request, output: '' }, 'output must be a name'],
     [{ ...request, loop: 'no' }, 'loop must be true or false'],
     [{ ...request, moments: [] }, 'moments must be a non-empty list'],
-    [{ ...request, moments: [null] }, 'moment 1 must hold label, sprite, kind, motionPolicy and choreography'],
-    [{ ...request, moments: [moment, { ...moment, sprite: undefined }] }, 'moment 2 must hold label, sprite, kind, motionPolicy and choreography'],
+    [{ ...request, moments: [null] }, 'moment 1 must hold label, sprite, kind, motionPolicy, style and choreography'],
+    [{ ...request, moments: [moment, { ...moment, sprite: undefined }] }, 'moment 2 must hold label, sprite, kind, motionPolicy, style and choreography'],
     [{ ...request, moments: [{ ...moment, sprite: 'art/error.png' }] }, 'moment 1 needs an absolute sprite path'],
-    [{ ...request, moments: [{ ...moment, label: '' }] }, 'moment 1 needs a label, a kind and a motion policy'],
-    [{ ...request, moments: [{ ...moment, kind: 3 }] }, 'moment 1 needs a label, a kind and a motion policy'],
+    [{ ...request, moments: [{ ...moment, label: '' }] }, 'moment 1 needs a label, a kind, a motion policy and a style'],
+    [{ ...request, moments: [{ ...moment, kind: 3 }] }, 'moment 1 needs a label, a kind, a motion policy and a style'],
+    [{ ...request, moments: [{ ...moment, style: '' }] }, 'moment 1 needs a label, a kind, a motion policy and a style'],
     [{ ...request, moments: [{ ...moment, choreography: '' }] }, 'moment 1 names an empty choreography'],
   ];
   for (const [value, reason] of cases) assert.equal(refusal(value), `preview request: ${reason}`);
@@ -143,6 +154,8 @@ test('the preview plays through the popup\'s overlay and reads no attention stat
   const qml = here('./preview.qml');
   assert.match(qml, /Overlay \{\s+id: overlay/);
   assert.match(qml, /Preview\.parseRequest\(Quickshell\.env\("FAMILIAR_POPUP_PREVIEW"\)\)/);
+  // A moment without a named choreography plays its kind's own, by its policy and style.
+  assert.ok(qml.includes('Choreography.choreographyFor(moment.kind, moment.motionPolicy, moment.style)'));
   for (const absent of ['attention', 'Process {', 'FileView', 'familiar"']) assert.equal(qml.includes(absent), false, absent);
   // Each moment has the table's budget, since the stage itself never times out.
   const play = qml.slice(qml.indexOf('function playNext()'), qml.indexOf('Overlay {'));

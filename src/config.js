@@ -6,14 +6,14 @@ import { assertTone } from './theme/ramp.js';
 import { assertId } from 'familiar-theme';
 import { writeJsonAtomic } from './bus/store.js';
 import { readReceipt, receiptPath } from './theme/receipt.js';
-import { EPISODE_KINDS } from './attention/kinds.js';
+import { EPISODE_KINDS, POPUP_STYLES } from './attention/kinds.js';
 
 const DEFAULT_THEME = 'cats';
 const MOTION = new Set(['full', 'reduced', 'off']);
 // The desktop popup (the animated familiar) is opt-in. Enabled, it plays these kinds
-// unless `popup.kinds` names others.
+// unless `popup.kinds` names others, in the first style unless `popup.style` names another.
 const POPUP_KINDS = Object.freeze(['error', 'needs-approval']);
-const POPUP_KEYS = new Set(['enabled', 'kinds']);
+const POPUP_KEYS = new Set(['enabled', 'kinds', 'style']);
 
 /** @param {{paths: {configPath: string}, readFile?: (path: string, encoding: 'utf8') => Promise<string>}} options */
 export async function loadConfig({ paths, readFile = fsReadFile }) {
@@ -42,16 +42,16 @@ export async function loadConfig({ paths, readFile = fsReadFile }) {
   };
 }
 
-// `popup:` says whether the desktop popup plays at all and which episode kinds it
-// plays. `motion:` still decides how it moves; toasts and workspace markers are not
-// affected.
+// `popup:` says whether the desktop popup plays at all, which episode kinds it plays
+// and in which style of motion. `motion:` still decides whether it moves, fades or is
+// not drawn; toasts and workspace markers are not affected.
 function parsePopup(raw) {
-  if (raw === undefined || raw === null) return Object.freeze({ enabled: false, kinds: POPUP_KINDS });
+  if (raw === undefined || raw === null) return Object.freeze({ enabled: false, kinds: POPUP_KINDS, style: POPUP_STYLES[0] });
   if (typeof raw !== 'object' || Array.isArray(raw)) {
-    throw new Error('config.yaml: popup must be a map with enabled and kinds');
+    throw new Error('config.yaml: popup must be a map with enabled, kinds and style');
   }
   for (const key of Object.keys(raw)) {
-    if (!POPUP_KEYS.has(key)) throw new Error(`config.yaml: popup has unknown key ${JSON.stringify(key)} (expected enabled, kinds)`);
+    if (!POPUP_KEYS.has(key)) throw new Error(`config.yaml: popup has unknown key ${JSON.stringify(key)} (expected enabled, kinds, style)`);
   }
   // A key that is present must hold a value: an emptied `kinds:` is not the default.
   const enabled = Object.hasOwn(raw, 'enabled') ? raw.enabled : false;
@@ -70,7 +70,11 @@ function parsePopup(raw) {
     if (seen.has(kind)) throw new Error(`config.yaml: popup.kinds names ${JSON.stringify(kind)} twice`);
     seen.add(kind);
   }
-  return Object.freeze({ enabled, kinds: Object.freeze([...kinds]) });
+  const style = Object.hasOwn(raw, 'style') ? raw.style : POPUP_STYLES[0];
+  if (!POPUP_STYLES.includes(style)) {
+    throw new Error(`config.yaml: popup.style must be ${POPUP_STYLES.join(' or ')} (found ${JSON.stringify(style)})`);
+  }
+  return Object.freeze({ enabled, kinds: Object.freeze([...kinds]), style });
 }
 
 // The kinds the popup plays under this config: none while it is disabled.

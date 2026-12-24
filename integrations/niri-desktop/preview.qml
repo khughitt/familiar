@@ -59,7 +59,7 @@ ShellRoot {
         }
         const moment = request.moments[position];
         const chosen = moment.choreography !== null ? { name: moment.choreography, error: null }
-            : Choreography.choreographyFor(moment.kind, moment.motionPolicy);
+            : Choreography.choreographyFor(moment.kind, moment.motionPolicy, moment.style);
         // The stage never times out by itself: each moment gets the table's budget.
         const budget = chosen.error === null ? Choreography.budgetFor(chosen.name) : chosen;
         if (budget.error !== null) {

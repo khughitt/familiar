@@ -188,20 +188,36 @@ see [attention](attention.md#delivery).
 ## Desktop popup
 
 The desktop popup is the animated familiar the Niri popup shell plays on the focused
-output: it tumbles down the screen and lands for an error and peeks up from the bottom
-edge for a request or a finished turn ([attention](attention.md#delivery)). It is off by default.
+output: it falls down the screen for an error and peeks up from the bottom edge for
+a request or a finished turn ([attention](attention.md#delivery)). It is off by default.
 
 ```yaml
 popup:
   enabled: true                    # default false
   kinds: [error, needs-approval]   # the default when enabled
+  style: plain                     # the default; or lively
 ```
 
 `kinds` names the attention episodes that play: `needs-input`, `needs-approval`,
 `error` and `completion` (a finished turn). An empty list plays nothing. `popup` must
-be a map with only those two keys; a non-boolean `enabled`, a `kinds` that is not a
+be a map with only those three keys; a non-boolean `enabled`, a `kinds` that is not a
 list, a key left without a value (such as `kinds:` with every item commented out),
-and an unknown or repeated kind are configuration errors.
+an unknown or repeated kind and an unknown `style` are configuration errors.
+
+`style` chooses how the popup moves under `motion: full`:
+
+- `plain` (the default): the sprite slides up to a peek, holds still and slides out;
+  an error falls tilted through the screen and a smaller sprite then peeks.
+- `lively`: the peek overshoots its place and settles, sways while it shows and rises
+  a little before it drops; an error tumbles down, lands on the bottom edge with a
+  squash and a bounce, shivers and drops out. A sway leans the sprite from where it
+  stands, so its base stays put, and the sprite is turned only while it is in the air.
+
+How well `lively` suits a theme depends on its art, so it is opt-in;
+[the preview](#previewing-a-popup) plays either style without changing config.yaml.
+The coordinator stamps the style on each episode it presents, so a change of `style`
+reaches the popup with the coordinator's next pass, and a coordinator started before
+this setting existed plays `plain` until `familiar-niri watch` is restarted.
 
 The coordinator reads this block each time it classifies new episodes, so an edit
 applies to the next episodes; an episode already classified keeps its decision. An
@@ -213,8 +229,8 @@ refuses until it is fixed, including the `familiar` commands, the hooks that dra
 terminal pets, and the coordinator's toast art. The coordinator still classifies new
 episodes: it logs the error once per distinct message, plays no popup, and sends
 toasts without art until config.yaml loads again.
-`motion:` still sets how an enabled popup moves: `reduced` fades instead of falling or
-sliding, and `off` draws nothing.
+`motion:` still sets whether an enabled popup moves: `reduced` fades in place in
+either style, and `off` draws nothing.
 
 ### Previewing a popup
 
@@ -222,12 +238,13 @@ sliding, and `off` draws nothing.
 demand on the live desktop. It draws through the popup's own overlay, stage and
 choreography table, so it shows what an episode of that kind would, and it neither
 reads nor changes attention state: nothing is reserved, delivered or dismissed, and
-`popup.enabled`, `popup.kinds`, Do Not Disturb and `motion:` do not apply.
+`popup.enabled`, `popup.kinds`, `popup.style`, Do Not Disturb and `motion:` do not apply.
 
 ```sh
 bin/familiar-popup-preview --member ginger                       # every kind, most urgent first
 bin/familiar-popup-preview --member ginger --kind error --loop   # one kind until interrupted
-bin/familiar-popup-preview --member ginger --kind completion --choreography peek --choreography fall-and-land
+bin/familiar-popup-preview --member ginger --style lively          # the lively style, without enabling it
+bin/familiar-popup-preview --member ginger --kind completion --choreography peek --choreography peek-and-sway
 bin/familiar-popup-preview --member fern --theme houseplants --motion reduced --output DP-1
 ```
 
@@ -237,7 +254,8 @@ for it, in the order given. `--choreography` plays one entry of
 `integrations/niri-desktop/choreography.js` in place of each kind's own, and repeated
 it plays each named entry for a kind before the next kind, so alternatives for one
 pose are seen back to back. `--motion`
-is `full` (the default) or `reduced`, `--output` names the output in place of niri's
+is `full` (the default) or `reduced`, `--style` is `plain` (the default) or `lively`,
+`--output` names the output in place of niri's
 focused one, and `--loop` repeats until interrupted. Quickshell's log, on the
 terminal, names each moment as it starts. The preview exits 0 after the last moment
 and 1 naming the first that failed: missing art, an unknown choreography or output,

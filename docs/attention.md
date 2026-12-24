@@ -116,9 +116,11 @@ surface plays it, and finally `delivered`, `failed`, `suppressed`, `interrupted`
   preempt a lower-priority moment; a visit after the claim, a dismissal or a closure
   cancels it. Motion `off` draws nothing.
 - What a moment plays is a named choreography in `integrations/niri-desktop/choreography.js`,
-  chosen by the episode's kind and the motion policy: a list of poses, holds and effects
-  that run together, placed by names on the stage and never by pixels. A choreography
-  or effect the table does not hold fails that popup; nothing else is played in its place.
+  chosen by the episode's kind, the motion policy and the style the coordinator stamped
+  on its presentation from config's `popup.style` (none stamped is `plain`): a list of
+  poses, holds and effects that run together, placed by names on the stage and never by
+  pixels. A style, choreography or effect the table does not hold fails that popup;
+  nothing else is played in its place.
 
 ## Coordinator, feed and health
 

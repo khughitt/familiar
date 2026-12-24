@@ -3,10 +3,10 @@
 // The request preview.qml plays, as bin/familiar-popup-preview writes it into
 // FAMILIAR_POPUP_PREVIEW (integrations/niri-desktop/preview.mjs builds it):
 //
-//   { output, loop, moments: [{ label, sprite, kind, motionPolicy, choreography }] }
+//   { output, loop, moments: [{ label, sprite, kind, motionPolicy, style, choreography }] }
 //
 // `choreography` is a name in choreography.js, or null for the kind's own under its
-// motion policy. Bound to the launcher's side by preview.test.mjs.
+// motion policy and style. Bound to the launcher's side by preview.test.mjs.
 
 function isObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -38,12 +38,12 @@ function parseRequest(text) {
   for (var i = 0; i < data.moments.length; i++) {
     var moment = data.moments[i];
     var where = 'moment ' + (i + 1);
-    if (fields(moment) !== 'choreography,kind,label,motionPolicy,sprite') {
-      return refuse(where + ' must hold label, sprite, kind, motionPolicy and choreography');
+    if (fields(moment) !== 'choreography,kind,label,motionPolicy,sprite,style') {
+      return refuse(where + ' must hold label, sprite, kind, motionPolicy, style and choreography');
     }
     if (!isText(moment.sprite) || moment.sprite.charAt(0) !== '/') return refuse(where + ' needs an absolute sprite path');
-    if (!isText(moment.label) || !isText(moment.kind) || !isText(moment.motionPolicy)) {
-      return refuse(where + ' needs a label, a kind and a motion policy');
+    if (!isText(moment.label) || !isText(moment.kind) || !isText(moment.motionPolicy) || !isText(moment.style)) {
+      return refuse(where + ' needs a label, a kind, a motion policy and a style');
     }
     if (moment.choreography !== null && !isText(moment.choreography)) return refuse(where + ' names an empty choreography');
   }

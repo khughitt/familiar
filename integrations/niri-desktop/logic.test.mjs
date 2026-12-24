@@ -50,9 +50,9 @@ function scene() {
   return { t, r, send };
 }
 const episodeOf = (t, agentId) => t.episodesOf(agentId)[0];
-const job = (episode, { seen = false, motionPolicy = 'full', sprite = '/art/x.png', token = 'tok' } = {}) => ({
+const job = (episode, { seen = false, motionPolicy = 'full', sprite = '/art/x.png', token = 'tok', ...presented } = {}) => ({
   episodeId: episode.id, kind: episode.kind, pose: episode.kind === 'completion' ? 'done' : episode.kind, seen, token,
-  presentation: { sprite, motionPolicy },
+  presentation: { sprite, motionPolicy, ...presented },
 });
 
 test('the QML state vocabulary matches the portable protocol', () => {
@@ -244,7 +244,11 @@ test('playback follows the motion policy, and off draws no popup', () => {
   const { t, send } = scene();
   send('codex', 'PermissionRequest', { session: 'a' });
   const episode = episodeOf(t, 'codex:a');
-  assert.deepEqual(plain(L.playbackFor(job(episode))), { draw: true, mode: 'full', sprite: '/art/x.png', error: null });
+  assert.deepEqual(plain(L.playbackFor(job(episode))), { draw: true, mode: 'full', style: 'plain', sprite: '/art/x.png', error: null });
+  // The style is the coordinator's to name and the table's to judge: it passes through as written.
+  assert.equal(L.playbackFor(job(episode, { popupStyle: 'lively' })).style, 'lively');
+  assert.equal(L.playbackFor(job(episode, { popupStyle: 'bouncy' })).style, 'bouncy');
+  assert.equal(L.playbackFor({ ...job(episode), presentation: null }).style, 'plain');
   assert.equal(L.playbackFor(job(episode, { motionPolicy: 'reduced' })).mode, 'reduced');
   const offPolicyDrawsPopup = L.playbackFor(job(episode, { motionPolicy: 'off' })).draw;
   assert.equal(offPolicyDrawsPopup, false);
@@ -303,7 +307,7 @@ test('the shell consumes shared attention through one serialized, EOF-closed con
   const job = qml.slice(qml.indexOf('function startJob('), qml.indexOf('function screenNamed('));
   const budgeted = job.indexOf('watchdog.interval = budget.ms');
   assert.ok(budgeted !== -1 && budgeted < job.indexOf('watchdog.restart()'), 'the budget is set before the watchdog starts');
-  assert.match(job, /Choreography\.choreographyFor\(job\.kind, playback\.mode\)/);
+  assert.match(job, /Choreography\.choreographyFor\(job\.kind, playback\.mode, playback\.style\)/);
 });
 
 test('the shell plays on the shared overlay and hears both of the stage\'s endings', () => {
@@ -331,9 +335,13 @@ test('the overlay is a click-through layer mapped only while its stage plays', (
 test('the stage squashes the sprite onto its own bottom edge, and a pose sets the whole of its state', () => {
   const qml = readFileSync(fileURLToPath(new URL('./Stage.qml', import.meta.url)), 'utf8');
   // Flatter is wider: the two scales move against each other, anchored at the feet.
-  assert.match(qml, /transform: Scale \{\s+origin\.x: sprite\.width \/ 2\s+origin\.y: sprite\.height\s+xScale: 1 \+ sprite\.squash\s+yScale: 1 - sprite\.squash\s+\}/);
-  // A moment stopped mid-squash or mid-turn leaves nothing for the next one.
-  for (const property of ['height', 'x', 'y', 'rotation', 'opacity', 'squash']) {
+  assert.match(qml, /Scale \{\s+origin\.x: sprite\.width \/ 2\s+origin\.y: sprite\.height\s+xScale: 1 \+ sprite\.squash\s+yScale: 1 - sprite\.squash\s+\}/);
+  // A sway leans the sprite from where it stands: the row it stands on stays put and
+  // rows above it shift sideways, further the higher they are. Nothing is rotated.
+  assert.match(qml, /readonly property real standing: Math\.min\(height, stage\.height - y\)/);
+  assert.ok(qml.includes('matrix: Qt.matrix4x4(1, -sprite.sway, 0, sprite.sway * sprite.standing, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)'));
+  // A moment stopped mid-squash, mid-sway or mid-turn leaves nothing for the next one.
+  for (const property of ['height', 'x', 'y', 'rotation', 'opacity', 'squash', 'sway']) {
     assert.ok(qml.includes(`sprite.${property} = pose.${property};`), property);
   }
 });
