@@ -78,12 +78,12 @@ test('a request holds one moment per kind, in order, with that kind\'s own art',
 });
 
 test('a named choreography plays for every kind, labelled with both', () => {
-  const options = parsePreviewArgs(['--member', 'ginger', '--kind', 'needs-approval', '--choreography', 'fall-and-peek',
+  const options = parsePreviewArgs(['--member', 'ginger', '--kind', 'needs-approval', '--choreography', 'fall-and-land',
     '--motion', 'reduced', '--loop']);
   assert.deepEqual(previewRequest(options, resolved('HDMI-A-1')), {
     output: 'HDMI-A-1', loop: true, moments: [{
-      label: 'needs-approval as fall-and-peek', sprite: '/art/needs-approval.png',
-      kind: 'needs-approval', motionPolicy: 'reduced', choreography: 'fall-and-peek',
+      label: 'needs-approval as fall-and-land', sprite: '/art/needs-approval.png',
+      kind: 'needs-approval', motionPolicy: 'reduced', choreography: 'fall-and-land',
     }],
   });
 });

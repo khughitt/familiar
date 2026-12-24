@@ -8,16 +8,31 @@
 //
 // Sizes and positions are names on the stage, never pixels: plan() resolves them for
 // one stage and one sprite, so the player in Stage.qml only applies numbers. Steps are
-// plain data, so a choreography is composed by concatenating lists. Bound by
+// plain data, so a choreography is composed by concatenating lists: the fragments
+// below (rock, leave, land) continue from whatever pose precedes them. Bound by
 // choreography.test.mjs.
 
-// An effect animates one property of the sprite; two effects in a step may not share one.
+// An effect animates one property of the sprite; two effects in a step may not share
+// one. What each takes as `to`:
+//
+//   move    an anchor ('above', 'below', 'floor', 'peek', 'middle'), or
+//           { anchor, lift } to stop a share of the sprite's height above it
+//   fade    an opacity, 0 to 1
+//   turn    an angle in degrees, about the sprite's centre
+//   squash  -0.5 to 0.5: above zero the sprite is that much flatter and wider, below
+//           it taller and thinner, held at its bottom edge
 var EFFECTS = {
   move: { property: 'y' },
   fade: { property: 'opacity' },
+  turn: { property: 'rotation' },
+  squash: { property: 'squash' },
 };
-// Names of Qt's easing curves (QtQuick's Easing enumeration).
-var EASINGS = { InQuad: true, InOutQuad: true, InCubic: true, OutCubic: true };
+// Names of Qt's easing curves (QtQuick's Easing enumeration). The Back curves pass
+// their end and return to it.
+var EASINGS = {
+  Linear: true, InQuad: true, OutQuad: true, InOutQuad: true, InCubic: true, OutCubic: true,
+  InOutSine: true, InBack: true, OutBack: true,
+};
 // The large sprite's height, as a share of the stage; the small one is half of it.
 var LARGE_OF_HEIGHT = 0.90;
 var LARGE_OF_WIDTH = 0.55;
@@ -28,12 +43,37 @@ var PEEK_SHOWN = 0.70;
 // 6000 ms lifecycle budget it had before budgets were derived.
 var STARTUP_MARGIN_MS = 3770;
 
-function slidePeek(holdMs) {
+// Sways once each way about upright and comes back to it: four beats.
+function rock(degrees, beatMs) {
   return [
-    { pose: { size: 'small', y: 'below', rotation: 0, opacity: 1 } },
-    { ms: 250, effects: [{ effect: 'move', to: 'peek', easing: 'OutCubic' }] },
-    { hold: holdMs },
-    { ms: 250, effects: [{ effect: 'move', to: 'below', easing: 'InCubic' }] },
+    { ms: beatMs, effects: [{ effect: 'turn', to: degrees, easing: 'InOutSine' }] },
+    { ms: beatMs * 2, effects: [{ effect: 'turn', to: -degrees, easing: 'InOutSine' }] },
+    { ms: beatMs, effects: [{ effect: 'turn', to: 0, easing: 'InOutSine' }] },
+  ];
+}
+
+// Leaves through the floor from an anchor, announced by a small rise.
+function leave(anchor, dropMs) {
+  return [
+    { ms: 140, effects: [{ effect: 'move', to: { anchor: anchor, lift: 0.05 }, easing: 'OutQuad' }] },
+    { ms: dropMs, effects: [{ effect: 'move', to: 'below', easing: 'InCubic' }] },
+  ];
+}
+
+// Takes an arrival on the floor: flattens, bounces once stretched, and settles.
+function land() {
+  return [
+    { ms: 80, effects: [{ effect: 'squash', to: 0.20, easing: 'OutQuad' }] },
+    { ms: 150, effects: [
+      { effect: 'squash', to: -0.05, easing: 'OutQuad' },
+      { effect: 'move', to: { anchor: 'floor', lift: 0.06 }, easing: 'OutQuad' },
+    ] },
+    { ms: 150, effects: [
+      { effect: 'squash', to: 0, easing: 'InQuad' },
+      { effect: 'move', to: 'floor', easing: 'InQuad' },
+    ] },
+    { ms: 70, effects: [{ effect: 'squash', to: 0.07, easing: 'OutQuad' }] },
+    { ms: 120, effects: [{ effect: 'squash', to: 0, easing: 'OutQuad' }] },
   ];
 }
 
@@ -47,19 +87,27 @@ function fadeAt(size, y, holdMs) {
 }
 
 var CHOREOGRAPHIES = {
-  peek: slidePeek(700),
-  'fall-and-peek': [
-    { pose: { size: 'large', y: 'above', rotation: 8, opacity: 1 } },
-    { ms: 1100, effects: [{ effect: 'move', to: 'below', easing: 'InQuad' }] },
-    { hold: 180 },
-  ].concat(slidePeek(450)),
+  // Up past the peek and back to it, a sway while it shows, then out.
+  peek: [
+    { pose: { size: 'small', y: 'below', rotation: 0, opacity: 1 } },
+    { ms: 320, effects: [{ effect: 'move', to: 'peek', easing: 'OutBack' }] },
+  ].concat(rock(3, 220), leave('peek', 220)),
+  // Tumbles most of a turn on the way down and arrives upright, lands, shivers where
+  // it stands, and drops out: one sprite throughout.
+  'fall-and-land': [
+    { pose: { size: 'large', y: 'above', rotation: -340, opacity: 1 } },
+    { ms: 700, effects: [
+      { effect: 'move', to: 'floor', easing: 'InQuad' },
+      { effect: 'turn', to: 0, easing: 'Linear' },
+    ] },
+  ].concat(land(), rock(2.5, 45), rock(2.5, 45), [{ hold: 450 }], leave('floor', 260)),
   fade: fadeAt('small', 'peek', 700),
   'fade-twice': fadeAt('large', 'middle', 700).concat(fadeAt('small', 'peek', 450)),
 };
 
 // The choreography of each attention kind under each motion policy that draws.
 var SELECTION = {
-  full: { 'needs-input': 'peek', 'needs-approval': 'peek', completion: 'peek', error: 'fall-and-peek' },
+  full: { 'needs-input': 'peek', 'needs-approval': 'peek', completion: 'peek', error: 'fall-and-land' },
   reduced: { 'needs-input': 'fade', 'needs-approval': 'fade', completion: 'fade', error: 'fade-twice' },
 };
 
@@ -81,6 +129,10 @@ function isPositive(value) {
 
 function isOpacity(value) {
   return typeof value === 'number' && value >= 0 && value <= 1;
+}
+
+function isFiniteNumber(value) {
+  return typeof value === 'number' && isFinite(value);
 }
 
 function fields(value) {
@@ -117,9 +169,22 @@ function heightOf(size, stage) {
 function anchorY(anchor, stage, height) {
   if (anchor === 'above') return -height;
   if (anchor === 'below') return stage.height;
+  if (anchor === 'floor') return stage.height - height;
   if (anchor === 'peek') return stage.height - height * PEEK_SHOWN;
   if (anchor === 'middle') return (stage.height - height) / 2;
   return null;
+}
+
+// Where a move ends: `{ y, error }` for an anchor or an anchor with a lift.
+function placeY(to, stage, height) {
+  var lifted = fields(to) === 'anchor,lift';
+  if (typeof to !== 'string' && !lifted) return { y: null, error: 'moves to a place that is neither an anchor nor an anchor with a lift' };
+  var anchor = lifted ? to.anchor : to;
+  var y = anchorY(anchor, stage, height);
+  if (y === null) return { y: null, error: 'moves to an unknown anchor "' + anchor + '"' };
+  if (!lifted) return { y: y, error: null };
+  if (!isFiniteNumber(to.lift)) return { y: null, error: 'moves with an invalid lift' };
+  return { y: y - to.lift * height, error: null };
 }
 
 function plan(name, stage) {
@@ -129,8 +194,9 @@ function plan(name, stage) {
 
 // Resolves steps for a stage `{ width, height, aspect }`, where aspect is the sprite's
 // width over its height. The sprite is centred across the stage. Planned steps are
-// `{ pose: { height, x, y, rotation, opacity } }`, `{ ms, tweens: [{ property, to,
-// easing }] }` and `{ hold }`. Anything malformed is refused whole, with its position.
+// `{ pose: { height, x, y, rotation, opacity, squash } }`, `{ ms, tweens: [{ property,
+// to, easing }] }` and `{ hold }`. A planned pose is the sprite's whole state, so it
+// always starts unsquashed. Anything malformed is refused whole, with its position.
 function planSteps(label, steps, stage) {
   function refuse(message) {
     return { steps: null, error: 'choreography "' + label + '": ' + message };
@@ -152,12 +218,12 @@ function planSteps(label, steps, stage) {
       if (size === null) return refuse(where + ' poses at an unknown size "' + pose.size + '"');
       var y = anchorY(pose.y, stage, size);
       if (y === null) return refuse(where + ' poses at an unknown anchor "' + pose.y + '"');
-      if (typeof pose.rotation !== 'number' || !isFinite(pose.rotation)) return refuse(where + ' poses with an invalid rotation');
+      if (!isFiniteNumber(pose.rotation)) return refuse(where + ' poses with an invalid rotation');
       if (!isOpacity(pose.opacity)) return refuse(where + ' poses with an opacity outside 0 to 1');
       height = size;
       planned.push({ pose: {
         height: height, x: (stage.width - height * stage.aspect) / 2, y: y,
-        rotation: pose.rotation, opacity: pose.opacity,
+        rotation: pose.rotation, opacity: pose.opacity, squash: 0,
       } });
     } else if (shape === 'hold') {
       if (!isDuration(step.hold)) return refuse(where + ' holds for an invalid duration');
@@ -175,13 +241,17 @@ function planSteps(label, steps, stage) {
         var property = EFFECTS[effect.effect].property;
         if (animated[property]) return refuse(where + ' has two effects on "' + property + '"');
         animated[property] = true;
-        var to;
+        var to = effect.to;
         if (effect.effect === 'move') {
-          to = anchorY(effect.to, stage, height);
-          if (to === null) return refuse(where + ' moves to an unknown anchor "' + effect.to + '"');
-        } else {
-          to = effect.to;
+          var place = placeY(to, stage, height);
+          if (place.error !== null) return refuse(where + ' ' + place.error);
+          to = place.y;
+        } else if (effect.effect === 'fade') {
           if (!isOpacity(to)) return refuse(where + ' fades to an opacity outside 0 to 1');
+        } else if (effect.effect === 'turn') {
+          if (!isFiniteNumber(to)) return refuse(where + ' turns to an invalid angle');
+        } else if (!isFiniteNumber(to) || to < -0.5 || to > 0.5) {
+          return refuse(where + ' squashes by an amount outside -0.5 to 0.5');
         }
         tweens.push({ property: property, to: to, easing: effect.easing });
       }

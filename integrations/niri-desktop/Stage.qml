@@ -81,6 +81,7 @@ Item {
             sprite.y = pose.y;
             sprite.rotation = pose.rotation;
             sprite.opacity = pose.opacity;
+            sprite.squash = pose.squash;
             position += 1;
         }
         if (position >= steps.length) {
@@ -145,6 +146,17 @@ Item {
         fillMode: Image.PreserveAspectFit
         width: implicitHeight > 0 ? height * implicitWidth / implicitHeight : 0
         onStatusChanged: stage.planWhenReady()
+
+        // Above zero the sprite is that much flatter and wider, below it taller and
+        // thinner. It is held at its bottom edge, so a landing flattens onto the floor,
+        // and applied before the rotation, so it follows the sprite's own axes.
+        property real squash: 0
+        transform: Scale {
+            origin.x: sprite.width / 2
+            origin.y: sprite.height
+            xScale: 1 + sprite.squash
+            yScale: 1 - sprite.squash
+        }
     }
 
     Connections {

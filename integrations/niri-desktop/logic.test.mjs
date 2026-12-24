@@ -328,6 +328,16 @@ test('the overlay is a click-through layer mapped only while its stage plays', (
   assert.deepEqual(stage.match(/^import .*$/gm), ['import QtQuick', 'import "choreography.js" as Choreography']);
 });
 
+test('the stage squashes the sprite onto its own bottom edge, and a pose sets the whole of its state', () => {
+  const qml = readFileSync(fileURLToPath(new URL('./Stage.qml', import.meta.url)), 'utf8');
+  // Flatter is wider: the two scales move against each other, anchored at the feet.
+  assert.match(qml, /transform: Scale \{\s+origin\.x: sprite\.width \/ 2\s+origin\.y: sprite\.height\s+xScale: 1 \+ sprite\.squash\s+yScale: 1 - sprite\.squash\s+\}/);
+  // A moment stopped mid-squash or mid-turn leaves nothing for the next one.
+  for (const property of ['height', 'x', 'y', 'rotation', 'opacity', 'squash']) {
+    assert.ok(qml.includes(`sprite.${property} = pose.${property};`), property);
+  }
+});
+
 test('a failed or empty claim backs off instead of spinning, and a request that never starts is released', () => {
   const qml = readFileSync(fileURLToPath(new URL('./shell.qml', import.meta.url)), 'utf8');
   assert.match(qml, /id: claimBackoff\s+interval: 2000/);

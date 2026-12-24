@@ -188,8 +188,8 @@ see [attention](attention.md#delivery).
 ## Desktop popup
 
 The desktop popup is the animated familiar the Niri popup shell plays on the focused
-output: it falls down the screen for an error and peeks up from the bottom edge for
-a request or a finished turn ([attention](attention.md#delivery)). It is off by default.
+output: it tumbles down the screen and lands for an error and peeks up from the bottom
+edge for a request or a finished turn ([attention](attention.md#delivery)). It is off by default.
 
 ```yaml
 popup:
@@ -227,7 +227,7 @@ reads nor changes attention state: nothing is reserved, delivered or dismissed, 
 ```sh
 bin/familiar-popup-preview --member ginger                       # every kind, most urgent first
 bin/familiar-popup-preview --member ginger --kind error --loop   # one kind until interrupted
-bin/familiar-popup-preview --member ginger --kind completion --choreography fall-and-peek
+bin/familiar-popup-preview --member ginger --kind completion --choreography fall-and-land
 bin/familiar-popup-preview --member fern --theme houseplants --motion reduced --output DP-1
 ```
 
