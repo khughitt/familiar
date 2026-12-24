@@ -53,7 +53,11 @@ never edit them.
 
 - `bin/`: the `familiar` launcher and front door, the Niri and Noctalia entry
   points, and the popup preview; `src/`: the engine, with the CLI's commands in `src/cli/`.
+  Deviation: `bin/familiar-popup-preview` is not declared in package.json `bin`. It is
+  run by path, since it previews the popup of the checkout or worktree it sits in.
 - `integrations/`: Niri, Noctalia and pi plugins.
+  Deviation: a launcher imports the integration module it composes directly
+  (`integrations/niri-desktop/preview.mjs`); integrations keep no index.
 - `tests/`: the suite; `scripts/test-runner.mjs` runs it in isolated workers.
   Deviation: a plugin its host loads (`niri-desktop`, `noctalia-plugin`, `pi`)
   keeps its tests beside it as `integrations/*/*.test.mjs`, since they run the files that

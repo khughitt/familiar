@@ -227,14 +227,16 @@ reads nor changes attention state: nothing is reserved, delivered or dismissed, 
 ```sh
 bin/familiar-popup-preview --member ginger                       # every kind, most urgent first
 bin/familiar-popup-preview --member ginger --kind error --loop   # one kind until interrupted
-bin/familiar-popup-preview --member ginger --kind completion --choreography fall-and-land
+bin/familiar-popup-preview --member ginger --kind completion --choreography peek --choreography fall-and-land
 bin/familiar-popup-preview --member fern --theme houseplants --motion reduced --output DP-1
 ```
 
 `--member` is required; `--theme` defaults to config.yaml's `theme:`. Each `--kind`
 (`needs-input`, `needs-approval`, `error`, `completion`) plays with that member's art
 for it, in the order given. `--choreography` plays one entry of
-`integrations/niri-desktop/choreography.js` in place of each kind's own, `--motion`
+`integrations/niri-desktop/choreography.js` in place of each kind's own, and repeated
+it plays each named entry for a kind before the next kind, so alternatives for one
+pose are seen back to back. `--motion`
 is `full` (the default) or `reduced`, `--output` names the output in place of niri's
 focused one, and `--loop` repeats until interrupted. Quickshell's log, on the
 terminal, names each moment as it starts. The preview exits 0 after the last moment
