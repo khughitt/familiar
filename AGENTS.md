@@ -51,8 +51,8 @@ never edit them.
 
 ## Layout
 
-- `bin/`: the `familiar` launcher and front door, and the Niri and Noctalia entry
-  points; `src/`: the engine, with the CLI's commands in `src/cli/`.
+- `bin/`: the `familiar` launcher and front door, the Niri and Noctalia entry
+  points, and the popup preview; `src/`: the engine, with the CLI's commands in `src/cli/`.
 - `integrations/`: Niri, Noctalia and pi plugins.
 - `tests/`: the suite; `scripts/test-runner.mjs` runs it in isolated workers.
   Deviation: a plugin its host loads (`niri-desktop`, `noctalia-plugin`, `pi`)

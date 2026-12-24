@@ -1,7 +1,6 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import Quickshell.Wayland
 import "choreography.js" as Choreography
 import "logic.js" as Logic
 
@@ -238,7 +237,7 @@ ShellRoot {
         }
 
         targetScreen = screen;
-        stage.play(candidate);
+        overlay.stage.play(candidate);
     }
 
     function stopVisual() {
@@ -246,7 +245,7 @@ ShellRoot {
         queryCandidate = null;
         pendingCandidate = null;
         if (focusQuery.running) focusQuery.running = false;
-        stage.stop();
+        overlay.stage.stop();
         targetScreen = null;
     }
 
@@ -356,32 +355,15 @@ ShellRoot {
         onExited: function(exitCode, exitStatus) { root.queryFinished(exitCode); }
     }
 
-    PanelWindow {
+    Overlay {
         id: overlay
         screen: root.targetScreen
-        visible: stage.active
-        color: "transparent"
+    }
 
-        WlrLayershell.namespace: "familiar:desktop-moments"
-        WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.exclusionMode: ExclusionMode.Ignore
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-
-        anchors {
-            top: true
-            left: true
-            right: true
-            bottom: true
-        }
-
-        mask: Region { item: null }
-
-        Stage {
-            id: stage
-            anchors.fill: parent
-            onFinished: root.finishPlayback()
-            onFailed: function(message) { root.failMoment(message); }
-        }
+    Connections {
+        target: overlay.stage
+        function onFinished() { root.finishPlayback(); }
+        function onFailed(message) { root.failMoment(message); }
     }
 
     Timer {

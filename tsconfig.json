@@ -25,6 +25,7 @@
     // QML's .pragma library directive is outside TypeScript's grammar, so these files can never
     // join the program; the test module beside each types what it loads from it.
     "integrations/niri-desktop/logic.js",
-    "integrations/niri-desktop/choreography.js"
+    "integrations/niri-desktop/choreography.js",
+    "integrations/niri-desktop/preview.js"
   ]
 }

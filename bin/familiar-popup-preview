@@ -1,0 +1,58 @@
+#!/usr/bin/env node
+// Plays desktop popup moments on demand: the composition root of the popup preview.
+// It resolves a member's art for each kind and the output to play on, then starts
+// Quickshell on the preview.qml beside this checkout's popup shell, so a worktree's
+// copy previews that worktree's choreography table. Nothing here reads or writes
+// attention state.
+import { execFile, spawn } from 'node:child_process';
+import { promisify } from 'node:util';
+import { fileURLToPath } from 'node:url';
+import { assetsFor } from 'familiar-theme';
+import { loadContext } from '../src/observe/context.js';
+import { USAGE, parsePreviewArgs, previewRequest } from '../integrations/niri-desktop/preview.mjs';
+
+const PREVIEW_QML = fileURLToPath(new URL('../integrations/niri-desktop/preview.qml', import.meta.url));
+const exec = promisify(execFile);
+const refuse = (message) => {
+  process.stderr.write(`familiar-popup-preview: ${message}\n`);
+  process.exit(1);
+};
+
+let options;
+try {
+  options = parsePreviewArgs(process.argv.slice(2));
+} catch (error) {
+  refuse(`${error.message}\n${USAGE}`);
+}
+
+async function focusedOutput() {
+  try {
+    const { stdout } = await exec('niri', ['msg', '-j', 'focused-output']);
+    const name = JSON.parse(stdout)?.name;
+    if (typeof name !== 'string' || name === '') throw new Error('niri named none');
+    return name;
+  } catch (error) {
+    // execFile's own message ends in a newline when the command printed nothing.
+    throw new Error(`focused output: ${error.stderr?.trim() || error.message.trim()}`);
+  }
+}
+
+let request;
+try {
+  const ctx = await loadContext();
+  const theme = options.theme ?? ctx.themes.themeId;
+  await ctx.themes.load([theme]);
+  const assets = assetsFor(ctx.themes.packFor(theme), options.member, ctx.tone.mode);
+  request = previewRequest(options, { theme, assets, output: options.output ?? await focusedOutput() });
+} catch (error) {
+  refuse(error.message);
+}
+
+const child = spawn('qs', ['--no-color', '-p', PREVIEW_QML], {
+  stdio: 'inherit',
+  env: { ...process.env, FAMILIAR_POPUP_PREVIEW: JSON.stringify(request) },
+});
+// A stop meant for this process ends the preview too; its window is not left behind.
+for (const signal of /** @type {const} */ (['SIGINT', 'SIGTERM', 'SIGHUP'])) process.on(signal, () => child.kill(signal));
+child.on('error', (error) => refuse(`qs: ${error.message}`));
+child.on('close', (code, signal) => process.exit(code ?? (signal === 'SIGINT' ? 130 : 1)));

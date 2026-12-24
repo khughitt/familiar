@@ -291,8 +291,7 @@ test('the shell consumes shared attention through one serialized, EOF-closed con
     'path: root.stateDir === "" ? "" : root.stateDir + "/attention.json"',
     'path: root.stateDir === "" ? "" : root.stateDir + "/attention-health.json"',
     'path: "/proc/sys/kernel/random/boot_id"', 'command: ["familiar", "attention", "popup"]',
-    'WlrLayershell.namespace: "familiar:desktop-moments"', 'WlrLayershell.keyboardFocus: WlrKeyboardFocus.None',
-    'mask: Region { item: null }', 'onStarted: root.controlStarted()',
+    'onStarted: root.controlStarted()',
   ]) assert.ok(qml.includes(fragment), fragment);
   const start = qml.slice(qml.indexOf('function startNextRequest()'), qml.indexOf('function controlStarted()'));
   assert.ok(start.indexOf('control.stdinEnabled = true') < start.indexOf('control.running = true'), 'stdin is enabled before the process starts');
@@ -307,14 +306,23 @@ test('the shell consumes shared attention through one serialized, EOF-closed con
   assert.match(job, /Choreography\.choreographyFor\(job\.kind, playback\.mode\)/);
 });
 
-test('the shell maps the overlay while the stage plays and hears both of its endings', () => {
+test('the shell plays on the shared overlay and hears both of the stage\'s endings', () => {
   const qml = readFileSync(fileURLToPath(new URL('./shell.qml', import.meta.url)), 'utf8');
-  for (const fragment of [
-    'visible: stage.active', 'onFinished: root.finishPlayback()',
-    'onFailed: function(message) { root.failMoment(message); }', 'stage.play(candidate);',
-  ]) assert.ok(qml.includes(fragment), fragment);
+  assert.match(qml, /Overlay \{\s+id: overlay\s+screen: root\.targetScreen\s+\}/);
+  assert.match(qml, /Connections \{\s+target: overlay\.stage\s+function onFinished\(\) \{ root\.finishPlayback\(\); \}\s+function onFailed\(message\) \{ root\.failMoment\(message\); \}/);
+  assert.ok(qml.includes('overlay.stage.play(candidate);'));
   const stopped = qml.slice(qml.indexOf('function stopVisual()'), qml.indexOf('function finishPlayback()'));
-  assert.match(stopped, /stage\.stop\(\);/);
+  assert.match(stopped, /overlay\.stage\.stop\(\);/);
+});
+
+test('the overlay is a click-through layer mapped only while its stage plays', () => {
+  const qml = readFileSync(fileURLToPath(new URL('./Overlay.qml', import.meta.url)), 'utf8');
+  for (const fragment of [
+    'visible: moments.active', 'readonly property alias stage: moments',
+    'WlrLayershell.namespace: "familiar:desktop-moments"', 'WlrLayershell.layer: WlrLayer.Overlay',
+    'WlrLayershell.exclusionMode: ExclusionMode.Ignore', 'WlrLayershell.keyboardFocus: WlrKeyboardFocus.None',
+    'mask: Region { item: null }',
+  ]) assert.ok(qml.includes(fragment), fragment);
   // The stage is plain QtQuick, so it plays in any window, not only a layer surface.
   const stage = readFileSync(fileURLToPath(new URL('./Stage.qml', import.meta.url)), 'utf8');
   assert.deepEqual(stage.match(/^import .*$/gm), ['import QtQuick', 'import "choreography.js" as Choreography']);

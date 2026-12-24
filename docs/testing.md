@@ -61,8 +61,8 @@ push route then calls `just test`, and the fast push route calls `just test-fast
 maintenance code (`src/`, `bin/`, `scripts/`, the integrations) with
 `strictNullChecks`. `tests/tsconfig.json` covers the tests, their helpers and the test
 modules beside each integration, without it. Unchecked are the extensionless launchers
-in `bin/` and the QML libraries `integrations/niri-desktop/logic.js` and
-`choreography.js`, which TypeScript cannot parse and `tsconfig.json` excludes. The configs include whole directories, so a
+in `bin/` and the QML libraries `integrations/niri-desktop/logic.js`,
+`choreography.js` and `preview.js`, which TypeScript cannot parse and `tsconfig.json` excludes. The configs include whole directories, so a
 new `.js`, `.mjs` or `.ts` file there is checked from its first commit. Run
 `just check-code` after changing any of them.
 
