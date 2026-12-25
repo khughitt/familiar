@@ -20,6 +20,10 @@ familiar theme list
 familiar whoami
 ```
 
+`npm link` puts `familiar` on your PATH. If it stops with a permission error, your npm
+directory belongs to root: [choose one you own](https://docs.npmjs.com/resolving-eacces-permissions-errors-when-installing-packages-globally),
+or run `./bin/familiar` from the checkout instead.
+
 The README lists [the available themes](../README.md#themes). `cats` is the default id, so
 that theme needs no configuration. `theme add` installs any other theme without selecting
 it: set `theme: <installed-id>` in `~/.config/familiar/config.yaml`, preserving any other

@@ -35,6 +35,10 @@ familiar whoami
 familiar theme sheet
 ```
 
+`npm link` puts `familiar` on your PATH. If it stops with a permission error, your npm
+directory belongs to root: [choose one you own](https://docs.npmjs.com/resolving-eacces-permissions-errors-when-installing-packages-globally),
+or run `./bin/familiar` from the checkout instead.
+
 `whoami` names the pet for the directory you are in, and `theme sheet` draws every member
 of the theme. Drawing needs [Kitty or Ghostty](docs/terminal-rendering.md). To see your pet
 in agent sessions, connect your agent:
