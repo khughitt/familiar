@@ -15,13 +15,15 @@ cd familiar
 npm install
 npm link
 familiar scheme set dark
-familiar theme add <theme-url-or-directory>
+familiar theme add https://github.com/khughitt/familiar-cats
 familiar theme list
+familiar whoami
 ```
 
-`theme add` installs art; it does not select it. Set `theme: <installed-id>` in
-`~/.config/familiar/config.yaml`, preserving any other settings, then run
-`familiar whoami`. The id comes from the pack's `theme.yaml` and `theme list`.
+The README lists [the available themes](../README.md#themes). `cats` is the default id, so
+that theme needs no configuration. `theme add` installs any other theme without selecting
+it: set `theme: <installed-id>` in `~/.config/familiar/config.yaml`, preserving any other
+settings, then run `familiar whoami`. The id comes from the pack's `theme.yaml` and `theme list`.
 See [theme selection](configuration.md) for family overrides. A fresh clone
 has no art and the default theme name alone cannot make a pet.
 

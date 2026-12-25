@@ -19,9 +19,10 @@ band (private) · **familiar** · flows (private) · forge (private) · [hq](htt
 
 ## Install
 
-Requires Node.js 22+ and [relay](https://github.com/khughitt/relay), which owns
-lifecycle hooks. Familiar observes its events. Git-backed project identity
-requires Git 2.31+.
+Requires Node.js 22+ and Git 2.31+, on Linux or macOS 14+ on Apple Silicon. `npm install`
+also fetches [relay](https://github.com/khughitt/relay), which owns the agents' lifecycle
+hooks, and [familiar-theme](https://github.com/khughitt/familiar-theme), the theme format
+library. You do not install either one separately.
 
 ```sh
 git clone https://github.com/khughitt/familiar.git
@@ -29,20 +30,37 @@ cd familiar
 npm install
 npm link
 familiar scheme set dark
-familiar theme add <theme-url-or-directory>
+familiar theme add https://github.com/khughitt/familiar-cats
+familiar whoami
+familiar theme sheet
 ```
 
-Set `theme: <installed-id>` in `~/.config/familiar/config.yaml` (preserve other
-settings), then run `familiar whoami`. Installing a pack does not select it.
-Complete relay and harness setup in the installation guide below.
+`whoami` names the pet for the directory you are in, and `theme sheet` draws every member
+of the theme. Drawing needs [Kitty or Ghostty](docs/terminal-rendering.md). To see your pet
+in agent sessions, connect your agent:
+[installation and integration setup](docs/install.md#relay-and-harness-setup) covers each
+agent and desktop.
 
-Linux and macOS 14+ on Apple Silicon — see [surfaces](docs/surfaces.md) for what each platform claims.
-[Installation and integration setup](docs/install.md) covers each agent and desktop.
+### Themes
+
+This repository ships no art. Install one or more themes by URL:
+
+| Theme | Id | Members | Install |
+|---|---|---|---|
+| [Cats](https://github.com/khughitt/familiar-cats) | `cats` | ten pixel-art cats | `familiar theme add https://github.com/khughitt/familiar-cats` |
+
+`cats` is used when nothing else is configured. Installing another theme does not select
+it: set `theme: <id>` in `~/.config/familiar/config.yaml`, keeping any other settings.
+`familiar theme list` shows the installed ids. You can also
+[give each group of projects its own theme](docs/configuration.md#family-role-and-world).
+
+To make your own, write a pack in the
+[theme format](https://github.com/khughitt/familiar-theme#readme), check it with
+`familiar theme validate <directory>`, and install it with `familiar theme add <directory>`.
 
 ## Usage
 
-Themes install separately with `familiar theme add`; this repository ships no art. A
-theme is a cast of roles plus an optional world; a project's family picks the theme and
+A theme is a cast of roles plus an optional world; a project's family picks the theme and
 the session's `FAMILIAR_ROLE` picks the member
 ([family, role and world](docs/configuration.md#family-role-and-world)).
 
@@ -75,7 +93,7 @@ names the default theme and maps families to themes. See [configuration](docs/co
 - `integrations/`: Niri, Noctalia and pi plugins.
 - `tests/`: the suite; `scripts/test-runner.mjs` runs it.
 - `scripts/`: test and setup scripts.
-- `tools/`: shared tooling vendored from [ops](https://github.com/khughitt/ops)
+- `tools/`: shared tooling copied from the author's ops project
   (see [tools/README.md](tools/README.md)).
 
 ## Documentation
