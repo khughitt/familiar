@@ -52,15 +52,23 @@ This repository ships no art. Install one or more themes by URL:
 | Theme | Id | Members | Install |
 |---|---|---|---|
 | [Cats](https://github.com/khughitt/familiar-cats) | `cats` | ten pixel-art cats | `familiar theme add https://github.com/khughitt/familiar-cats` |
+| [Houseplants](https://github.com/khughitt/familiar-houseplants) | `houseplants` | six potted plants without faces | `familiar theme add https://github.com/khughitt/familiar-houseplants` |
 
 `cats` is used when nothing else is configured. Installing another theme does not select
 it: set `theme: <id>` in `~/.config/familiar/config.yaml`, keeping any other settings.
 `familiar theme list` shows the installed ids. You can also
 [give each group of projects its own theme](docs/configuration.md#family-role-and-world).
 
-To make your own, write a pack in the
-[theme format](https://github.com/khughitt/familiar-theme#readme), check it with
-`familiar theme validate <directory>`, and install it with `familiar theme add <directory>`.
+There are two ways to make your own:
+
+- [forge](https://github.com/khughitt/forge) draws a theme from pictures you pick, with
+  Claude Code running the session. It needs Linux and an OpenRouter key with credit, since
+  drawing is paid.
+- With art you already have, write a pack in the
+  [theme format](https://github.com/khughitt/familiar-theme#readme) and check it with
+  `familiar theme validate <directory>`.
+
+Either way, install the result with `familiar theme add <directory>`.
 
 ## Usage
 
